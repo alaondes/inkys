@@ -5,14 +5,16 @@ import { useNavigate } from 'react-router-dom';
 interface FloatingActionButtonProps {
   onOpenCalculator: () => void;
   onOpenExpense: () => void;
+  // The Início screen already has big shortcut buttons on the phone, so the "+" would only cover them.
+  hideOnMobile?: boolean;
 }
 
-export function FloatingActionButton({ onOpenCalculator, onOpenExpense }: FloatingActionButtonProps) {
+export function FloatingActionButton({ onOpenCalculator, onOpenExpense, hideOnMobile }: FloatingActionButtonProps) {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="fixed bottom-24 lg:bottom-8 right-4 lg:right-6 z-30 flex flex-col items-end pointer-events-auto">
+    <div className={`fixed bottom-24 lg:bottom-8 right-4 lg:right-6 z-30 ${hideOnMobile ? 'hidden lg:flex' : 'flex'} flex-col items-end pointer-events-auto`}>
       
       {/* Expanded Quick Action Items */}
       {isOpen && (
