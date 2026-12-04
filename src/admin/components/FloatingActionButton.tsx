@@ -12,7 +12,7 @@ export function FloatingActionButton({ onOpenCalculator, onOpenExpense }: Floati
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="fixed bottom-20 md:bottom-8 right-5 z-40 flex flex-col items-end pointer-events-auto">
+    <div className="fixed bottom-24 lg:bottom-8 right-4 lg:right-6 z-30 flex flex-col items-end pointer-events-auto">
       
       {/* Expanded Quick Action Items */}
       {isOpen && (
@@ -54,7 +54,7 @@ export function FloatingActionButton({ onOpenCalculator, onOpenExpense }: Floati
           <button
             onClick={() => {
               setIsOpen(false);
-              navigate('/admin/nfe');
+              navigate('/admin/documents');
             }}
             className="flex items-center gap-3 bg-white hover:bg-indigo-50 text-slate-900 border border-slate-200 shadow-xl px-4 py-2.5 rounded-2xl font-black text-xs transition-all hover:scale-105 group"
           >
@@ -89,9 +89,10 @@ export function FloatingActionButton({ onOpenCalculator, onOpenExpense }: Floati
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={`w-14 h-14 rounded-2xl shadow-2xl flex items-center justify-center text-white transition-all transform hover:scale-110 active:scale-95 focus:outline-none ${
-          isOpen ? 'bg-slate-900 rotate-45' : 'bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 ring-4 ring-blue-500/20'
+          isOpen ? 'bg-slate-900 rotate-45' : 'bg-slate-900 ring-4 ring-slate-900/10'
         }`}
-        title="Ações Rápidas (FAB)"
+        title="Ações rápidas"
+        aria-label="Ações rápidas"
       >
         <Plus size={28} className="transition-transform duration-200" />
       </button>
