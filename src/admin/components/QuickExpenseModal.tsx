@@ -1,8 +1,19 @@
 import React, { useState } from 'react';
 import { X, DollarSign, ArrowDownRight, Tag, Calendar, FileText, Check } from 'lucide-react';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import toast from 'react-hot-toast';
+
+// Maps the quick-expense categories to the chart of accounts used by the Accounting DRE.
+const EXPENSE_CATEGORY_ACCOUNTS: Record<string, string> = {
+  'Insumos': '4.1 Custo dos Insumos e Materiais Vendidos (CPV)',
+  'Manutenção': '4.4 Manutenção de Impressoras e Maquinário',
+  'Energia/Água': '4.3 Despesas Operacionais e Aluguel',
+  'Aluguel': '4.3 Despesas Operacionais e Aluguel',
+  'Funcionários': '4.2 Despesas com Pessoal e Comissões (RH)',
+  'Impostos': '4.5 Impostos e Taxas sobre Vendas (DAS)',
+  'Outros': 'Outras Despesas',
+};
 
 interface QuickExpenseModalProps {
   isOpen: boolean;
@@ -15,6 +26,7 @@ export function QuickExpenseModal({ isOpen, onClose }: QuickExpenseModalProps) {
   const [category, setCategory] = useState('Insumos');
   const [paymentMethod, setPaymentMethod] = useState('Pix');
   const [notes, setNotes] = useState('');
+  const [expenseDate, setExpenseDate] = useState(new Date().toISOString().slice(0, 10));
   const [isSaving, setIsSaving] = useState(false);
 
   if (!isOpen) return null;
@@ -28,18 +40,25 @@ export function QuickExpenseModal({ isOpen, onClose }: QuickExpenseModalProps) {
 
     setIsSaving(true);
     try {
-      await addDoc(collection(db, 'financial_records'), {
-        description,
-        type: 'Saída',
+      // Saved as an expense in Contabilidade (Livro Caixa / DRE), the same place the Accounting screen reads.
+      // The old 'financial_records' collection was never read by any screen and was blocked by the rules.
+      const id = `ent_${Date.now()}`;
+      await setDoc(doc(db, 'accounting_entries', id), {
+        id,
+        date: expenseDate,
+        description: description.trim(),
+        type: 'despesa',
+        category: EXPENSE_CATEGORY_ACCOUNTS[category] || EXPENSE_CATEGORY_ACCOUNTS.Outros,
         amount: Number(amount),
-        category,
+        debitAccount: EXPENSE_CATEGORY_ACCOUNTS[category] || EXPENSE_CATEGORY_ACCOUNTS.Outros,
+        creditAccount: paymentMethod === 'Dinheiro' ? '1.1.01 Caixa Geral (Especie)' : '1.1.02 Bancos Conta Movimento (PIX)',
         paymentMethod,
-        notes: notes || 'Registrado via Lançamento Rápido (FAB)',
-        date: new Date().toISOString().slice(0, 10),
-        createdAt: serverTimestamp()
+        documentRef: 'DESPESA-RAPIDA',
+        notes: notes || 'Registrado via Lançamento Rápido',
+        isAutoSynced: false
       });
 
-      toast.success("Despesa registrada no caixa com sucesso!");
+      toast.success("Despesa lançada na Contabilidade!");
       setDescription('');
       setAmount(0);
       setNotes('');
@@ -155,9 +174,10 @@ export function QuickExpenseModal({ isOpen, onClose }: QuickExpenseModalProps) {
               <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-1">
                 Data do Lançamento
               </label>
-              <input 
+              <input
                 type="date"
-                defaultValue={new Date().toISOString().slice(0, 10)}
+                value={expenseDate}
+                onChange={(e) => setExpenseDate(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none"
               />
             </div>
