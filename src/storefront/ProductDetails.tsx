@@ -1,5 +1,5 @@
 import { convertGoogleDriveUrl } from '../lib/urlUtils';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Product, formatPrice } from '../data/products';
 import { Star, ChevronLeft, ChevronRight, Share2, Heart, Video } from 'lucide-react';
@@ -137,6 +137,16 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
   const [customImage, setCustomImage] = useState<string | null>(null);
   const [imageWarning, setImageWarning] = useState('');
   const [personalizationError, setPersonalizationError] = useState('');
+  // Mobile: show a fixed buy bar while the main buy button is off screen.
+  const buyButtonRef = useRef<HTMLButtonElement>(null);
+  const [showStickyBuy, setShowStickyBuy] = useState(false);
+  useEffect(() => {
+    const el = buyButtonRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setShowStickyBuy(!entry.isIntersecting), { threshold: 0 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [product.id]);
 
   const lowerName = (product.name || '').toLowerCase();
   const needsPhoto = lowerName.includes('foto') || lowerName.includes('personalizad');
@@ -185,6 +195,26 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
   };
 
   const [isWishlisted, setIsWishlisted] = useState(false);
+
+  const isSoldOut = product.stock !== undefined && product.stock <= 0;
+
+  const handleBuy = () => {
+    if (isSoldOut) return;
+    if (isPersonalized) {
+      if (needsPhoto && !customImage) {
+        setPersonalizationError('Falta enviar a foto: toque em "Escolher arquivo" acima.');
+        document.getElementById('custom-photo')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      if (needsMusic && !customMusic) {
+        setPersonalizationError('Falta o link da música do Spotify.');
+        document.getElementById('custom-music')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      setPersonalizationError('');
+    }
+    onAddToCart(product, selectedColor, selectedSize, isPersonalized ? { text: customText, music: customMusic, image: customImage || undefined } : undefined);
+  };
 
   const handleShare = async () => {
     const shareUrl = `${window.location.origin}/?view=product&id=${product.id}`;
@@ -531,24 +561,9 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
             )}
 
             <div className="flex flex-col gap-3 w-full mb-6">
-              <button 
-                onClick={() => {
-                  if (product.stock !== undefined && product.stock <= 0) return;
-                  if (isPersonalized) {
-                    if (needsPhoto && !customImage) {
-                      setPersonalizationError('Falta enviar a foto: toque em "Escolher arquivo" acima.');
-                      document.getElementById('custom-photo')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      return;
-                    }
-                    if (needsMusic && !customMusic) {
-                      setPersonalizationError('Falta o link da música do Spotify.');
-                      document.getElementById('custom-music')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      return;
-                    }
-                    setPersonalizationError('');
-                  }
-                  onAddToCart(product, selectedColor, selectedSize, isPersonalized ? { text: customText, music: customMusic, image: customImage || undefined } : undefined);
-                }}
+              <button
+                ref={buyButtonRef}
+                onClick={handleBuy}
                 disabled={product.stock !== undefined && product.stock <= 0}
                 className={`w-full text-white py-4 rounded font-bold text-xl transition-all ${product.stock !== undefined && product.stock <= 0 ? 'opacity-50 cursor-not-allowed' : 'hover:brightness-110'}`}
                 style={{ backgroundColor: product.stock !== undefined && product.stock <= 0 ? '#9CA3AF' : settings.buyButtonColor }}
@@ -682,6 +697,23 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
             />
          </div>
       </div>
+
+      {/* Mobile fixed buy bar: appears once the main buy button scrolls out of view */}
+      {showStickyBuy && !isSoldOut && (
+        <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] px-4 py-3 flex items-center gap-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+          <div className="flex flex-col leading-tight min-w-0">
+            <span className="text-lg font-bold text-gray-900">{formatPrice(pixPrice)}</span>
+            <span className="text-[11px] text-gray-500">no PIX · ou {formatPrice(product.price)}</span>
+          </div>
+          <button
+            onClick={handleBuy}
+            className="flex-1 text-white py-3 rounded font-bold text-base hover:brightness-110"
+            style={{ backgroundColor: settings.buyButtonColor }}
+          >
+            {isPersonalized ? 'Comprar e Personalizar' : 'Comprar'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
