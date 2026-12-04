@@ -135,14 +135,46 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
   const [customText, setCustomText] = useState('');
   const [customMusic, setCustomMusic] = useState('');
   const [customImage, setCustomImage] = useState<string | null>(null);
+  const [imageWarning, setImageWarning] = useState('');
+  const [personalizationError, setPersonalizationError] = useState('');
+
+  const lowerName = (product.name || '').toLowerCase();
+  const needsPhoto = lowerName.includes('foto') || lowerName.includes('personalizad');
+  const needsMusic = lowerName.includes('música') || lowerName.includes('spotify');
+  // Number only the steps that are shown (1, 2, 3 without gaps).
+  const stepPhoto = 1;
+  const stepMusic = needsPhoto ? 2 : 1;
+  const stepText = 1 + (needsPhoto ? 1 : 0) + (needsMusic ? 1 : 0);
+
+  // Mug print area is 204 x 97 mm; below ~1200 px wide the photo starts to look blurry.
+  const MIN_PHOTO_WIDTH = 1200;
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setPersonalizationError('');
+      setImageWarning('');
+      if (!file.type.startsWith('image/')) {
+        setPersonalizationError('Envie uma foto (JPG ou PNG).');
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        setPersonalizationError('A foto é muito grande (máximo 15 MB).');
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (event) => {
-        setCustomImage(event.target?.result as string);
+        const dataUrl = event.target?.result as string;
+        setCustomImage(dataUrl);
+        const img = new Image();
+        img.onload = () => {
+          if (Math.max(img.naturalWidth, img.naturalHeight) < MIN_PHOTO_WIDTH) {
+            setImageWarning('Esta foto é pequena e pode ficar borrada na caneca. Se puder, envie a foto original (não use print nem foto recebida pelo WhatsApp).');
+          }
+        };
+        img.src = dataUrl;
       };
-      reader.readAsDataURL(e.target.files[0]);
+      reader.readAsDataURL(file);
     }
   };
 
@@ -230,7 +262,7 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
 
         <div className="flex flex-col md:flex-row gap-12 items-start">
           {/* Gallery */}
-          <div className="w-full md:w-[60%] flex flex-col-reverse md:flex-row gap-4 sticky top-6">
+          <div className="w-full md:w-[60%] flex flex-col-reverse md:flex-row gap-4 md:sticky md:top-6">
             {/* Thumbnails list on the left (vertical on desktop, horizontal below on mobile) */}
             {images.length > 1 && (
               <div className="flex flex-row md:flex-col gap-3 overflow-auto max-h-[85px] md:max-h-[600px] w-full md:w-20 shrink-0 justify-start pb-2 md:pb-0 scrollbar-none">
@@ -427,33 +459,48 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
             {isPersonalized && (
               <div className="mb-6 p-4 border border-purple-100 bg-purple-50 rounded-xl">
                  <h3 className="text-sm font-bold text-gray-800 mb-2">Personalize o seu produto</h3>
-                 <p className="text-xs text-gray-600 mb-4">Passo 1: Envie sua foto e música. Passo 2: Nossa equipe cria sua arte com carinho!</p>
-                 
+                 <p className="text-xs text-gray-600 mb-4">
+                   {needsPhoto && needsMusic
+                     ? 'Envie sua foto e a música. Nossa equipe monta a arte e envia para você aprovar no WhatsApp antes de imprimir.'
+                     : needsPhoto
+                       ? 'Envie sua foto. Nossa equipe monta a arte e envia para você aprovar no WhatsApp antes de imprimir.'
+                       : 'Escreva o nome ou a mensagem. Nossa equipe monta a arte e envia para você aprovar no WhatsApp antes de imprimir.'}
+                 </p>
+
                  <div className="space-y-4">
                    {/* Image Upload */}
-                   {product.name.toLowerCase().includes('foto') || product.name.toLowerCase().includes('personalizad') ? (
+                   {needsPhoto ? (
                      <div>
-                       <label className="block text-xs font-bold text-gray-700 mb-1">1. Envie uma foto clara (obrigatório)</label>
-                       <input 
-                         type="file" 
-                         accept="image/*"
+                       <label htmlFor="custom-photo" className="block text-xs font-bold text-gray-700 mb-1">{stepPhoto}. Envie uma foto clara (obrigatório)</label>
+                       <input
+                         id="custom-photo"
+                         type="file"
+                         accept="image/jpeg,image/png,image/webp,image/heic,image/*"
                          onChange={handleImageUpload}
                          className="block w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-purple-600 file:text-white hover:file:bg-purple-700 transition-colors"
                        />
+                       <p className="text-[11px] text-gray-500 mt-1">Dica: use a foto original da câmera, bem iluminada. JPG ou PNG, até 15 MB.</p>
                        {customImage && (
-                         <div className="mt-2 relative w-16 h-16 rounded-md overflow-hidden border border-gray-200">
-                           <img src={convertGoogleDriveUrl(customImage)} alt="Preview" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                         <div className="mt-2 flex items-center gap-3">
+                           <div className="relative w-20 h-20 rounded-md overflow-hidden border border-gray-200 bg-white">
+                             <img src={convertGoogleDriveUrl(customImage)} alt="Foto enviada" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                           </div>
+                           <span className="text-xs text-green-700 font-semibold">✓ Foto recebida</span>
                          </div>
+                       )}
+                       {imageWarning && (
+                         <p role="alert" className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">⚠️ {imageWarning}</p>
                        )}
                      </div>
                    ) : null}
 
                    {/* Music Link */}
-                   {product.name.toLowerCase().includes('música') || product.name.toLowerCase().includes('spotify') ? (
+                   {needsMusic ? (
                      <div>
-                       <label className="block text-xs font-bold text-gray-700 mb-1">2. Link da Música no Spotify (obrigatório)</label>
-                       <input 
-                         type="url" 
+                       <label htmlFor="custom-music" className="block text-xs font-bold text-gray-700 mb-1">{stepMusic}. Link da Música no Spotify (obrigatório)</label>
+                       <input
+                         id="custom-music"
+                         type="url"
                          placeholder="Ex: https://open.spotify.com/track/..."
                          value={customMusic}
                          onChange={(e) => setCustomMusic(e.target.value)}
@@ -464,9 +511,10 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
 
                    {/* Custom Text */}
                    <div>
-                     <label className="block text-xs font-bold text-gray-700 mb-1">3. Mensagem ou Nome (opcional)</label>
-                     <input 
-                       type="text" 
+                     <label htmlFor="custom-text" className="block text-xs font-bold text-gray-700 mb-1">{stepText}. Mensagem ou Nome (opcional)</label>
+                     <input
+                       id="custom-text"
+                       type="text"
                        placeholder="Máximo 50 caracteres"
                        maxLength={50}
                        value={customText}
@@ -474,6 +522,10 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
                        className="w-full border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-purple-500"
                      />
                    </div>
+
+                   {personalizationError && (
+                     <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2 font-semibold">{personalizationError}</p>
+                   )}
                  </div>
               </div>
             )}
@@ -483,16 +535,17 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
                 onClick={() => {
                   if (product.stock !== undefined && product.stock <= 0) return;
                   if (isPersonalized) {
-                    const needsPhoto = product.name.toLowerCase().includes('foto') || product.name.toLowerCase().includes('personalizad');
-                    const needsMusic = product.name.toLowerCase().includes('música') || product.name.toLowerCase().includes('spotify');
                     if (needsPhoto && !customImage) {
-                      alert("Por favor, envie uma foto para personalizar o produto.");
+                      setPersonalizationError('Falta enviar a foto: toque em "Escolher arquivo" acima.');
+                      document.getElementById('custom-photo')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                       return;
                     }
                     if (needsMusic && !customMusic) {
-                      alert("Por favor, informe o link da música do Spotify.");
+                      setPersonalizationError('Falta o link da música do Spotify.');
+                      document.getElementById('custom-music')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                       return;
                     }
+                    setPersonalizationError('');
                   }
                   onAddToCart(product, selectedColor, selectedSize, isPersonalized ? { text: customText, music: customMusic, image: customImage || undefined } : undefined);
                 }}
