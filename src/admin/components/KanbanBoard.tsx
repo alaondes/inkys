@@ -10,6 +10,7 @@ import { PRODUCTION_STAGE_LABELS, ProductionStage, getProductionStage, getPaymen
 
 interface KanbanBoardProps {
   orders: any[];
+  onOpenOrder?: (order: any) => void;
 }
 
 // The Kanban only changes `productionStage`. The payment (`status`) stays as it is, so a paid order
@@ -25,15 +26,18 @@ const STAGES: { id: ProductionStage; title: string; icon: any; color: string; ba
 // Finished orders pile up forever; show only the most recent ones in the last column.
 const MAX_DELIVERED_SHOWN = 15;
 
-export function KanbanBoard({ orders }: KanbanBoardProps) {
+export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
   const navigate = useNavigate();
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  // On the phone only one stage is shown at a time, picked from the tabs above the cards.
+  const [mobileStage, setMobileStage] = useState<ProductionStage>('Aguardando Arte');
 
   // Quotes and cancelled orders are not production work.
   const boardOrders = orders.filter(o => {
     const s = getPaymentStatus(o.status);
     return s !== 'Cancelado' && s !== 'Orçamento';
   });
+  const countFor = (stage: ProductionStage) => boardOrders.filter(o => getProductionStage(o) === stage).length;
 
   const handleMoveStage = async (orderId: string, currentStage: ProductionStage, direction: 'next' | 'prev') => {
     const currentIndex = STAGES.findIndex(s => s.id === currentStage);
@@ -83,20 +87,43 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
 
   return (
     <div className="space-y-4">
+      {/* Stage tabs (phone only) */}
+      <div className="lg:hidden -mx-4 px-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        {STAGES.map(stage => {
+          const StageIcon = stage.icon;
+          const active = mobileStage === stage.id;
+          return (
+            <button
+              key={stage.id}
+              onClick={() => setMobileStage(stage.id)}
+              className={`shrink-0 flex items-center gap-1.5 pl-3 pr-2 py-2 rounded-full text-xs font-bold border transition-colors ${
+                active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'
+              }`}
+            >
+              <StageIcon size={14} />
+              {stage.title}
+              <span className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-black flex items-center justify-center ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'}`}>
+                {countFor(stage.id)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Kanban Grid Columns */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 overflow-x-auto pb-6">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 pb-6">
         {STAGES.map((stage, stageIdx) => {
           const StageIcon = stage.icon;
           const allStageOrders = boardOrders.filter(o => getProductionStage(o) === stage.id);
           const stageOrders = stage.id === 'Entregue' ? allStageOrders.slice(0, MAX_DELIVERED_SHOWN) : allStageOrders;
 
           return (
-            <div 
+            <div
               key={stage.id}
-              className="bg-slate-100/80 rounded-2xl p-3 border border-slate-200/80 flex flex-col min-w-[280px] max-h-[75vh]"
+              className={`${mobileStage === stage.id ? 'flex' : 'hidden'} lg:flex flex-col lg:bg-slate-100/80 lg:rounded-2xl lg:p-3 lg:border lg:border-slate-200/80 lg:max-h-[75vh] min-w-0`}
             >
               {/* Column Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 mb-3 shrink-0 px-1">
+              <div className="hidden lg:flex items-center justify-between pb-3 border-b border-slate-200 mb-3 shrink-0 px-1">
                 <div className="flex items-center gap-2">
                   <div className={`w-7 h-7 rounded-xl flex items-center justify-center ${stage.badge}`}>
                     <StageIcon size={15} />
@@ -111,7 +138,7 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
               </div>
 
               {/* Order Cards List */}
-              <div className="flex-1 overflow-y-auto space-y-3 pr-1 custom-scrollbar">
+              <div className="flex-1 lg:overflow-y-auto space-y-3 lg:pr-1">
                 {stageOrders.length === 0 ? (
                   <div className="text-center py-10 border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 text-xs font-medium">
                     Nenhum pedido nesta etapa
@@ -120,7 +147,7 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
                   stageOrders.map((order) => (
                     <div
                       key={order.id}
-                      className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs hover:shadow-md transition-all space-y-3 group relative"
+                      className="bg-white rounded-3xl lg:rounded-2xl p-4 lg:p-3.5 border border-slate-200 shadow-xs hover:shadow-md transition-all space-y-3 group relative"
                     >
                       {/* Top Bar */}
                       <div className="flex items-center justify-between text-xs">
@@ -187,7 +214,7 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
                           <button
                             onClick={() => handleMarkPaid(order)}
                             disabled={updatingId === order.id}
-                            className="text-emerald-700 hover:text-emerald-900 hover:underline disabled:opacity-50"
+                            className="px-2 py-1 lg:p-0 text-emerald-700 hover:text-emerald-900 hover:underline disabled:opacity-50"
                             title="Marca como Pago, gera o recibo e lança a receita na Contabilidade"
                           >
                             Marcar pago
@@ -201,7 +228,7 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
                           <button
                             onClick={() => handleMoveStage(order.id, stage.id, 'prev')}
                             disabled={updatingId === order.id}
-                            className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-[10px] font-bold transition-colors flex items-center gap-1"
+                            className="px-3 py-2 lg:p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl lg:rounded-lg text-xs lg:text-[10px] font-bold transition-colors flex items-center gap-1"
                             title="Voltar Etapa"
                           >
                             <ArrowLeft size={13} /> Voltar
@@ -209,8 +236,8 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
                         ) : <div />}
 
                         <button
-                          onClick={() => navigate('/admin/orders')}
-                          className="text-[10px] font-bold text-blue-600 hover:text-blue-800 hover:underline"
+                          onClick={() => (onOpenOrder ? onOpenOrder(order) : navigate('/admin/orders'))}
+                          className="px-2 py-2 lg:p-0 text-xs lg:text-[10px] font-bold text-blue-600 hover:text-blue-800 hover:underline"
                         >
                           Detalhes
                         </button>
@@ -219,10 +246,11 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
                           <button
                             onClick={() => handleMoveStage(order.id, stage.id, 'next')}
                             disabled={updatingId === order.id}
-                            className="p-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-[10px] font-bold transition-colors flex items-center gap-1 shadow-xs"
+                            className="px-4 py-2 lg:p-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl lg:rounded-lg text-xs lg:text-[10px] font-bold transition-colors flex items-center gap-1 shadow-xs"
                             title="Avançar Etapa"
                           >
-                            Avançar <ArrowRight size={13} />
+                            <span className="lg:hidden">{STAGES[stageIdx + 1].title}</span>
+                            <span className="hidden lg:inline">Avançar</span> <ArrowRight size={13} />
                           </button>
                         ) : <div />}
                       </div>
