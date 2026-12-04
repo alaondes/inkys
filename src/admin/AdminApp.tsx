@@ -450,6 +450,7 @@ export function AdminApp() {
           <FloatingActionButton
             onOpenCalculator={() => setIsCalculatorOpen(true)}
             onOpenExpense={() => setIsExpenseModalOpen(true)}
+            hideOnMobile={location.pathname === '/admin' || location.pathname === '/admin/'}
           />
 
           {/* Bottom tab bar (phone and tablet) */}
