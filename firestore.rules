@@ -5,7 +5,7 @@ service cloud.firestore {
     match /{document=**} {
       allow read, write: if false;
     }
-    
+
     // Core helpers
     function isSignedIn() {
       return request.auth != null;
@@ -20,57 +20,66 @@ service cloud.firestore {
     }
 
     function hasPermission(permission) {
-      return isSignedIn() && 
+      return isSignedIn() &&
         request.auth.token.email != null &&
         existsAdminUserDoc(request.auth.token.email.lower()) &&
         (
           getAdminUserDoc(request.auth.token.email.lower()).data.role == 'admin' ||
-          getAdminUserDoc(request.auth.token.email.lower()).data.permissions[permission] == true
+          getAdminUserDoc(request.auth.token.email.lower()).data.get('permissions', {}).get(permission, false) == true
         );
     }
 
     // Collection: admin_users
+    // Only an existing admin (or a user manager) can create or change panel users.
+    // Nobody can promote themselves to admin by logging in.
     match /admin_users/{email} {
       allow read: if isSignedIn() && (
         request.auth.token.email.lower() == email.lower() ||
         hasPermission('users')
       );
-      allow write: if isSignedIn() && (
-        // Allow user to auto-provision their own user document on first login (if it does not exist)
-        (request.auth.token.email.lower() == email.lower() && !existsAdminUserDoc(email.lower())) ||
-        // Admin or users manager can write any user document
-        hasPermission('users')
-      );
+      allow write: if hasPermission('users');
     }
 
     // Collection: orders
+    // Customers can only create a new order with status "Pendente".
+    // Reading, editing and deleting are for the panel.
     match /orders/{orderId} {
-      allow read: if hasPermission('orders');
-      allow write: if hasPermission('orders');
-      allow create: if true; // Any client checkout
+      allow read, update, delete: if hasPermission('orders') || hasPermission('pos');
+      allow create: if hasPermission('orders') || hasPermission('pos') || (
+        request.resource.data.status == 'Pendente' &&
+        request.resource.data.total is number &&
+        request.resource.data.total >= 0
+      );
     }
-    
+
     // Collection: avulso_products
     match /avulso_products/{productId} {
       allow read: if true;
       allow write: if hasPermission('avulsos');
     }
-    
+
     // Collection: products
+    // The shop can only lower the stock when an order is placed (at most 100 units at a time).
     match /products/{productId} {
       allow read: if true;
       allow create, delete: if hasPermission('products');
       allow update: if hasPermission('products') || (
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']) &&
+        resource.data.stock is number &&
+        request.resource.data.stock is number &&
+        request.resource.data.stock < resource.data.stock &&
+        resource.data.stock - request.resource.data.stock <= 100
       );
     }
-    
+
     // Collection: coupons
+    // Still readable so the checkout can check a typed code.
+    // TODO: limit to single-code lookups once the checkout uses limit(1).
     match /coupons/{couponId} {
       allow read: if true;
       allow write: if hasPermission('coupons');
     }
-    
+
     // Collection: config
     match /config/{settingId} {
       allow read: if true;
@@ -82,60 +91,73 @@ service cloud.firestore {
       allow read: if true;
       allow write: if hasPermission('settings');
     }
-    
+
     // Collection: documents
+    // Anyone with the exact link can open one document; only the panel can list them all.
     match /documents/{documentId} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if hasPermission('documents');
       allow write: if hasPermission('documents');
     }
 
     // Collection: customers
+    // The shop can register a new customer at checkout; changing or reading existing ones is for the panel.
     match /customers/{customerId} {
-      allow read: if hasPermission('customers');
-      allow write: if hasPermission('customers') || true;
+      allow read: if hasPermission('customers') || hasPermission('pos');
+      allow update, delete: if hasPermission('customers') || hasPermission('pos');
+      allow create: if hasPermission('customers') || hasPermission('pos') || (
+        request.resource.data.keys().hasOnly(['identifier', 'name', 'email', 'phone', 'doc', 'updatedAt'])
+      );
     }
 
-    // Collections: HR Module
+    // Collections: HR Module (panel only)
     match /hr_employees/{employeeId} {
-      allow read, write: if hasPermission('hr') || true;
+      allow read, write: if hasPermission('hr');
     }
 
     match /hr_payrolls/{payrollId} {
-      allow read, write: if hasPermission('hr') || true;
+      allow read, write: if hasPermission('hr');
     }
 
     match /hr_time_records/{recordId} {
-      allow read, write: if hasPermission('hr') || true;
+      allow read, write: if hasPermission('hr');
     }
 
     match /hr_vacations/{vacationId} {
-      allow read, write: if hasPermission('hr') || true;
+      allow read, write: if hasPermission('hr');
     }
 
-    // Collections: Accounting / Contabilidade Module
+    // Collections: Accounting / Contabilidade Module (panel only)
     match /accounting_entries/{entryId} {
-      allow read, write: if hasPermission('accounting') || true;
+      allow read, write: if hasPermission('accounting');
     }
 
     match /accounting_chart_accounts/{accountId} {
-      allow read, write: if hasPermission('accounting') || true;
+      allow read, write: if hasPermission('accounting');
     }
 
     match /accounting_invoices/{invoiceId} {
-      allow read, write: if hasPermission('accounting') || true;
+      allow read, write: if hasPermission('accounting');
     }
 
     match /accounting_settings/{settingId} {
-      allow read, write: if hasPermission('accounting') || true;
+      allow read, write: if hasPermission('accounting');
     }
 
     match /accounting_xml_vault/{xmlId} {
-      allow read, write: if hasPermission('accounting') || true;
+      allow read, write: if hasPermission('accounting');
     }
 
     // Collection: counters
+    // The shop may only move the order number forward by exactly one.
     match /counters/{counterId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if hasPermission('orders') || hasPermission('pos') || (
+        counterId == 'orders' &&
+        resource != null &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextOrderNumber']) &&
+        request.resource.data.nextOrderNumber == resource.data.get('nextOrderNumber', 1000) + 1
+      );
     }
   }
 }
