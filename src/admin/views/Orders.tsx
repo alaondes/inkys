@@ -9,8 +9,12 @@ import { useSettings } from '../../context/SettingsContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { syncOrderToAccounting } from '../utils/accountingSync';
 import { KanbanBoard } from '../components/KanbanBoard';
+import {
+  PaymentStatus, ProductionStage, PRODUCTION_STAGES, PRODUCTION_STAGE_LABELS,
+  getPaymentStatus, getProductionStage, isPaidStatus, buildReceipt, removeOrderFromAccounting
+} from '../utils/orderStatus';
 
-type OrderStatus = 'Pendente' | 'Pago' | 'Enviado' | 'Cancelado' | 'Orçamento';
+type OrderStatus = PaymentStatus;
 
 interface OrderItem {
   name: string;
@@ -33,6 +37,8 @@ interface Order {
   date: string;
   total: number;
   status: OrderStatus;
+  productionStage: ProductionStage;
+  paidAt?: string;
   trackingCode?: string;
   items: OrderItem[];
   shippingInfo?: any;
@@ -99,19 +105,23 @@ export function Orders({ initialMode }: OrdersProps) {
   const { settings } = useSettings();
 
   const [localStatus, setLocalStatus] = useState<OrderStatus>('Pendente');
+  const [localStage, setLocalStage] = useState<ProductionStage>('Aguardando Arte');
   const [localTracking, setLocalTracking] = useState('');
   const [localNotes, setLocalNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isSyncingAccounting, setIsSyncingAccounting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     if (selectedOrder) {
       setLocalStatus(selectedOrder.status);
+      setLocalStage(selectedOrder.productionStage);
       setLocalTracking(selectedOrder.trackingCode || '');
       setLocalNotes(selectedOrder.notes || '');
       setConfirmDelete(false);
     } else {
       setLocalStatus('Pendente');
+      setLocalStage('Aguardando Arte');
       setLocalTracking('');
       setLocalNotes('');
       setConfirmDelete(false);
@@ -136,7 +146,9 @@ export function Orders({ initialMode }: OrdersProps) {
           phone: data.phone || data.celular || data.shippingInfo?.phone || data.shippingInfo?.celular || '',
           date: formattedDate,
           total: data.total || 0,
-          status: data.status || 'Pendente',
+          status: getPaymentStatus(data.status),
+          productionStage: getProductionStage(data),
+          paidAt: data.paidAt,
           trackingCode: data.trackingCode,
           items: data.items || [],
           shippingInfo: data.shippingInfo || null,
@@ -241,38 +253,40 @@ export function Orders({ initialMode }: OrdersProps) {
     try {
       const orderRef = doc(db, 'orders', selectedOrder.id);
       
+      const wasPaid = isPaidStatus(selectedOrder.status);
+      const nowPaid = isPaidStatus(localStatus);
+
       const updateData: any = {
         status: localStatus,
+        productionStage: localStage,
         trackingCode: localTracking,
-        notes: localNotes
+        notes: localNotes,
+        updatedAt: new Date().toISOString()
       };
 
       // Se o status for alterado para "Pago" ou "Enviado", cria/atualiza o recibo automaticamente no pedido
-      if (localStatus === 'Pago' || localStatus === 'Enviado') {
-        updateData.receipt = {
-          date: new Date().toLocaleDateString('pt-BR'),
-          items: selectedOrder.items.map(item => ({
-            description: item.name,
-            quantity: item.quantity,
-            unitPrice: item.price
-          })),
-          discount: selectedOrder.shippingInfo?.couponDiscount || 0,
-          total: selectedOrder.total,
-          notes: `Recibo gerado automaticamente para o pedido #${selectedOrder.id} (${localStatus}).`,
-          customerName: selectedOrder.customer,
-          customerDoc: selectedOrder.shippingInfo?.cpf || ''
-        };
+      let paidAt = selectedOrder.paidAt;
+      if (nowPaid) {
+        updateData.receipt = buildReceipt(selectedOrder, localStatus);
+        if (!paidAt) {
+          paidAt = new Date().toISOString();
+          updateData.paidAt = paidAt;
+        }
       }
 
       await updateDoc(orderRef, updateData);
-      
-      // Sincronização automática com a Contabilidade (Receita + Baixa de CPV por m²)
-      if (localStatus === 'Pago' || localStatus === 'Enviado') {
-        syncOrderToAccounting(selectedOrder).then(res => {
-          if (res.success) {
+
+      // Contabilidade: lança Receita + CPV quando o pedido está pago; retira se deixou de estar pago
+      if (nowPaid) {
+        syncOrderToAccounting({ ...selectedOrder, paidAt }).then(res => {
+          if (res.success && !wasPaid) {
             toast.success("Contabilidade atualizada: Receita e CPV (Insumos) lançados!");
           }
         }).catch(err => console.warn("Accounting sync warning:", err));
+      } else if (wasPaid) {
+        removeOrderFromAccounting(selectedOrder.id)
+          .then(() => toast.success("Receita deste pedido retirada da Contabilidade."))
+          .catch(err => console.warn("Accounting removal warning:", err));
       }
       
       // Trigger status update email if status changed or if it is pending (reminder)
@@ -306,7 +320,7 @@ export function Orders({ initialMode }: OrdersProps) {
       }
 
       toast.success('Pedido salvo com sucesso!');
-      if (localStatus === 'Pago' || localStatus === 'Enviado') {
+      if (nowPaid && !wasPaid) {
         toast.success('Recibo gerado e anexado ao pedido!');
       }
       setSelectedOrder(null);
@@ -315,6 +329,30 @@ export function Orders({ initialMode }: OrdersProps) {
       toast.error('Erro ao salvar o pedido');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Lança na Contabilidade todos os pedidos já pagos (útil para pedidos antigos que nunca entraram lá).
+  // Os lançamentos têm código fixo por pedido, então rodar de novo não duplica valores.
+  const handleSyncPaidOrders = async () => {
+    const paidOrders = orders.filter(o => isPaidStatus(o.status));
+    if (paidOrders.length === 0) {
+      toast('Nenhum pedido pago para lançar.');
+      return;
+    }
+    setIsSyncingAccounting(true);
+    let ok = 0;
+    for (const o of paidOrders) {
+      const raw = (o as any)._rawDate as Date | undefined;
+      const paidAt = o.paidAt || (raw && raw.getTime() > 0 ? raw.toISOString() : undefined);
+      const res = await syncOrderToAccounting({ ...o, paidAt });
+      if (res.success) ok++;
+    }
+    setIsSyncingAccounting(false);
+    if (ok === paidOrders.length) {
+      toast.success(`${ok} pedido(s) pago(s) conferido(s) na Contabilidade.`);
+    } else {
+      toast.error(`Só ${ok} de ${paidOrders.length} pedidos foram lançados. Verifique se o seu usuário tem acesso à Contabilidade.`);
     }
   };
 
@@ -417,6 +455,15 @@ export function Orders({ initialMode }: OrdersProps) {
             <FileText size={15} /> Ver Orçamentos
           </button>
 
+          <button
+            onClick={handleSyncPaidOrders}
+            disabled={isSyncingAccounting}
+            title="Lança na Contabilidade a receita de todos os pedidos pagos ou enviados. Não duplica valores."
+            className="text-xs font-black uppercase tracking-wider bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/80 px-4 py-2.5 rounded-2xl transition-colors shadow-xs disabled:opacity-50"
+          >
+            {isSyncingAccounting ? 'Lançando...' : 'Pagos → Contabilidade'}
+          </button>
+
           <button onClick={handleExportCSV} className="text-xs font-black uppercase tracking-wider bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-2xl transition-colors shadow-sm">
             Exportar CSV
           </button>
@@ -494,6 +541,11 @@ export function Orders({ initialMode }: OrdersProps) {
                         {(order.receipt || order.status === 'Pago' || order.status === 'Enviado') && (
                           <span className="text-green-600 bg-green-50 px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center gap-0.5" title="Recibo disponível">
                             <FileText size={10} /> Recibo
+                          </span>
+                        )}
+                        {order.status !== 'Cancelado' && order.status !== 'Orçamento' && (
+                          <span className="text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center gap-0.5" title="Etapa na Fila de Produção">
+                            <Printer size={10} /> {order.productionStage}
                           </span>
                         )}
                       </div>
@@ -756,7 +808,7 @@ export function Orders({ initialMode }: OrdersProps) {
                 
                 <div className="flex flex-col sm:flex-row gap-4">
                   <div className="space-y-1 flex-1">
-                    <label className="text-[10px] uppercase font-bold text-gray-500">Status</label>
+                    <label className="text-[10px] uppercase font-bold text-gray-500">Pagamento</label>
                     <div className="flex flex-wrap gap-2">
                       {(['Pendente', 'Pago', 'Enviado', 'Cancelado', 'Orçamento'] as OrderStatus[]).map(status => (
                         <button
@@ -788,6 +840,28 @@ export function Orders({ initialMode }: OrdersProps) {
                   </div>
                 </div>
                 
+                {localStatus !== 'Cancelado' && localStatus !== 'Orçamento' && (
+                  <div className="space-y-1">
+                    <label className="text-[10px] uppercase font-bold text-gray-500">Etapa de Produção (Fila Kanban)</label>
+                    <div className="flex flex-wrap gap-2">
+                      {PRODUCTION_STAGES.map(stage => (
+                        <button
+                          key={stage}
+                          onClick={() => setLocalStage(stage)}
+                          title={PRODUCTION_STAGE_LABELS[stage]}
+                          className={`text-xs px-3 py-2 rounded-lg font-bold border transition-all ${
+                            localStage === stage
+                              ? 'border-blue-500 text-blue-700 bg-blue-50'
+                              : 'border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-900'
+                          }`}
+                        >
+                          {stage}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="space-y-1 pt-2">
                   <label className="text-[10px] uppercase font-bold text-gray-500">Anotações Internas (Visível apenas para você)</label>
                   <textarea 
