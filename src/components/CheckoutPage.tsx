@@ -193,6 +193,11 @@ export function CheckoutPage({
         : Math.max(0, cartTotal - appliedCoupon.value))
     : cartTotal;
 
+  // Same rule as the order saved in Storefront.tsx: 10% off on PIX, after the coupon, before shipping.
+  const pixDiscount = paymentMethod === 'pix' ? cartTotalWithDiscount * 0.10 : 0;
+  const shippingPrice = selectedShipping?.price || 0;
+  const finalTotal = cartTotalWithDiscount - pixDiscount + shippingPrice;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -335,15 +340,26 @@ export function CheckoutPage({
                   <span>- R$ {(cartTotal - cartTotalWithDiscount).toFixed(2).replace('.', ',')}</span>
                 </div>
               )}
-              {selectedShipping && (
+              {pixDiscount > 0 && (
+                <div className="flex justify-between text-sm text-green-600 font-medium mb-1">
+                  <span>Desconto PIX (10%)</span>
+                  <span>- R$ {pixDiscount.toFixed(2).replace('.', ',')}</span>
+                </div>
+              )}
+              {selectedShipping ? (
                 <div className="flex justify-between text-sm text-gray-600 mb-1">
                   <span>Frete ({selectedShipping.name})</span>
                   <span>{selectedShipping.price === 0 ? 'Grátis' : `R$ ${selectedShipping.price.toFixed(2).replace('.', ',')}`}</span>
                 </div>
+              ) : (
+                <div className="flex justify-between text-sm text-gray-400 mb-1">
+                  <span>Frete</span>
+                  <span>Informe o CEP</span>
+                </div>
               )}
               <div className="flex justify-between font-bold text-gray-800 text-lg mt-2">
                 <span>Total</span>
-                <span>R$ {(cartTotalWithDiscount + (selectedShipping?.price || 0)).toFixed(2).replace('.', ',')}</span>
+                <span>R$ {finalTotal.toFixed(2).replace('.', ',')}</span>
               </div>
             </div>
           </div>
