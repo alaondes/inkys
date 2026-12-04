@@ -97,6 +97,11 @@ export function Orders({ initialMode }: OrdersProps) {
       setViewMode('table');
     }
   }, [location.pathname, initialMode]);
+
+  // The payment chips only exist in the list; the production board always shows every active order.
+  useEffect(() => {
+    if (viewMode === 'kanban') setStatusFilter('Todos');
+  }, [viewMode]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'Todos'>('Todos');
   const [dateFilter, setDateFilter] = useState<'Todos' | 'Hoje' | 'EstaSemana' | 'EsteMes'>('Todos');
@@ -416,10 +421,27 @@ export function Orders({ initialMode }: OrdersProps) {
     }
   };
 
+  const PAYMENT_LABEL: Record<OrderStatus, string> = {
+    'Pendente': 'Aguardando pagamento',
+    'Pago': 'Pago',
+    'Enviado': 'Pago e enviado',
+    'Cancelado': 'Cancelado',
+    'Orçamento': 'Orçamento',
+  };
+  const STATUS_CHIPS: { value: OrderStatus | 'Todos'; label: string }[] = [
+    { value: 'Todos', label: 'Todos' },
+    { value: 'Pendente', label: 'A receber' },
+    { value: 'Pago', label: 'Pagos' },
+    { value: 'Enviado', label: 'Enviados' },
+    { value: 'Orçamento', label: 'Orçamentos' },
+    { value: 'Cancelado', label: 'Cancelados' },
+  ];
+  const countByStatus = (s: OrderStatus | 'Todos') => s === 'Todos' ? orders.length : orders.filter(o => o.status === s).length;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
+    <div className="space-y-4 lg:space-y-6">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 lg:gap-4">
+        <div className="hidden lg:block">
           <h2 className="text-2xl font-black uppercase tracking-tight text-slate-900">
             {viewMode === 'kanban' ? 'Fila de Impressão (Kanban)' : 'Pedidos Ativos & Vendas'}
           </h2>
@@ -430,9 +452,9 @@ export function Orders({ initialMode }: OrdersProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* View Mode Switcher */}
-          <div className="flex p-1 bg-slate-200/80 rounded-2xl border border-slate-300/80">
+        <div className="flex items-center gap-2 w-full lg:w-auto overflow-x-auto [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0 [&>*]:shrink-0">
+          {/* View Mode Switcher (the phone has its own Pedidos and Produção tabs) */}
+          <div className="hidden lg:flex p-1 bg-slate-200/80 rounded-2xl border border-slate-300/80">
             <button
               onClick={() => setViewMode('kanban')}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
@@ -470,49 +492,102 @@ export function Orders({ initialMode }: OrdersProps) {
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200/80 p-4 rounded-2xl flex flex-col sm:flex-row items-center gap-3 shadow-2xs">
-        <div className="flex items-center gap-3 w-full sm:flex-1 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
-          <Search className="text-slate-400" size={18} />
-          <input 
-            type="text" 
-            placeholder="Buscar por código de pedido ou nome do cliente..." 
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="bg-transparent border-none outline-none text-slate-900 text-xs font-semibold w-full placeholder-slate-400"
-          />
-        </div>
-        
-        <div className="flex gap-2 w-full sm:w-auto">
-          <select 
-            value={statusFilter} 
-            onChange={(e) => setStatusFilter(e.target.value as OrderStatus | 'Todos')}
-            className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-600 flex-1 sm:w-40"
-          >
-            <option value="Todos">Todos os Status</option>
-            <option value="Pendente">Pendentes</option>
-            <option value="Pago">Pagos</option>
-            <option value="Enviado">Enviados</option>
-            <option value="Cancelado">Cancelados</option>
-            <option value="Orçamento">Orçamentos</option>
-          </select>
-          
-          <select 
-            value={dateFilter} 
+      <div className="space-y-3">
+        <div className="flex gap-2">
+          <div className="flex items-center gap-2.5 flex-1 bg-white border border-slate-200/80 rounded-2xl px-3.5 py-3">
+            <Search className="text-slate-400 shrink-0" size={18} />
+            <input
+              type="text"
+              placeholder="Buscar pedido ou cliente"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="bg-transparent border-none outline-none text-slate-900 text-sm font-semibold w-full placeholder-slate-400"
+            />
+          </div>
+          <select
+            value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value as any)}
-            className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-600 flex-1 sm:w-40"
+            className="bg-white border border-slate-200/80 rounded-2xl px-3 text-xs font-bold text-slate-700 outline-none focus:border-blue-600 w-32 lg:w-40"
+            aria-label="Filtrar por data"
           >
-            <option value="Todos">Qualquer Data</option>
+            <option value="Todos">Qualquer data</option>
             <option value="Hoje">Hoje</option>
-            <option value="EstaSemana">Esta Semana</option>
-            <option value="EsteMes">Este Mês</option>
+            <option value="EstaSemana">Esta semana</option>
+            <option value="EsteMes">Este mês</option>
           </select>
         </div>
+
+        {viewMode === 'table' && (
+          <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0">
+            {STATUS_CHIPS.map(chip => {
+              const active = statusFilter === chip.value;
+              return (
+                <button
+                  key={chip.value}
+                  onClick={() => setStatusFilter(chip.value)}
+                  className={`shrink-0 flex items-center gap-1.5 pl-3.5 pr-2 py-2 rounded-full text-xs font-bold border transition-colors ${
+                    active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {chip.label}
+                  <span className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-black flex items-center justify-center ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'}`}>
+                    {countByStatus(chip.value)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {viewMode === 'kanban' ? (
-        <KanbanBoard orders={filteredOrders} />
+        <KanbanBoard orders={filteredOrders} onOpenOrder={(o) => setSelectedOrder(o)} />
       ) : (
-      <div className="bg-white rounded-2xl overflow-hidden border border-gray-200">
+      <>
+      {/* Phone: one card per order */}
+      <div className="lg:hidden space-y-2.5">
+        {filteredOrders.map(order => (
+          <button
+            key={order.id}
+            onClick={() => setSelectedOrder(order)}
+            className="w-full bg-white rounded-3xl border border-slate-200/70 p-4 text-left active:scale-[0.99] transition-transform"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-base font-black shrink-0">
+                {(order.customer || '?').trim().charAt(0).toUpperCase() || '?'}
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-bold text-slate-900 truncate">{order.customer || 'Cliente'}</span>
+                <span className="block text-[11px] text-slate-500 font-medium truncate">
+                  {order.id.length > 12 ? order.id.slice(0, 8) + '…' : order.id} · {order.date}
+                </span>
+              </span>
+              <span className="text-base font-black text-slate-900 shrink-0">{formatPrice(order.total)}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 mt-3 pl-14">
+              <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${statusConfig[order.status].bg} ${statusConfig[order.status].color}`}>
+                {PAYMENT_LABEL[order.status]}
+              </span>
+              {order.status !== 'Cancelado' && order.status !== 'Orçamento' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
+                  <Printer size={11} /> {PRODUCTION_STAGE_LABELS[order.productionStage] || order.productionStage}
+                </span>
+              )}
+              {order.items?.length > 0 && (
+                <span className="text-[11px] text-slate-400 font-medium">
+                  {order.items.reduce((n, i) => n + (Number(i.quantity) || 0), 0)} item(ns)
+                </span>
+              )}
+            </div>
+          </button>
+        ))}
+        {filteredOrders.length === 0 && (
+          <p className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center text-slate-400 text-sm">Nenhum pedido encontrado.</p>
+        )}
+      </div>
+
+      {/* Computer: table */}
+      <div className="hidden lg:block bg-white rounded-2xl overflow-hidden border border-gray-200">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[800px]">
             <thead>
@@ -568,12 +643,13 @@ export function Orders({ initialMode }: OrdersProps) {
           </table>
         </div>
       </div>
+      </>
       )}
 
       {/* Detail Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-2xl rounded-2xl p-6 relative border border-gray-200 shadow-xl flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4">
+          <div className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 relative border border-gray-200 shadow-xl flex flex-col max-h-[92dvh] sm:max-h-[90vh]">
             <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-100 shrink-0">
               <h3 className="text-lg font-bold uppercase tracking-wider flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 text-gray-800">
                 PEDIDO 
