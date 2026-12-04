@@ -14,6 +14,7 @@ export interface OrderForSync {
   total: number;
   date?: any;
   paymentMethod?: string;
+  paidAt?: string;
   items?: OrderSyncItem[];
   shippingInfo?: any;
 }
@@ -76,10 +77,18 @@ export function calculateOrderCPV(items: OrderSyncItem[] = []): { totalCPV: numb
  */
 export async function syncOrderToAccounting(order: OrderForSync): Promise<{ success: boolean; message: string }> {
   try {
-    const todayStr = new Date().toISOString().split('T')[0];
+    // Revenue date: keep the date of an entry that already exists (saving the order again must not move
+    // the revenue to another month); otherwise use the payment date, or today.
+    const revenueEntryId = `ent_ord_${order.id}`;
+    let todayStr = (typeof order.paidAt === 'string' && order.paidAt.slice(0, 10)) || new Date().toISOString().split('T')[0];
+    try {
+      const existing = await getDoc(doc(db, 'accounting_entries', revenueEntryId));
+      if (existing.exists() && existing.data().date) todayStr = existing.data().date;
+    } catch (e) {
+      // no read access: keep the computed date
+    }
 
     // 1. Sync Order Revenue Entry (3.1 Receita de Impressão)
-    const revenueEntryId = `ent_ord_${order.id}`;
     const revenuePayload = {
       id: revenueEntryId,
       date: todayStr,
