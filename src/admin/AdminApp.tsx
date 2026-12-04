@@ -6,11 +6,12 @@ import {
   Users, Ticket, FileText, X, Sparkles, Calculator, Layers, Shield, DollarSign, 
   UserCheck, BookOpen, Search, Command, Plus, ChevronDown, ChevronRight, TrendingUp,
   Store, Truck, ArrowUpRight
-, LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop } from 'lucide-react';
+, LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid } from 'lucide-react';
 import { collection, onSnapshot, query, where, doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
 import { Overview } from './views/Overview';
+import { Home as HomeView } from './views/Home';
 import { Products } from './views/Products';
 import { CustomProductsAdmin } from './views/CustomProducts';
 import { Orders } from './views/Orders';
@@ -233,7 +234,7 @@ export function AdminApp() {
       color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
       activeBorder: 'border-emerald-600',
       items: [
-        { path: '/admin', icon: LayoutDashboard, label: getLabel('/admin', 'Painel & Resumo'), permission: 'overview' },
+        { path: '/admin/reports', icon: LayoutDashboard, label: getLabel('/admin/reports', 'Relatórios & Gráficos'), permission: 'overview' },
         { path: '/admin/financial', icon: DollarSign, label: getLabel('/admin/financial', 'Fluxo de Caixa'), permission: 'financial' },
         { path: '/admin/accounting', icon: BookOpen, label: getLabel('/admin/accounting', 'Contabilidade & DRE'), permission: 'accounting' },
         { path: '/admin/documents', icon: FileText, label: getLabel('/admin/documents', 'Notas & Documentos (NFe)'), permission: 'documents' },
@@ -278,289 +279,288 @@ export function AdminApp() {
     );
   }
 
+  // ---------- App-style shell: bottom tabs on the phone, flat side menu on the computer ----------
+  const brandBg = settings?.headerColor || '#FACC15';
+  const brandText = settings?.headerTextColor || '#111827';
+
+  const visiblePillars = PILLARS.map(pillar => {
+    const items = pillar.items.filter(item => userPermissions?.[item.permission]);
+    if (settings?.menuOrder && settings.menuOrder[pillar.id]) {
+      const order = settings.menuOrder[pillar.id];
+      items.sort((a, b) => {
+        const indexA = order.indexOf(a.path);
+        const indexB = order.indexOf(b.path);
+        if (indexA === -1 && indexB === -1) return 0;
+        if (indexA === -1) return 1;
+        if (indexB === -1) return -1;
+        return indexA - indexB;
+      });
+    }
+    return { ...pillar, items };
+  }).filter(p => p.items.length > 0);
+
+  const isItemActive = (path: string) => {
+    const [base, qs] = path.split('?');
+    if (location.pathname.replace(/\/$/, '') !== base.replace(/\/$/, '')) return false;
+    if (!qs) return true;
+    return location.search === '?' + qs || (location.search === '' && qs === 'tab=loja');
+  };
+
+  // Bottom tabs: the 4 most used screens this user can open, plus "Mais".
+  const TAB_CANDIDATES = [
+    { path: '/admin', label: 'Início', icon: Home, permission: 'overview' },
+    { path: '/admin/orders', label: 'Pedidos', icon: ShoppingBag, permission: 'orders', badge: pendingCount },
+    { path: '/admin/production', label: 'Produção', icon: Printer, permission: 'orders' },
+    { path: '/admin/pos', label: 'Vender', icon: Calculator, permission: 'pos' },
+    { path: '/admin/products', label: 'Produtos', icon: Package, permission: 'products' },
+  ];
+  let bottomTabs = TAB_CANDIDATES.filter(t => userPermissions?.[t.permission]);
+  if (bottomTabs.length > 4) bottomTabs = bottomTabs.filter(t => t.path !== '/admin/pos').slice(0, 4);
+  const isTabActive = (path: string) => path === '/admin'
+    ? location.pathname === '/admin' || location.pathname === '/admin/'
+    : location.pathname.startsWith(path);
+  const moreActive = !bottomTabs.some(t => isTabActive(t.path));
+
+  // Title shown in the phone header.
+  const currentTitle = (() => {
+    if (location.pathname === '/admin' || location.pathname === '/admin/') return 'Início';
+    for (const p of PILLARS) {
+      const found = p.items.find(i => isItemActive(i.path));
+      if (found) return found.label;
+    }
+    return settings?.storeName || 'Painel';
+  })();
+
+  const userInitial = (auth.currentUser?.email || '?').charAt(0).toUpperCase();
+
   return (
-    <div className="flex flex-col h-screen bg-[#F4F5F9] text-slate-900 font-sans overflow-hidden">
-      
-      {/* Top Navbar */}
-      <header className="h-16 bg-[#3b3373] text-white flex items-center justify-between px-4 sm:px-6 shrink-0 z-40 shadow-sm">
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-3 w-56 lg:w-[260px] h-16 shrink-0">
+    <div className="flex flex-col h-[100dvh] bg-[#F4F5F9] text-slate-900 font-sans overflow-hidden">
+
+      {/* Top bar in the store color */}
+      <header className="h-14 lg:h-16 flex items-center justify-between px-4 lg:px-6 shrink-0 z-40" style={{ backgroundColor: brandBg, color: brandText }}>
+        <div className="flex items-center gap-3 min-w-0">
+          <Link to="/admin" className="flex items-center gap-2 shrink-0 lg:w-[232px]">
             {logoUrl ? (
-              <img src={convertGoogleDriveUrl(logoUrl)} alt="Logo" className="h-8 w-auto max-w-[100px] object-contain brightness-0 invert" referrerPolicy="no-referrer" />
+              <img src={convertGoogleDriveUrl(logoUrl)} alt={settings?.storeName || 'Logo'} className="h-8 w-auto max-w-[110px] object-contain" referrerPolicy="no-referrer" />
             ) : (
-              <div className="w-8 h-8 rounded border border-white/20 bg-white/10 flex items-center justify-center text-white font-black text-sm">
-                M
-              </div>
+              <span className="w-8 h-8 rounded-xl bg-black/10 flex items-center justify-center font-black text-sm">
+                {(settings?.storeName || 'I').charAt(0)}
+              </span>
             )}
-          </div>
-          
-          <button 
-            className="text-white/80 hover:text-white p-1 rounded-lg" 
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          >
-            <Menu size={22} />
-          </button>
+          </Link>
+          <h1 className="lg:hidden text-base font-black truncate">{currentTitle}</h1>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-1.5">
           <button
             onClick={() => setIsCommandPaletteOpen(true)}
-            className="text-white/80 hover:text-white transition-colors"
+            className="hidden lg:flex items-center gap-2 bg-black/10 hover:bg-black/15 rounded-xl px-3 py-2 text-sm font-semibold w-72 transition-colors"
           >
+            <Search size={16} className="opacity-70" />
+            <span className="opacity-70">Buscar pedido, cliente ou produto</span>
+          </button>
+          <button onClick={() => setIsCommandPaletteOpen(true)} className="lg:hidden p-2 rounded-xl hover:bg-black/10" aria-label="Buscar">
             <Search size={20} />
           </button>
-          <button
-            onClick={() => setIsCalculatorOpen(true)}
-            className="hidden sm:flex text-white/80 hover:text-white transition-colors"
-          >
-            <Calculator size={20} />
-          </button>
-          <Link to="/" target="_blank" className="text-white/80 hover:text-white transition-colors">
-            <ExternalLink size={20} />
+          <Link to="/" target="_blank" className="p-2 rounded-xl hover:bg-black/10" aria-label="Ver a loja" title="Ver a loja">
+            <Store size={20} />
           </Link>
+          <span className="hidden lg:flex w-9 h-9 rounded-full bg-black/10 items-center justify-center text-sm font-black ml-1" title={auth.currentUser?.email || ''}>
+            {userInitial}
+          </span>
         </div>
       </header>
 
-      {/* Main Container */}
       <div className="flex flex-1 overflow-hidden relative">
-      
-        {/* Mobile Menu Overlay */}
-        {isMobileMenuOpen && (
-          <div 
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 lg:hidden"
-            onClick={() => setIsMobileMenuOpen(false)}
-          />
-        )}
 
-      {/* Desktop Intelligent Sidebar */}
-      <aside className={`w-64 border-r border-slate-200 bg-white flex flex-col fixed lg:static top-0 bottom-0 left-0 z-50 transition-transform duration-300 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
-
-        {/* 4 Pillar Accordion Navigation */}
-        <nav className="flex-1 p-4 space-y-3 overflow-y-auto custom-scrollbar">
-          
-          {PILLARS.map((pillar) => {
-            const PillarIcon = pillar.icon;
-            let filteredItems = pillar.items.filter(item => userPermissions?.[item.permission]);
-            if (settings?.menuOrder && settings.menuOrder[pillar.id]) {
-              const order = settings.menuOrder[pillar.id];
-              filteredItems.sort((a, b) => {
-                const indexA = order.indexOf(a.path);
-                const indexB = order.indexOf(b.path);
-                if (indexA === -1 && indexB === -1) return 0;
-                if (indexA === -1) return 1;
-                if (indexB === -1) return -1;
-                return indexA - indexB;
-              });
-            }
-            if (filteredItems.length === 0) return null;
-
-            const isPillarActive = filteredItems.some(i => location.pathname === i.path.split('?')[0] || (i.path === '/admin' && location.pathname === '/admin/'));
-
-            return (
-              <div 
-                key={pillar.id}
-                className="mb-2"
+        {/* Side menu (computer) */}
+        <aside className="hidden lg:flex w-64 border-r border-slate-200 bg-white flex-col shrink-0">
+          <nav className="flex-1 p-3 overflow-y-auto custom-scrollbar">
+            {userPermissions?.overview && (
+              <Link
+                to="/admin"
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold mb-3 transition-colors ${
+                  isTabActive('/admin') ? 'text-slate-900' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+                style={isTabActive('/admin') ? { backgroundColor: brandBg, color: brandText } : undefined}
               >
-                {/* Pillar Header Switcher */}
-                <button
-                  onClick={() => setActivePillar(activePillar === pillar.id ? '' : pillar.id)}
-                  className="w-full px-4 py-2 flex items-center justify-between text-left hover:bg-slate-50 transition-colors"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-medium text-[11px] uppercase tracking-wider text-slate-400">
-                      {pillar.title}
-                    </span>
-                  </div>
-                  <ChevronDown 
-                    size={14} 
-                    className={`text-slate-400 transition-transform duration-200 ${
-                      activePillar === pillar.id || isPillarActive ? 'rotate-180 text-indigo-600' : ''
-                    }`} 
-                  />
-                </button>
-
-                {/* Sub items */}
-                {(activePillar === pillar.id || isPillarActive) && (
-                  <div className="px-2 pb-2 space-y-1 border-t border-slate-100 pt-1">
-                    {filteredItems.map((item) => {
-                      const isActive = location.pathname === item.path.split('?')[0] && (
-    (location.search === '' && item.path.includes('tab=loja')) || 
-    (location.search === '?' + item.path.split('?')[1]) ||
-    (!item.path.includes('?') && location.search === '')
-  ) || (item.path === '/admin' && location.pathname === '/admin/');
-                      const ItemIcon = item.icon;
-                      return (
-                        <Link
-                          key={item.path}
-                          to={item.path}
-                          onClick={() => setIsMobileMenuOpen(false)}
-                          className={`flex items-center justify-between px-4 py-2.5 rounded-r-full text-sm font-medium transition-all mr-2 ${
-                            isActive
-                              ? 'bg-[#EFEFF9] text-[#3b3373]'
-                              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <ItemIcon size={15} />
-                            <span>{item.label}</span>
-                          </div>
-
-                          {item.badgeCount && item.badgeCount > 0 ? (
-                            <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                              isActive ? 'bg-white text-blue-600' : 'bg-rose-500 text-white'
-                            }`}>
-                              {item.badgeCount}
-                            </span>
-                          ) : null}
-
-                          {item.badge ? (
-                            <span className={`text-[9px] uppercase font-black px-1.5 py-0.5 rounded ${
-                              isActive ? 'bg-blue-500 text-white' : 'bg-blue-50 text-blue-700'
-                            }`}>
-                              {item.badge}
-                            </span>
-                          ) : null}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
+                <Home size={18} /> Início
+              </Link>
+            )}
+            {visiblePillars.map(pillar => (
+              <div key={pillar.id} className="mb-4">
+                <p className="px-3 mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{pillar.title}</p>
+                {pillar.items.map(item => {
+                  const ItemIcon = item.icon;
+                  const active = isItemActive(item.path);
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                        active ? '' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                      style={active ? { backgroundColor: brandBg, color: brandText } : undefined}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <ItemIcon size={17} className="shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {item.badgeCount && item.badgeCount > 0 ? (
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">{item.badgeCount}</span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
               </div>
-            );
-          })}
+            ))}
+          </nav>
+          <div className="p-3 border-t border-slate-200/80 shrink-0">
+            <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 w-full rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-colors">
+              <LogOut size={17} /> Sair
+            </button>
+          </div>
+        </aside>
 
-        
-          
-        </nav>
+        {/* Screen content */}
+        <main className="flex-1 flex flex-col h-full overflow-hidden bg-[#F4F5F9] relative">
+          <div className="flex-1 overflow-y-auto px-4 pt-4 sm:px-8 sm:pt-8 pb-28 lg:pb-12 max-w-7xl w-full mx-auto">
+            <Routes>
+              <Route path="/" element={userPermissions?.overview ? <HomeView permissions={userPermissions} onOpenExpense={() => setIsExpenseModalOpen(true)} /> : <Navigate to={getFirstAvailablePath()} replace />} />
+              <Route path="/reports" element={userPermissions?.overview ? <Overview /> : <AccessDenied />} />
+              <Route path="/products" element={userPermissions?.products ? <Products /> : <AccessDenied />} />
+              <Route path="/custom-products" element={userPermissions?.customProducts ? <CustomProductsAdmin /> : <AccessDenied />} />
+              <Route path="/orders" element={userPermissions?.orders ? <Orders initialMode="table" /> : <AccessDenied />} />
+              <Route path="/production" element={userPermissions?.orders ? <Orders initialMode="kanban" /> : <AccessDenied />} />
+              <Route path="/quotes" element={userPermissions?.orders ? <Quotes /> : <AccessDenied />} />
+              <Route path="/pos" element={userPermissions?.pos ? <Pos /> : <AccessDenied />} />
+              <Route path="/avulsos" element={userPermissions?.avulsos ? <Avulsos /> : <AccessDenied />} />
+              <Route path="/customers" element={userPermissions?.customers ? <Customers /> : <AccessDenied />} />
+              <Route path="/coupons" element={userPermissions?.coupons ? <Coupons /> : <AccessDenied />} />
+              <Route path="/financial" element={userPermissions?.financial ? <Financial /> : <AccessDenied />} />
+              <Route path="/hr" element={userPermissions?.hr ? <HRView /> : <AccessDenied />} />
+              <Route path="/accounting" element={userPermissions?.accounting ? <AccountingView /> : <AccessDenied />} />
+              <Route path="/documents" element={userPermissions?.documents ? <Documents /> : <AccessDenied />} />
+              <Route path="/users" element={userPermissions?.users ? <UsersView /> : <AccessDenied />} />
+              <Route path="/settings" element={userPermissions?.settings ? <AdminSettings /> : <AccessDenied />} />
+              <Route path="*" element={<Navigate to="/admin" replace />} />
+            </Routes>
+          </div>
 
-        {/* Sidebar Footer */}
-        <div className="p-4 border-t border-slate-200/80 space-y-2 shrink-0 bg-slate-50/50">
-          <Link 
-            to="/"
-            className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-white hover:text-slate-900 border border-transparent hover:border-slate-200 transition-all"
+          <FloatingActionButton
+            onOpenCalculator={() => setIsCalculatorOpen(true)}
+            onOpenExpense={() => setIsExpenseModalOpen(true)}
+          />
+
+          {/* Bottom tab bar (phone and tablet) */}
+          <nav
+            className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-40 flex items-stretch justify-around px-1"
+            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
           >
-            <ExternalLink size={16} />
-            Ver Loja Virtual
-          </Link>
-          <button 
-            onClick={handleLogout}
-            className="flex items-center gap-2.5 px-3.5 py-2.5 w-full rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors"
-          >
-            <LogOut size={16} />
-            Encerrar Sessão
-          </button>
-        </div>
+            {bottomTabs.map(tab => {
+              const TabIcon = tab.icon;
+              const active = isTabActive(tab.path);
+              return (
+                <button
+                  key={tab.path}
+                  onClick={() => { setIsMobileMenuOpen(false); navigate(tab.path); }}
+                  className={`relative flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-bold ${active ? 'text-slate-900' : 'text-slate-400'}`}
+                >
+                  <span className="px-4 py-1 rounded-full transition-colors" style={active ? { backgroundColor: brandBg, color: brandText } : undefined}>
+                    <TabIcon size={20} />
+                  </span>
+                  {tab.label}
+                  {tab.badge && tab.badge > 0 ? (
+                    <span className="absolute top-1 right-[calc(50%-22px)] min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
+                      {tab.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className={`flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-bold ${moreActive || isMobileMenuOpen ? 'text-slate-900' : 'text-slate-400'}`}
+            >
+              <span className="px-4 py-1 rounded-full transition-colors" style={moreActive || isMobileMenuOpen ? { backgroundColor: brandBg, color: brandText } : undefined}>
+                <LayoutGrid size={20} />
+              </span>
+              Mais
+            </button>
+          </nav>
 
-      </aside>
+          {/* "Mais" sheet (phone and tablet): every other screen as big buttons */}
+          {isMobileMenuOpen && (
+            <>
+              <div className="lg:hidden fixed inset-0 bg-slate-900/40 z-40" onClick={() => setIsMobileMenuOpen(false)} />
+              <div
+                className="lg:hidden fixed left-0 right-0 bottom-0 z-50 bg-[#F4F5F9] rounded-t-3xl max-h-[85dvh] overflow-y-auto animate-in slide-in-from-bottom-8 duration-200"
+                style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
+              >
+                <div className="sticky top-0 bg-[#F4F5F9] pt-3 pb-2 px-5 flex items-center justify-between">
+                  <span className="text-base font-black">Todas as telas</span>
+                  <button onClick={() => setIsMobileMenuOpen(false)} className="p-2 rounded-xl hover:bg-slate-200" aria-label="Fechar">
+                    <X size={20} />
+                  </button>
+                </div>
+                <div className="px-4 space-y-4">
+                  {visiblePillars.map(pillar => (
+                    <div key={pillar.id}>
+                      <p className="px-1 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">{pillar.title}</p>
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                        {pillar.items.map(item => {
+                          const ItemIcon = item.icon;
+                          const active = isItemActive(item.path);
+                          return (
+                            <Link
+                              key={item.path}
+                              to={item.path}
+                              onClick={() => setIsMobileMenuOpen(false)}
+                              className="relative flex flex-col items-center gap-1.5 bg-white rounded-2xl py-3 px-1 border border-slate-200/70 active:scale-[0.97] transition-transform"
+                            >
+                              <span className="w-10 h-10 rounded-2xl flex items-center justify-center bg-slate-100 text-slate-700" style={active ? { backgroundColor: brandBg, color: brandText } : undefined}>
+                                <ItemIcon size={19} />
+                              </span>
+                              <span className="text-[11px] font-bold text-slate-700 text-center leading-tight">{item.label}</span>
+                              {item.badgeCount && item.badgeCount > 0 ? (
+                                <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">{item.badgeCount}</span>
+                              ) : null}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center justify-center gap-2 bg-white rounded-2xl py-3 border border-slate-200/70 text-sm font-bold text-slate-700">
+                      <ExternalLink size={16} /> Ver a loja
+                    </Link>
+                    <button onClick={handleLogout} className="flex items-center justify-center gap-2 bg-white rounded-2xl py-3 border border-rose-200 text-sm font-bold text-rose-600">
+                      <LogOut size={16} /> Sair
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
 
-      {/* Main App Content Viewport */}
-      <main className="flex-1 flex flex-col h-full overflow-hidden bg-[#F4F5F9] relative">
+          <CommandPalette
+            isOpen={isCommandPaletteOpen}
+            onClose={() => setIsCommandPaletteOpen(false)}
+            onOpenCalculator={() => setIsCalculatorOpen(true)}
+            onOpenExpense={() => setIsExpenseModalOpen(true)}
+          />
 
-        {/* Scrollable Main Viewport Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-8 pb-24 md:pb-12 max-w-7xl w-full mx-auto">
-          <Routes>
-            <Route path="/" element={userPermissions?.overview ? <Overview /> : <Navigate to={getFirstAvailablePath()} replace />} />
-            <Route path="/products" element={userPermissions?.products ? <Products /> : <AccessDenied />} />
-            <Route path="/custom-products" element={userPermissions?.customProducts ? <CustomProductsAdmin /> : <AccessDenied />} />
-            <Route path="/orders" element={userPermissions?.orders ? <Orders initialMode="table" /> : <AccessDenied />} />
-            <Route path="/production" element={userPermissions?.orders ? <Orders initialMode="kanban" /> : <AccessDenied />} />
-            <Route path="/quotes" element={userPermissions?.orders ? <Quotes /> : <AccessDenied />} />
-            <Route path="/pos" element={userPermissions?.pos ? <Pos /> : <AccessDenied />} />
-            <Route path="/avulsos" element={userPermissions?.avulsos ? <Avulsos /> : <AccessDenied />} />
-            <Route path="/customers" element={userPermissions?.customers ? <Customers /> : <AccessDenied />} />
-            <Route path="/coupons" element={userPermissions?.coupons ? <Coupons /> : <AccessDenied />} />
-            <Route path="/financial" element={userPermissions?.financial ? <Financial /> : <AccessDenied />} />
-            <Route path="/hr" element={userPermissions?.hr ? <HRView /> : <AccessDenied />} />
-            <Route path="/accounting" element={userPermissions?.accounting ? <AccountingView /> : <AccessDenied />} />
-            <Route path="/documents" element={userPermissions?.documents ? <Documents /> : <AccessDenied />} />
-            <Route path="/users" element={userPermissions?.users ? <UsersView /> : <AccessDenied />} />
-            <Route path="/settings" element={userPermissions?.settings ? <AdminSettings /> : <AccessDenied />} />
-            <Route path="*" element={<Navigate to="/admin" replace />} />
-          </Routes>
-        </div>
+          <CalculationWizardModal
+            isOpen={isCalculatorOpen}
+            onClose={() => setIsCalculatorOpen(false)}
+          />
 
-        {/* Floating Action Button (FAB) */}
-        <FloatingActionButton 
-          onOpenCalculator={() => setIsCalculatorOpen(true)}
-          onOpenExpense={() => setIsExpenseModalOpen(true)}
-        />
-
-        {/* Mobile Bottom Dock Bar (Native App Dock) */}
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 p-2 px-4 z-40 flex items-center justify-around shadow-2xl">
-          
-          {/* Pillar 1: PDV & Vendas */}
-          <button
-            onClick={() => navigate('/admin/pos')}
-            className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition-all ${
-              location.pathname === '/admin/pos' ? 'text-blue-600 font-black scale-105' : 'text-slate-400 font-medium'
-            }`}
-          >
-            <ShoppingBag size={20} />
-            <span className="text-[10px] uppercase tracking-tighter">Vendas</span>
-          </button>
-
-          {/* Pillar 2: Produção */}
-          <button
-            onClick={() => navigate('/admin/production')}
-            className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition-all ${
-              location.pathname === '/admin/production' ? 'text-amber-600 font-black scale-105' : 'text-slate-400 font-medium'
-            }`}
-          >
-            <Package size={20} />
-            <span className="text-[10px] uppercase tracking-tighter">Produção</span>
-          </button>
-
-          {/* Central Search Trigger */}
-          <button
-            onClick={() => setIsCommandPaletteOpen(true)}
-            className="flex flex-col items-center justify-center w-11 h-11 rounded-2xl bg-slate-900 text-white shadow-lg -mt-5 border-2 border-white"
-          >
-            <Command size={20} />
-          </button>
-
-          {/* Pillar 3: Gestão */}
-          <button
-            onClick={() => navigate('/admin/customers')}
-            className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition-all ${
-              location.pathname === '/admin/customers' ? 'text-purple-600 font-black scale-105' : 'text-slate-400 font-medium'
-            }`}
-          >
-            <Users size={20} />
-            <span className="text-[10px] uppercase tracking-tighter">Gestão</span>
-          </button>
-
-          {/* Pillar 4: Financeiro */}
-          <button
-            onClick={() => navigate('/admin')}
-            className={`flex flex-col items-center gap-1 p-1.5 rounded-xl transition-all ${
-              location.pathname === '/admin' ? 'text-emerald-600 font-black scale-105' : 'text-slate-400 font-medium'
-            }`}
-          >
-            <TrendingUp size={20} />
-            <span className="text-[10px] uppercase tracking-tighter">Financeiro</span>
-          </button>
-
-        </div>
-
-        {/* Global Modals */}
-        <CommandPalette 
-          isOpen={isCommandPaletteOpen}
-          onClose={() => setIsCommandPaletteOpen(false)}
-          onOpenCalculator={() => setIsCalculatorOpen(true)}
-          onOpenExpense={() => setIsExpenseModalOpen(true)}
-        />
-
-        <CalculationWizardModal 
-          isOpen={isCalculatorOpen}
-          onClose={() => setIsCalculatorOpen(false)}
-        />
-
-        <QuickExpenseModal 
-          isOpen={isExpenseModalOpen}
-          onClose={() => setIsExpenseModalOpen(false)}
-        />
-
-            </main>
+          <QuickExpenseModal
+            isOpen={isExpenseModalOpen}
+            onClose={() => setIsExpenseModalOpen(false)}
+          />
+        </main>
       </div>
     </div>
   );
