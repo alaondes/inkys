@@ -42,6 +42,7 @@ export function AdminApp() {
   const [userRole, setUserRole] = useState<'admin' | 'vendedor' | null>(null);
   const [userPermissions, setUserPermissions] = useState<Record<string, boolean> | null>(null);
   const [loadingPermissions, setLoadingPermissions] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
 
   // Modals state
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -66,6 +67,7 @@ export function AdminApp() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setIsAuthenticated(!!user);
+      setAccessDenied(false);
       if (user && user.email) {
         const lowerEmail = user.email.toLowerCase().trim();
         const docRef = doc(db, 'admin_users', lowerEmail);
@@ -114,72 +116,17 @@ export function AdminApp() {
             }
             setLoadingPermissions(false);
           } else {
-            try {
-              const adminData = {
-                name: user.displayName || 'Administrador Principal',
-                email: lowerEmail,
-                role: 'admin' as const,
-                permissions: {
-                  overview: true,
-                  products: true,
-                  customProducts: true,
-                  orders: true,
-                  pos: true,
-                  avulsos: true,
-                  customers: true,
-                  coupons: true,
-                  financial: true,
-                  hr: true,
-                  accounting: true,
-                  documents: true,
-                  settings: true,
-                  users: true
-                }
-              };
-              await setDoc(docRef, adminData);
-              setUserRole('admin');
-              setUserPermissions(adminData.permissions);
-              setLoadingPermissions(false);
-            } catch (err) {
-              console.error("Error auto-provisioning admin:", err);
-              setUserRole('admin');
-              setUserPermissions({
-                overview: true,
-                products: true,
-                customProducts: true,
-                orders: true,
-                pos: true,
-                avulsos: true,
-                customers: true,
-                coupons: true,
-                financial: true,
-                hr: true,
-                accounting: true,
-                documents: true,
-                settings: true,
-                users: true
-              });
-              setLoadingPermissions(false);
-            }
+            // Not registered in Usuários: no access. (Previously anyone who logged in was turned into an admin.)
+            setUserRole(null);
+            setUserPermissions(null);
+            setAccessDenied(true);
+            setLoadingPermissions(false);
           }
         }, (err) => {
-          console.warn("Firestore user doc snapshot error, falling back:", err);
-          setUserRole('admin');
-          setUserPermissions({
-            overview: true,
-            products: true,
-            customProducts: true,
-            orders: true,
-            pos: true,
-            avulsos: true,
-            customers: true,
-            coupons: true,
-            financial: true,
-            hr: true,
-            documents: true,
-            settings: true,
-            users: true
-          });
+          console.warn("Could not read the panel user record:", err);
+          setUserRole(null);
+          setUserPermissions(null);
+          setAccessDenied(true);
           setLoadingPermissions(false);
         });
 
@@ -217,6 +164,22 @@ export function AdminApp() {
 
   if (!isAuthenticated) {
     return <Login onLogin={() => setIsAuthenticated(true)} />;
+  }
+
+  if (accessDenied) {
+    return (
+      <div className="h-screen w-full flex flex-col items-center justify-center bg-slate-50 font-sans p-6 text-center">
+        <Shield size={40} className="text-slate-400 mb-4" />
+        <h1 className="text-lg font-black text-slate-800 mb-2">Acesso não liberado</h1>
+        <p className="text-sm text-slate-500 max-w-sm mb-6">
+          Este e-mail não está cadastrado como usuário do painel. Peça ao administrador da loja para liberar o seu acesso em Usuários.
+        </p>
+        <div className="flex gap-3">
+          <Link to="/" className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-600 border border-slate-200 rounded-xl hover:bg-white">Voltar à loja</Link>
+          <button onClick={handleLogout} className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white bg-slate-800 rounded-xl hover:bg-slate-700">Sair</button>
+        </div>
+      </div>
+    );
   }
 
   const getLabel = (key: string, defaultName: string) => {
