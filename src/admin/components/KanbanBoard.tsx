@@ -5,24 +5,37 @@ import { updateDoc, doc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import { syncOrderToAccounting } from '../utils/accountingSync';
+import { PRODUCTION_STAGE_LABELS, ProductionStage, getProductionStage, getPaymentStatus, isPaidStatus, buildReceipt } from '../utils/orderStatus';
 
 interface KanbanBoardProps {
   orders: any[];
 }
 
-const STAGES = [
-  { id: 'Pendente', title: 'Aguardando Arte / Aprovação', icon: Clock, color: 'border-amber-400 bg-amber-50 text-amber-800', badge: 'bg-amber-100 text-amber-800' },
-  { id: 'Em Produção', title: 'Na Impressora / Produção', icon: Printer, color: 'border-blue-500 bg-blue-50 text-blue-800', badge: 'bg-blue-100 text-blue-800' },
-  { id: 'Acabamento', title: 'Acabamento & Refile', icon: Scissors, color: 'border-indigo-500 bg-indigo-50 text-indigo-800', badge: 'bg-indigo-100 text-indigo-800' },
-  { id: 'Pronto para Retirada', title: 'Pronto p/ Retirada / Envio', icon: PackageCheck, color: 'border-purple-500 bg-purple-50 text-purple-800', badge: 'bg-purple-100 text-purple-800' },
-  { id: 'Concluído', title: 'Entregue / Concluído', icon: CheckCircle2, color: 'border-emerald-500 bg-emerald-50 text-emerald-800', badge: 'bg-emerald-100 text-emerald-800' },
+// The Kanban only changes `productionStage`. The payment (`status`) stays as it is, so a paid order
+// keeps counting as revenue in Resumo and Contabilidade wherever it is on the board.
+const STAGES: { id: ProductionStage; title: string; icon: any; color: string; badge: string }[] = [
+  { id: 'Aguardando Arte', title: PRODUCTION_STAGE_LABELS['Aguardando Arte'], icon: Clock, color: 'border-amber-400 bg-amber-50 text-amber-800', badge: 'bg-amber-100 text-amber-800' },
+  { id: 'Em Produção', title: PRODUCTION_STAGE_LABELS['Em Produção'], icon: Printer, color: 'border-blue-500 bg-blue-50 text-blue-800', badge: 'bg-blue-100 text-blue-800' },
+  { id: 'Acabamento', title: PRODUCTION_STAGE_LABELS['Acabamento'], icon: Scissors, color: 'border-indigo-500 bg-indigo-50 text-indigo-800', badge: 'bg-indigo-100 text-indigo-800' },
+  { id: 'Pronto', title: PRODUCTION_STAGE_LABELS['Pronto'], icon: PackageCheck, color: 'border-purple-500 bg-purple-50 text-purple-800', badge: 'bg-purple-100 text-purple-800' },
+  { id: 'Entregue', title: PRODUCTION_STAGE_LABELS['Entregue'], icon: CheckCircle2, color: 'border-emerald-500 bg-emerald-50 text-emerald-800', badge: 'bg-emerald-100 text-emerald-800' },
 ];
+
+// Finished orders pile up forever; show only the most recent ones in the last column.
+const MAX_DELIVERED_SHOWN = 15;
 
 export function KanbanBoard({ orders }: KanbanBoardProps) {
   const navigate = useNavigate();
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const handleMoveStage = async (orderId: string, currentStage: string, direction: 'next' | 'prev') => {
+  // Quotes and cancelled orders are not production work.
+  const boardOrders = orders.filter(o => {
+    const s = getPaymentStatus(o.status);
+    return s !== 'Cancelado' && s !== 'Orçamento';
+  });
+
+  const handleMoveStage = async (orderId: string, currentStage: ProductionStage, direction: 'next' | 'prev') => {
     const currentIndex = STAGES.findIndex(s => s.id === currentStage);
     if (currentIndex === -1) return;
 
@@ -34,13 +47,35 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
 
     try {
       await updateDoc(doc(db, 'orders', orderId), {
-        status: newStage,
+        productionStage: newStage,
         updatedAt: new Date().toISOString()
       });
-      toast.success(`Status alterado para "${STAGES[targetIndex].title}"`);
+      toast.success(`Pedido movido para "${STAGES[targetIndex].title}"`);
     } catch (err) {
       console.error(err);
-      toast.error("Erro ao atualizar status do pedido.");
+      toast.error("Erro ao mover o pedido.");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  // Same effect as choosing "Pago" in the order details: receipt + revenue in Contabilidade.
+  const handleMarkPaid = async (order: any) => {
+    setUpdatingId(order.id);
+    try {
+      const paidAt = order.paidAt || new Date().toISOString();
+      await updateDoc(doc(db, 'orders', order.id), {
+        status: 'Pago',
+        paidAt,
+        receipt: buildReceipt(order, 'Pago'),
+        updatedAt: new Date().toISOString()
+      });
+      toast.success('Pedido marcado como pago.');
+      const res = await syncOrderToAccounting({ ...order, paidAt });
+      if (res.success) toast.success('Receita lançada na Contabilidade.');
+    } catch (err) {
+      console.error(err);
+      toast.error('Erro ao marcar o pedido como pago.');
     } finally {
       setUpdatingId(null);
     }
@@ -52,12 +87,8 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 overflow-x-auto pb-6">
         {STAGES.map((stage, stageIdx) => {
           const StageIcon = stage.icon;
-          const stageOrders = orders.filter(o => {
-            // Map legacy statuses if necessary
-            if (stage.id === 'Pendente') return o.status === 'Pendente' || o.status === 'Orçamento';
-            if (stage.id === 'Concluído') return o.status === 'Concluído' || o.status === 'Entregue';
-            return o.status === stage.id;
-          });
+          const allStageOrders = boardOrders.filter(o => getProductionStage(o) === stage.id);
+          const stageOrders = stage.id === 'Entregue' ? allStageOrders.slice(0, MAX_DELIVERED_SHOWN) : allStageOrders;
 
           return (
             <div 
@@ -75,7 +106,7 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
                   </h3>
                 </div>
                 <span className="bg-white border border-slate-200 text-slate-700 text-xs font-black px-2 py-0.5 rounded-full shadow-2xs">
-                  {stageOrders.length}
+                  {allStageOrders.length}
                 </span>
               </div>
 
@@ -145,6 +176,25 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
                         </span>
                       </div>
 
+                      {/* Payment situation (same information as the Pedidos table) */}
+                      {isPaidStatus(getPaymentStatus(order.status)) ? (
+                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-2 py-1">
+                          <DollarSign size={12} /> {getPaymentStatus(order.status) === 'Enviado' ? 'Pago e enviado' : 'Pago'}
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1">
+                          <span className="flex items-center gap-1"><AlertCircle size={12} /> Aguardando pagamento</span>
+                          <button
+                            onClick={() => handleMarkPaid(order)}
+                            disabled={updatingId === order.id}
+                            className="text-emerald-700 hover:text-emerald-900 hover:underline disabled:opacity-50"
+                            title="Marca como Pago, gera o recibo e lança a receita na Contabilidade"
+                          >
+                            Marcar pago
+                          </button>
+                        </div>
+                      )}
+
                       {/* Action Stage Switcher Buttons */}
                       <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
                         {stageIdx > 0 ? (
@@ -181,6 +231,12 @@ export function KanbanBoard({ orders }: KanbanBoardProps) {
                   ))
                 )}
               </div>
+
+              {allStageOrders.length > stageOrders.length && (
+                <p className="text-[10px] text-slate-500 font-medium text-center pt-2 shrink-0">
+                  Mostrando os {stageOrders.length} mais recentes. Veja todos na Tabela.
+                </p>
+              )}
 
             </div>
           );
