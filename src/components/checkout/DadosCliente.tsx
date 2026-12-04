@@ -1,5 +1,5 @@
 import React from 'react';
-import { maskDate, maskPhone, maskCEP, maskCPF } from '../../utils/validation';
+import { maskPhone, maskCPF } from '../../utils/validation';
 
 interface DadosClienteProps {
   formData: any;
@@ -33,9 +33,11 @@ export function DadosCliente({
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">E-mail *</label>
             <input 
-              required 
-              type="email" 
-              value={formData.email} 
+              required
+              type="email"
+              autoComplete="email"
+              inputMode="email"
+              value={formData.email}
               onChange={e => {
                 setFormData({...formData, email: e.target.value});
                 if (errors.email) setErrors({...errors, email: false});
@@ -46,16 +48,19 @@ export function DadosCliente({
             {errors.email && <span className="text-xs text-red-500 mt-1">E-mail inválido (obrigatório)</span>}
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Nome completo</label>
-            <input required type="text" value={formData.nome} onChange={e => setFormData({...formData, nome: e.target.value})} className="w-full border border-gray-300 rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400" />
+            <label className="block text-xs font-bold text-gray-700 mb-1">Nome completo *</label>
+            <input required type="text" autoComplete="name" value={formData.nome} onChange={e => setFormData({...formData, nome: e.target.value})} className="w-full border border-gray-300 rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">Celular / WhatsApp *</label>
-              <input 
-                required 
-                type="text" 
-                value={formData.celular} 
+              <input
+                required
+                type="tel"
+                autoComplete="tel-national"
+                inputMode="tel"
+                placeholder="(00) 00000-0000"
+                value={formData.celular}
                 maxLength={15}
                 onChange={e => {
                   setFormData({...formData, celular: maskPhone(e.target.value)});
@@ -66,36 +71,22 @@ export function DadosCliente({
               {errors.celular && <span className="text-xs text-red-500 mt-1 block">Celular inválido</span>}
             </div>
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">Data de nascimento</label>
-              <input 
-                required 
-                type="text" 
-                placeholder="DD/MM/AAAA" 
-                value={birthDate}
-                maxLength={10}
+              <label className="block text-xs font-bold text-gray-700 mb-1">CPF *</label>
+              <input
+                required
+                type="text"
+                inputMode="numeric"
+                placeholder="000.000.000-00"
+                value={formData.cpf}
+                maxLength={14}
                 onChange={e => {
-                  setBirthDate(maskDate(e.target.value));
-                  if (errors.birthDate) setErrors({...errors, birthDate: false});
+                  setFormData({...formData, cpf: maskCPF(e.target.value)});
+                  if (errors.cpf) setErrors({...errors, cpf: false});
                 }}
-                className={`w-full border ${errors.birthDate ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400`} 
+                className={`w-full border ${errors.cpf ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400`}
               />
-              {errors.birthDate && <span className="text-xs text-red-500 mt-1">Data inválida</span>}
+              {errors.cpf && <span className="text-xs text-red-500 mt-1 block">CPF inválido (obrigatório)</span>}
             </div>
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">CPF *</label>
-            <input 
-              required 
-              type="text" 
-              value={formData.cpf} 
-              maxLength={14}
-              onChange={e => {
-                setFormData({...formData, cpf: maskCPF(e.target.value)});
-                if (errors.cpf) setErrors({...errors, cpf: false});
-              }} 
-              className={`w-full border ${errors.cpf ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400`} 
-            />
-            {errors.cpf && <span className="text-xs text-red-500 mt-1 block">CPF inválido (obrigatório)</span>}
           </div>
         </div>
       </div>
@@ -111,9 +102,12 @@ export function DadosCliente({
               <label className="block text-xs font-bold text-gray-700 mb-1">CEP *</label>
               <div className="relative">
                 <input 
-                  required 
-                  type="text" 
-                  value={formData.cep} 
+                  required
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  placeholder="00000-000"
+                  value={formData.cep}
                   maxLength={9}
                   onChange={handleCepChange} 
                   className={`w-full border ${errors.cep ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400`} 
@@ -135,9 +129,10 @@ export function DadosCliente({
             <div className="col-span-1">
               <label className="block text-xs font-bold text-gray-700 mb-1">Número *</label>
               <input 
-                required 
-                type="text" 
-                value={formData.numero} 
+                required
+                type="text"
+                inputMode="numeric"
+                value={formData.numero}
                 onChange={e => {
                   setFormData({...formData, numero: e.target.value});
                   if (errors.numero) setErrors({...errors, numero: false});
