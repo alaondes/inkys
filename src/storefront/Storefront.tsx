@@ -444,10 +444,16 @@ export function Storefront() {
     return visibleProducts.filter(p => (p.category || 'Outros') === cat);
   };
 
+  // Only list categories that have at least one visible product (no empty pages in the menu).
   const categories = Array.from<string>(new Set([
     ...(settings.categories || []),
     ...visibleProducts.map(p => p.category || 'Outros')
-  ]));
+  ])).filter(cat => getProductsByCategory(cat).length > 0);
+
+  const whatsappDigits = (settings.whatsappNumber || '').replace(/\D/g, '');
+  const whatsappUrl = whatsappDigits
+    ? `https://wa.me/${whatsappDigits.length <= 11 ? '55' + whatsappDigits : whatsappDigits}`
+    : '';
 
   const superCategoryMap: Record<string, string> = {};
   const groupedCategories: Record<string, string[]> = {};
@@ -595,18 +601,12 @@ export function Storefront() {
                   <div className="p-4">
                     <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Atalhos</h3>
                     <div className="flex flex-col gap-4">
-                      <div className="flex items-center gap-3 text-gray-700">
-                        <MessageCircle size={20} />
-                        <span className="font-medium text-sm">Central de Atendimento</span>
-                      </div>
-                      <div className="flex items-center gap-3 text-gray-700">
-                        <User size={20} />
-                        <span className="font-medium text-sm">Entrar ou Cadastrar</span>
-                      </div>
-                      <Link to="/admin" className="flex items-center gap-3 text-gray-700" onClick={() => setIsMobileMenuOpen(false)}>
-                        <User size={20} />
-                        <span className="font-medium text-sm">Painel Admin</span>
-                      </Link>
+                      {whatsappUrl && (
+                        <a href={whatsappUrl} target="_blank" rel="noreferrer" className="flex items-center gap-3 text-gray-700">
+                          <MessageCircle size={20} />
+                          <span className="font-medium text-sm">Atendimento pelo WhatsApp</span>
+                        </a>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -668,21 +668,15 @@ export function Storefront() {
             
             {/* Actions */}
             <div className="flex items-center gap-6">
-              <div className="hidden lg:flex items-center gap-2 cursor-pointer header-hover-item transition-colors">
-                <MessageCircle size={28} />
-                <div className="flex flex-col text-sm">
-                  <span className="font-bold">Central de</span>
-                  <span>Atendimento</span>
-                </div>
-              </div>
-              
-              <div className="hidden lg:flex items-center gap-2 cursor-pointer header-hover-item transition-colors">
-                <User size={28} />
-                <div className="flex flex-col text-sm">
-                  <span className="font-bold">Bem-vindo(a)</span>
-                  <span>Entrar ou Cadastrar</span>
-                </div>
-              </div>
+              {whatsappUrl && (
+                <a href={whatsappUrl} target="_blank" rel="noreferrer" className="hidden lg:flex items-center gap-2 header-hover-item transition-colors">
+                  <MessageCircle size={28} />
+                  <div className="flex flex-col text-sm">
+                    <span className="font-bold">Central de</span>
+                    <span>Atendimento</span>
+                  </div>
+                </a>
+              )}
 
               <button 
                 onClick={() => setIsCartOpen(true)}
@@ -694,21 +688,6 @@ export function Storefront() {
                 </span>
               </button>
               
-              <Link 
-                to="/admin" 
-                className="text-xs font-bold px-3 py-1.5 rounded-full border border-white/10 transition-all flex items-center gap-1 shrink-0"
-                style={{ 
-                  backgroundColor: isAdminHovered 
-                    ? (settings.adminButtonBgColorHover || 'rgba(255, 255, 255, 0.25)') 
-                    : (settings.adminButtonBgColor || 'rgba(255, 255, 255, 0.15)'),
-                  color: settings.adminButtonTextColor || settings.headerTextColor || '#ffffff' 
-                }}
-                onMouseEnter={() => setIsAdminHovered(true)}
-                onMouseLeave={() => setIsAdminHovered(false)}
-              >
-                <User size={14} />
-                <span>Admin</span>
-              </Link>
             </div>
           </div>
           
@@ -1371,9 +1350,9 @@ export function Storefront() {
           <div>
             <h3 className="font-bold mb-4 uppercase text-sm tracking-wider" style={{ color: settings.footerHeadingColor || '#ffffff' }}>Atendimento</h3>
             <ul className="space-y-3 text-sm">
-              {settings.whatsappNumber && (
+              {whatsappUrl && (
                 <li>
-                  <a href={`https://wa.me/${settings.whatsappNumber.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:opacity-75 transition-opacity">
+                  <a href={whatsappUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:opacity-75 transition-opacity">
                     <MessageCircle size={16} /> WhatsApp
                   </a>
                 </li>
@@ -1410,6 +1389,8 @@ export function Storefront() {
           <p>© {new Date().getFullYear()} {settings.storeName || 'Nossa Loja'}. Todos os direitos reservados.</p>
           <p>
             Desenvolvido por {settings.storeName || 'Nossa Loja'}
+            {/* Discreet staff access (the Admin button was removed from the header) */}
+            <Link to="/admin" className="ml-3 text-xs opacity-50 hover:opacity-100">Área do lojista</Link>
           </p>
         </div>
       </footer>
