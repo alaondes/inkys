@@ -3,6 +3,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Accent used by many admin buttons (bg-[var(--color-primary)] text-white); it was never defined, so those buttons rendered transparent. Same blue as the admin's other primary buttons. */
+:root {
+  --color-primary: #2563eb;
+}
+
 
 
 body {
