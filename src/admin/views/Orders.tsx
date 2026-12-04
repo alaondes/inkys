@@ -134,13 +134,20 @@ export function Orders({ initialMode }: OrdersProps) {
   }, [selectedOrder?.id]);
 
   useEffect(() => {
-    const q = query(collection(db, 'orders'), orderBy('date', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    // No orderBy here: Firestore drops every document that lacks the ordered field, and orders
+    // created by the store checkout carry `createdAt` instead of `date`. Sorting happens below.
+    const toJsDate = (v: any): Date | null => {
+      if (!v) return null;
+      const d = v?.toDate ? v.toDate() : new Date(v);
+      return isNaN(d.getTime()) ? null : d;
+    };
+    const unsubscribe = onSnapshot(collection(db, 'orders'), (snapshot) => {
       const ordersData = snapshot.docs.map(doc => {
         const data = doc.data();
+        const rawDate = toJsDate(data.date) || toJsDate(data.createdAt);
         let formattedDate = 'Data Indisponível';
-        if (data.date?.toDate) {
-          formattedDate = data.date.toDate().toLocaleDateString('pt-BR', {
+        if (rawDate) {
+          formattedDate = rawDate.toLocaleDateString('pt-BR', {
             day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
           });
         }
@@ -169,9 +176,10 @@ export function Orders({ initialMode }: OrdersProps) {
           installments: data.installments,
           downPayment: data.downPayment,
           doc: data.doc || '',
-          _rawDate: data.date?.toDate ? data.date.toDate() : new Date(0) // Internal use for filtering
+          _rawDate: rawDate || new Date(0) // Internal use for filtering
         } as Order & { _rawDate: Date };
       });
+      ordersData.sort((a, b) => b._rawDate.getTime() - a._rawDate.getTime());
       setOrders(ordersData);
       
       // Update selected order if it's currently open
