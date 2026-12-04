@@ -165,23 +165,62 @@ export function Customers() {
   const filtered = customers.filter(c => c.name?.toLowerCase().includes(search.toLowerCase()) || c.email?.includes(search.toLowerCase()) || c.phone?.includes(search));
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h2 className="text-2xl font-bold uppercase tracking-widest">Clientes (CRM)</h2>
+    <div className="space-y-4 lg:space-y-6">
+      <div className="hidden lg:flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <h2 className="text-2xl font-bold uppercase tracking-widest">Clientes</h2>
       </div>
 
-      <div className="bg-white border border-gray-200 p-4 rounded-2xl flex items-center gap-3">
-        <Search className="text-gray-400" size={20} />
-        <input 
-          type="text" 
-          placeholder="Buscar por nome ou e-mail..." 
+      <div className="bg-white border border-slate-200/80 px-3.5 py-3 lg:p-4 rounded-2xl flex items-center gap-2.5 lg:gap-3">
+        <Search className="text-gray-400 shrink-0" size={18} />
+        <input
+          type="text"
+          placeholder="Buscar nome, e-mail ou telefone"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="bg-transparent border-none outline-none text-gray-900 w-full placeholder-gray-400"
+          className="bg-transparent border-none outline-none text-gray-900 text-sm font-semibold w-full placeholder-gray-400"
         />
       </div>
 
-      <div className="bg-white rounded-2xl overflow-hidden border border-gray-200">
+      {/* Phone: one card per customer */}
+      <div className="lg:hidden space-y-2.5">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
+          {filtered.length} cliente(s)
+        </p>
+        {filtered.map((c, i) => (
+          <button
+            key={i}
+            onClick={() => setSelectedCustomer(c)}
+            className="w-full bg-white rounded-3xl border border-slate-200/70 p-4 text-left active:scale-[0.99] transition-transform"
+          >
+            <div className="flex items-center gap-3">
+              <span className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-base font-black shrink-0">
+                {(c.name || '?').trim().charAt(0).toUpperCase() || '?'}
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-bold text-slate-900 truncate">{c.name || 'Cliente'}</span>
+                <span className="block text-[11px] text-slate-500 font-medium truncate">
+                  {[c.phone, c.email].filter(Boolean).join(' · ') || 'Sem contato'}
+                </span>
+              </span>
+              <span className="text-base font-black text-slate-900 shrink-0">{formatPrice(c.totalSpent)}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 mt-3 pl-14">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-600">
+                {c.orderCount} pedido(s)
+              </span>
+              <span className="text-[11px] text-slate-400 font-medium">
+                Última compra {c.lastOrderDate.toLocaleDateString('pt-BR')}
+              </span>
+            </div>
+          </button>
+        ))}
+        {filtered.length === 0 && (
+          <p className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center text-slate-400 text-sm">Nenhum cliente encontrado.</p>
+        )}
+      </div>
+
+      {/* Computer: table */}
+      <div className="hidden lg:block bg-white rounded-2xl overflow-hidden border border-gray-200">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[700px]">
             <thead>
@@ -223,8 +262,8 @@ export function Customers() {
       </div>
 
       {selectedCustomer && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 text-gray-900">
-          <div className="bg-white w-full max-w-2xl rounded-2xl p-6 relative border border-gray-200 shadow-xl flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4 text-gray-900">
+          <div className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 relative border border-gray-200 shadow-xl flex flex-col max-h-[92dvh] sm:max-h-[90vh]">
             <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-100 shrink-0">
               <div>
                 <h3 className="text-xl font-bold uppercase tracking-wider text-gray-900">

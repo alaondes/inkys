@@ -194,11 +194,11 @@ export function Quotes() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      
+    <div className="space-y-4 lg:space-y-6 animate-in fade-in duration-200">
+
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
+        <div className="hidden lg:block">
           <h2 className="text-2xl font-black uppercase tracking-tight text-slate-900 flex items-center gap-2.5">
             <FileText className="text-blue-600" size={26} /> Gestão de Orçamentos
           </h2>
@@ -209,55 +209,55 @@ export function Quotes() {
 
         <button
           onClick={() => navigate('/admin/pos', { state: { isQuoteMode: true } })}
-          className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shadow-md flex items-center gap-2"
+          className="w-full sm:w-auto justify-center bg-blue-600 hover:bg-blue-500 text-white px-5 py-3 sm:py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shadow-md flex items-center gap-2"
         >
           <Plus size={16} /> Novo Orçamento (PDV)
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-2xs flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">Orçamentos em Aberto</span>
-            <strong className="text-2xl font-black text-slate-900 mt-1 block">{totalOpenQuotes}</strong>
+      {/* KPI Cards (three small tiles side by side on the phone) */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <div className="bg-white border border-slate-200/80 p-3 sm:p-5 rounded-2xl sm:rounded-3xl shadow-2xs flex items-center justify-between">
+          <div className="min-w-0">
+            <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-slate-400 block">Em aberto</span>
+            <strong className="text-lg sm:text-2xl font-black text-slate-900 mt-1 block">{totalOpenQuotes}</strong>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center font-bold">
+          <div className="hidden sm:flex w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 items-center justify-center font-bold">
             <Clock size={22} />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-2xs flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">Valor Total Cotado</span>
-            <strong className="text-2xl font-black text-blue-600 mt-1 block">{formatPrice(totalValueOpen)}</strong>
+        <div className="bg-white border border-slate-200/80 p-3 sm:p-5 rounded-2xl sm:rounded-3xl shadow-2xs flex items-center justify-between">
+          <div className="min-w-0">
+            <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-slate-400 block">Valor cotado</span>
+            <strong className="text-sm sm:text-2xl font-black text-blue-600 mt-1 block truncate">{formatPrice(totalValueOpen)}</strong>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center font-bold">
+          <div className="hidden sm:flex w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-200 items-center justify-center font-bold">
             <DollarSign size={22} />
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200/80 p-5 rounded-3xl shadow-2xs flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">Convertidos em Pedido</span>
-            <strong className="text-2xl font-black text-emerald-600 mt-1 block">{totalApproved}</strong>
+        <div className="bg-white border border-slate-200/80 p-3 sm:p-5 rounded-2xl sm:rounded-3xl shadow-2xs flex items-center justify-between">
+          <div className="min-w-0">
+            <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-slate-400 block">Viraram pedido</span>
+            <strong className="text-lg sm:text-2xl font-black text-emerald-600 mt-1 block">{totalApproved}</strong>
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center font-bold">
+          <div className="hidden sm:flex w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 items-center justify-center font-bold">
             <CheckCircle2 size={22} />
           </div>
         </div>
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="bg-white border border-slate-200/80 p-4 rounded-2xl flex flex-col sm:flex-row items-center gap-3 shadow-2xs">
+      <div className="bg-white border border-slate-200/80 p-3 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-center gap-3 shadow-2xs">
         <div className="flex items-center gap-3 w-full sm:flex-1 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
           <Search className="text-slate-400" size={18} />
           <input 
             type="text" 
-            placeholder="Buscar por código de orçamento, cliente ou telefone..." 
+            placeholder="Buscar código, cliente ou telefone"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="bg-transparent border-none outline-none text-slate-900 text-xs font-semibold w-full placeholder-slate-400"
+            className="bg-transparent border-none outline-none text-slate-900 text-sm sm:text-xs font-semibold w-full placeholder-slate-400"
           />
         </div>
 
@@ -291,7 +291,63 @@ export function Quotes() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Phone: one card per quote */}
+          <div className="lg:hidden divide-y divide-slate-100">
+            {filteredQuotes.map((quote) => (
+              <div key={quote.id} className="p-4">
+                <button onClick={() => setSelectedQuote(quote)} className="w-full text-left flex items-center gap-3">
+                  <span className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-base font-black shrink-0">
+                    {(quote.customer || '?').trim().charAt(0).toUpperCase() || '?'}
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-bold text-slate-900 truncate">{quote.customer || 'Cliente'}</span>
+                    <span className="block text-[11px] text-slate-500 font-medium truncate">
+                      #{quote.id.slice(0, 8)} · {quote.createdAt?.seconds ? new Date(quote.createdAt.seconds * 1000).toLocaleDateString('pt-BR') : 'Recente'} · {quote.items?.length || 0} item(ns)
+                    </span>
+                  </span>
+                  <span className="text-base font-black text-slate-900 shrink-0">{formatPrice(quote.total)}</span>
+                </button>
+                <div className="flex items-center gap-1.5 mt-3 pl-14">
+                  {quote.status === 'Orçamento' && <span className="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1 rounded-full">Em aberto</span>}
+                  {quote.status === 'Aprovado' && <span className="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2.5 py-1 rounded-full">Aprovado</span>}
+                  {quote.status === 'Recusado' && <span className="bg-rose-100 text-rose-800 text-[11px] font-bold px-2.5 py-1 rounded-full">Recusado</span>}
+                </div>
+                <div className="flex gap-2 mt-3">
+                  <button
+                    onClick={() => handleConvertToOrder(quote)}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold"
+                  >
+                    <CheckCircle2 size={14} /> Virar pedido
+                  </button>
+                  <button
+                    onClick={() => copyWhatsAppSummary(quote)}
+                    className="w-11 flex items-center justify-center rounded-2xl bg-slate-100 text-slate-700"
+                    aria-label="Enviar por WhatsApp"
+                  >
+                    <MessageCircle size={16} />
+                  </button>
+                  {confirmDeleteId === quote.id ? (
+                    <>
+                      <button onClick={() => handleDeleteQuote(quote.id)} className="px-3 rounded-2xl bg-red-600 text-white text-xs font-bold">Excluir</button>
+                      <button onClick={() => setConfirmDeleteId(null)} className="px-3 rounded-2xl bg-slate-200 text-slate-700 text-xs font-bold">Não</button>
+                    </>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmDeleteId(quote.id)}
+                      className="w-11 flex items-center justify-center rounded-2xl bg-rose-50 text-rose-600"
+                      aria-label="Excluir orçamento"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Computer: table */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase text-slate-500 tracking-wider">
@@ -413,13 +469,14 @@ export function Quotes() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
       {/* Quote Details Modal */}
       {selectedQuote && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] sm:max-h-[90vh] flex flex-col">
             
             <div className="bg-slate-900 text-white p-5 flex items-center justify-between">
               <div>

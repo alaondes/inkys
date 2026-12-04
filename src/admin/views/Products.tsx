@@ -830,11 +830,11 @@ export function Products() {
   };
 
   return (
-    <div className="space-y-6">
-      
+    <div className="space-y-4 lg:space-y-6">
+
       {/* Header do Catálogo */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white border border-slate-200/80 p-6 rounded-3xl shadow-2xs">
-        <div>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 md:gap-4 lg:bg-white lg:border lg:border-slate-200/80 lg:p-6 lg:rounded-3xl lg:shadow-2xs">
+        <div className="hidden lg:block">
           <div className="flex items-center gap-2.5 mb-1">
             <h2 className="text-xl font-black text-slate-900 tracking-tight">Catálogo de Produtos</h2>
             <span className="bg-blue-50 text-blue-700 text-xs font-black px-2.5 py-0.5 rounded-full border border-blue-100">
@@ -846,7 +846,15 @@ export function Products() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
+        <button
+          type="button"
+          onClick={() => handleOpenModal()}
+          className="lg:hidden w-full justify-center px-4 py-3 rounded-2xl font-black text-xs uppercase tracking-wider bg-blue-600 text-white flex items-center gap-2 shadow-sm active:scale-[0.98]"
+        >
+          <Plus size={16} /> Novo Produto
+        </button>
+
+        <div className="flex items-center gap-2 lg:flex-wrap w-full md:w-auto overflow-x-auto [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0 [&>*]:shrink-0">
           <button 
             type="button"
             onClick={() => setShowBanners(!showBanners)}
@@ -879,7 +887,7 @@ export function Products() {
           <button 
             type="button"
             onClick={() => handleOpenModal()}
-            className="px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider bg-blue-600 text-white hover:bg-blue-500 flex items-center gap-2 transition-all shadow-sm active:scale-[0.98]"
+            className="hidden lg:flex px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider bg-blue-600 text-white hover:bg-blue-500 items-center gap-2 transition-all shadow-sm active:scale-[0.98]"
           >
             <Plus size={16} /> Novo Produto
           </button>
@@ -1058,7 +1066,7 @@ export function Products() {
       )}
 
       {/* Filtro por Categorias em Pills Horizontal */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0">
         <button
           type="button"
           onClick={() => setSelectedCategoryFilter('Todos')}
@@ -1092,10 +1100,10 @@ export function Products() {
           <Search className="text-slate-400" size={18} />
           <input 
             type="text" 
-            placeholder="Buscar por nome, SKU ou categoria..." 
+            placeholder="Buscar nome, SKU ou categoria"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="bg-transparent border-none outline-none text-slate-900 text-xs w-full placeholder-slate-400"
+            className="bg-transparent border-none outline-none text-slate-900 text-sm lg:text-xs font-semibold lg:font-normal w-full placeholder-slate-400"
           />
           {search && (
             <button type="button" onClick={() => setSearch('')} className="text-slate-400 hover:text-slate-600">
@@ -1104,8 +1112,8 @@ export function Products() {
           )}
         </div>
 
-        <div className="flex items-center gap-1 bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-2xs">
-          <button 
+        <div className="hidden lg:flex items-center gap-1 bg-white p-1.5 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <button
             type="button"
             onClick={() => setViewMode('grid')}
             className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${viewMode === 'grid' ? 'bg-blue-50 text-blue-600 shadow-xs' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}
@@ -1155,6 +1163,55 @@ export function Products() {
         </div>
       )}
 
+      {/* Phone: compact list, tap a product to edit it */}
+      <div className="lg:hidden space-y-2">
+        {filteredProducts.map((product) => {
+          const prof = calculateActualProductProfitability(product.price, product.costPrice || 0, settings?.pricingRules, product.packagingCost);
+          return (
+            <div key={product.id} className="bg-white rounded-3xl border border-slate-200/70 p-3 flex items-center gap-3">
+              <button type="button" onClick={() => handleOpenModal(product)} className="flex-1 min-w-0 flex items-center gap-3 text-left active:opacity-70">
+                <span className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/60 shrink-0">
+                  <img
+                    src={convertGoogleDriveUrl(product.image || (product.gallery && product.gallery[0]) || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop')}
+                    alt={product.name}
+                    loading="lazy"
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop' }}
+                  />
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-bold text-slate-900 line-clamp-2 leading-snug">{product.name}</span>
+                  <span className="block text-[11px] text-slate-500 font-medium truncate mt-0.5">{product.category || 'Sem categoria'}{product.sku ? ` · ${product.sku}` : ''}</span>
+                  <span className="flex items-center gap-1.5 mt-1.5">
+                    <span className="text-sm font-black text-slate-900">{formatPrice(product.price)}</span>
+                    <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${prof.netProfit >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+                      +R$ {prof.netProfit.toFixed(0)}
+                    </span>
+                    {product.stock !== undefined && (
+                      <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full ${product.stock > 0 ? 'bg-slate-100 text-slate-600' : 'bg-rose-100 text-rose-700'}`}>
+                        {product.stock > 0 ? `${product.stock} un.` : 'Esgotado'}
+                      </span>
+                    )}
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setProfitModalProduct(product)}
+                className="w-10 h-10 shrink-0 flex items-center justify-center bg-blue-50 text-blue-600 rounded-2xl"
+                aria-label="Ver lucro (DRE)"
+              >
+                <PieChart size={16} />
+              </button>
+            </div>
+          );
+        })}
+        {filteredProducts.length === 0 && (
+          <p className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center text-slate-400 text-sm">Nenhum produto encontrado.</p>
+        )}
+      </div>
+
+      <div className="hidden lg:block">
       {viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {/* VISUALIZAÇÃO EM GRID (Cards Clean) */}
@@ -1319,11 +1376,12 @@ export function Products() {
           )}
         </div>
       )}
+      </div>
 
       {/* Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-xl rounded-2xl p-6 relative border border-gray-200 shadow-xl max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4">
+          <div className="bg-white w-full max-w-xl rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 relative border border-gray-200 shadow-xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col">
             <div className="flex justify-between items-center mb-6 shrink-0 pb-2 border-b border-gray-100">
               <h3 className="text-xl font-bold uppercase tracking-wider text-gray-900">{editingProduct ? 'Editar Produto' : 'Novo Produto'}</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-900"><X size={24} /></button>

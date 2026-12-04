@@ -906,8 +906,41 @@ export function AccountingView() {
                 </div>
               </div>
 
-              {/* Entries Table */}
-              <div className="bg-white border border-gray-200/80 rounded-3xl shadow-sm overflow-hidden">
+              {/* Phone: one row per entry, tap to edit */}
+              <div className="lg:hidden bg-white border border-gray-200/80 rounded-3xl overflow-hidden divide-y divide-gray-100">
+                {filteredLedgerEntries.length === 0 ? (
+                  <p className="text-center py-10 text-gray-400 text-sm">Nenhum lançamento contábil encontrado.</p>
+                ) : (
+                  filteredLedgerEntries.map(entry => (
+                    <div key={entry.id} className="flex items-center gap-3 p-3.5">
+                      <button onClick={() => handleOpenEditEntry(entry)} className="flex-1 min-w-0 flex items-center gap-3 text-left active:opacity-70">
+                        <span className={`w-10 h-10 rounded-2xl flex items-center justify-center text-lg font-black shrink-0 ${entry.type === 'receita' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+                          {entry.type === 'receita' ? '+' : '−'}
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm font-bold text-gray-900 truncate">{entry.description}</span>
+                          <span className="block text-[11px] text-gray-500 font-medium truncate">
+                            {new Date(entry.date + 'T00:00:00').toLocaleDateString('pt-BR')} · {entry.category}{entry.paymentMethod ? ` · ${entry.paymentMethod}` : ''}
+                          </span>
+                        </span>
+                        <span className={`text-sm font-black shrink-0 ${entry.type === 'receita' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          {entry.type === 'receita' ? '+' : '-'}{formatBRL(entry.amount)}
+                        </span>
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget({ id: entry.id, name: entry.description, type: 'entry' })}
+                        className="w-9 h-9 shrink-0 flex items-center justify-center text-gray-400 rounded-xl active:bg-red-50"
+                        aria-label="Excluir lançamento"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Computer: entries table */}
+              <div className="hidden lg:block bg-white border border-gray-200/80 rounded-3xl shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>

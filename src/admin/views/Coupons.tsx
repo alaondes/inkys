@@ -70,15 +70,48 @@ export function Coupons() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold uppercase tracking-widest">Cupons de Desconto</h2>
-        <button onClick={() => { setEditingId(null); setFormData({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0 }); setIsModalOpen(true); }} className="bg-[var(--color-primary)] text-white px-4 py-2 rounded-lg font-bold text-sm uppercase tracking-wider hover:brightness-110 flex items-center gap-2">
+    <div className="space-y-4 lg:space-y-6">
+      <div className="flex justify-between items-center gap-3">
+        <h2 className="hidden lg:block text-2xl font-bold uppercase tracking-widest">Cupons de Desconto</h2>
+        <button onClick={() => { setEditingId(null); setFormData({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0 }); setIsModalOpen(true); }} className="w-full lg:w-auto justify-center bg-[var(--color-primary)] text-white px-4 py-3 lg:py-2 rounded-2xl lg:rounded-lg font-bold text-sm uppercase tracking-wider hover:brightness-110 flex items-center gap-2">
           <Plus size={18} /> Novo Cupom
         </button>
       </div>
 
-      <div className="bg-white rounded-2xl overflow-hidden border border-gray-200">
+      {/* Phone: one card per coupon */}
+      <div className="lg:hidden space-y-2.5">
+        {coupons.map(c => (
+          <div key={c.id} className="bg-white rounded-3xl border border-slate-200/70 p-4">
+            <div className="flex items-center gap-3">
+              <button onClick={() => handleEdit(c)} className="flex-1 min-w-0 text-left">
+                <span className="block text-base font-black text-slate-900 tracking-wide truncate">{c.code}</span>
+                <span className="block text-[11px] text-slate-500 font-medium">
+                  {c.type === 'percentage' ? `${c.value}% de desconto` : `${formatPrice(c.value)} de desconto`}
+                  {' · '}
+                  {c.minPurchase ? `mínimo ${formatPrice(c.minPurchase)}` : 'sem mínimo'}
+                </span>
+              </button>
+              <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold ${c.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
+                {c.active ? 'Ativo' : 'Inativo'}
+              </span>
+            </div>
+            <div className="flex gap-2 mt-3">
+              <button onClick={() => handleEdit(c)} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-bold">
+                <Edit2 size={14} /> Editar
+              </button>
+              <button onClick={() => handleDelete(c.id)} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-red-50 text-red-600 text-xs font-bold">
+                <Trash2 size={14} /> Excluir
+              </button>
+            </div>
+          </div>
+        ))}
+        {coupons.length === 0 && (
+          <p className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center text-slate-400 text-sm">Nenhum cupom cadastrado.</p>
+        )}
+      </div>
+
+      {/* Computer: table */}
+      <div className="hidden lg:block bg-white rounded-2xl overflow-hidden border border-gray-200">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[600px]">
             <thead>
@@ -116,8 +149,8 @@ export function Coupons() {
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl p-6 relative">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4">
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 relative max-h-[92dvh] overflow-y-auto">
             <h3 className="text-xl font-bold mb-4">{editingId ? 'Editar Cupom' : 'Novo Cupom'}</h3>
             <div className="space-y-4">
               <div>
