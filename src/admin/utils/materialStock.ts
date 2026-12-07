@@ -10,12 +10,13 @@ export const materialUnitCost = (m: any) => (Number(m?.unitsPerBuy) > 0 ? (Numbe
 export const usageCost = (usage: MaterialUsage[] | undefined, materials: any[]) =>
   (usage || []).reduce((s, u) => s + materialUnitCost(materials.find(m => m.id === u.materialId)) * (Number(u.qty) || 0), 0);
 
-/** Itens do pedido -> quanto de cada material foi consumido (casa o produto pelo nome). */
+/** Itens do pedido -> quanto de cada material foi consumido (casa o produto pelo código; pelo nome só em pedidos antigos). */
 export function consumptionFor(order: any, products: any[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const item of order.items || []) {
-    const candidates = products.filter(p => p.name === item.name && (p.materialUsage || []).length > 0);
-    const product = candidates[0];
+    // Pelo código do produto (confiável). Só usa o nome em pedidos antigos, que não guardavam o código.
+    const byId = item.id ? products.find(p => String(p.id) === String(item.id)) : undefined;
+    const product = byId ?? (item.id ? undefined : products.find(p => p.name === item.name && (p.materialUsage || []).length > 0));
     if (!product) continue;
     for (const u of product.materialUsage as MaterialUsage[]) {
       out[u.materialId] = (out[u.materialId] || 0) + (Number(u.qty) || 0) * (Number(item.quantity) || 1);

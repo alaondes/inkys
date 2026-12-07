@@ -271,6 +271,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         total,
         status,
         items: cart.map(item => ({
+          id: item.id,
           selectedColor: item.selectedColor,
           selectedSize: item.selectedSize,
           name: item.name,
