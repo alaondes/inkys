@@ -47,7 +47,7 @@ const ProductBannerCarousel = ({ banners }: { banners: any[] }) => {
           const link = typeof item === 'string' ? '' : item?.link;
           
           const imgEl = (
-            <img               src={convertGoogleDriveUrl(imgSrc)}
+            <img               src={smallImageUrl(imgSrc, 1200)}
               alt={`Banner ${idx + 1}`}
               className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ${
                 idx === currentIndex ? 'opacity-100' : 'opacity-0'
@@ -336,7 +336,7 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
                    </>
                  )}
 
-                 <img src={convertGoogleDriveUrl(images[currentImageIndex] || undefined)} alt={product.name} className="w-full h-full object-contain mix-blend-multiply" referrerPolicy="no-referrer" />
+                 <img src={smallImageUrl(images[currentImageIndex] || undefined, 1200)} alt={product.name} className="w-full h-full object-contain mix-blend-multiply" referrerPolicy="no-referrer" />
             </div>
           </div>
           

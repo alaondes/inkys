@@ -1120,7 +1120,7 @@ export function Storefront() {
                             currentBanner?.textAlign === 'right' ? 'justify-end md:px-16' : 
                             'justify-center'
                           }`}
-                          style={{ backgroundImage: `url(${currentBanner?.image})` }}
+                          style={{ backgroundImage: `url(${smallImageUrl(currentBanner?.image, 1600)})` }}
                         >
                           {currentBanner?.buttonLink && (
                             <a 
