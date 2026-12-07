@@ -6,7 +6,7 @@ import { formatPrice } from '../../data/products';
 import { db } from '../../lib/firebase';
 import { collection, addDoc, updateDoc, doc, serverTimestamp, onSnapshot, query, orderBy, setDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
-import { convertGoogleDriveUrl } from '../../lib/urlUtils';
+import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import { maskCEP } from '../../utils/validation';
 import { generateSequentialId } from '../../lib/firestoreUtils';
 import { useLocation } from 'react-router-dom';
@@ -479,7 +479,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
             {filteredProducts.map(product => (
               <div key={product.id} className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md cursor-pointer transition-shadow" onClick={() => addToCart(product)}>
                 <div className="h-32 bg-gray-100 relative">
-                  <img src={convertGoogleDriveUrl(product.image)} alt={product.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                  <img src={smallImageUrl(product.image)} alt={product.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                   {product.isAvulso && (
                     <span className="absolute top-2 left-2 bg-purple-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded uppercase shadow-sm">{settings.posCustomItemLabel || 'Personalizáveis'}</span>
                   )}
@@ -529,7 +529,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
                   <div key={item.id} className="flex gap-3 bg-gray-50 p-2.5 rounded-lg border border-gray-100">
                     {item.isCustom && item.image ? (
                       <div className="w-12 h-12 shrink-0 bg-white border border-gray-200 rounded overflow-hidden">
-                        <img src={item.image ? convertGoogleDriveUrl(item.image) : ''} alt={item.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                        <img src={item.image ? smallImageUrl(item.image) : ''} alt={item.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                       </div>
                     ) : null}
                     <div className="flex-1 space-y-2">
@@ -1054,7 +1054,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
                 </div>
                 {customItem.image && (
                   <div className="mt-3 w-20 h-20 rounded border border-gray-200 overflow-hidden bg-white">
-                    <img src={convertGoogleDriveUrl(customItem.image)} alt="Preview" className="w-full h-full object-cover" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop' }} />
+                    <img src={smallImageUrl(customItem.image)} alt="Preview" className="w-full h-full object-cover" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop' }} />
                   </div>
                 )}
               </div>

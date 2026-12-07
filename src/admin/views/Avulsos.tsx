@@ -6,7 +6,7 @@ import { db } from '../../lib/firebase';
 import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import { formatPrice } from '../../data/products';
 import toast from 'react-hot-toast';
-import { convertGoogleDriveUrl } from '../../lib/urlUtils';
+import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import { calculateActualProductProfitability, calculateSuggestedPrice } from '../../lib/pricingUtils';
 import { Calculator, Sparkles } from 'lucide-react';
 
@@ -320,7 +320,7 @@ export function Avulsos() {
                   <div>
                     <div className="relative aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/60 mb-3">
                       <img 
-                        src={avulso.image ? convertGoogleDriveUrl(avulso.image) : 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop'} 
+                        src={avulso.image ? smallImageUrl(avulso.image) : 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop'} 
                         alt={avulso.name} 
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop' }}

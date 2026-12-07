@@ -1,4 +1,4 @@
-import { convertGoogleDriveUrl } from '../../lib/urlUtils';
+import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   FileText, 
@@ -1360,7 +1360,7 @@ Agradecemos pela confiança e preferência!`);
                               <div className="flex items-center gap-3">
                                 {imgUrl && (
                                   <img 
-                                    src={convertGoogleDriveUrl(imgUrl)} 
+                                    src={smallImageUrl(imgUrl)} 
                                     alt={item.description} 
                                     className="w-12 h-12 object-cover rounded-lg border border-gray-100 shrink-0" 
                                     referrerPolicy="no-referrer"

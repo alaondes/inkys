@@ -1,4 +1,4 @@
-import { convertGoogleDriveUrl } from '../../lib/urlUtils';
+import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import React, { useState, useEffect } from 'react';
 import { Eye, Truck, CheckCircle, Clock, XCircle, Search, ExternalLink, FileText, Printer, User, Calendar, MapPin, Trash2, ClipboardList, MessageCircle, Download, Edit2, CreditCard, LayoutGrid, List } from 'lucide-react';
 import { formatPrice } from '../../data/products';
@@ -737,7 +737,7 @@ export function Orders({ initialMode }: OrdersProps) {
                       <div className="flex gap-3 items-start">
                         {item.image && (
                           <div className="w-12 h-12 rounded-md overflow-hidden bg-white border border-gray-200 shrink-0">
-                            <img src={convertGoogleDriveUrl(item.image)} alt={item.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                            <img src={smallImageUrl(item.image)} alt={item.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                           </div>
                         )}
                         <div className="flex flex-col">
@@ -786,7 +786,7 @@ export function Orders({ initialMode }: OrdersProps) {
                               <span className="text-gray-500 font-medium">Foto Personalizada:</span>
                               <div className="mt-1">
                                 <a href={item.customImage} target="_blank" rel="noopener noreferrer">
-                                  <img src={convertGoogleDriveUrl(item.customImage)} alt="Foto Personalizada" className="h-16 rounded border border-gray-200 hover:opacity-80 transition-opacity" referrerPolicy="no-referrer" />
+                                  <img src={smallImageUrl(item.customImage)} alt="Foto Personalizada" className="h-16 rounded border border-gray-200 hover:opacity-80 transition-opacity" referrerPolicy="no-referrer" />
                                 </a>
                               </div>
                             </div>
@@ -1184,7 +1184,7 @@ export function Orders({ initialMode }: OrdersProps) {
                               <div className="flex items-center gap-3">
                                 {item.image ? (
                                   <img 
-                                    src={convertGoogleDriveUrl(item.image)} 
+                                    src={smallImageUrl(item.image)} 
                                     alt={item.description} 
                                     className="w-10 h-10 object-cover rounded-lg border border-gray-200 shadow-2xs shrink-0" 
                                     referrerPolicy="no-referrer" 

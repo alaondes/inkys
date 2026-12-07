@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Plus, Search, Edit2, Trash2, X, PlusCircle, MinusCircle, ChevronUp, ChevronDown, Bold, Italic, AlignLeft, Tags, CheckCircle, Loader2, Barcode, Calculator, Sparkles, TrendingUp, DollarSign, Info, PieChart, Receipt, Package, Building2, LayoutGrid, List, Image as ImageIcon, RefreshCw, Lock } from 'lucide-react';
 import { doc, writeBatch } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
-import { convertGoogleDriveUrl } from '../../lib/urlUtils';
+import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import { formatPrice, Product } from '../../data/products';
 import { SkuPatternManager } from '../components/SkuPatternManager';
 import { useProducts } from '../../context/ProductContext';
@@ -983,7 +983,7 @@ export function Products() {
                     <div key={index} className="flex flex-col gap-3 p-3.5 border border-slate-200/60 rounded-2xl bg-slate-50/50 relative group">
                       <div className="relative w-full h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/60">
                         <img 
-                          src={convertGoogleDriveUrl(img)} 
+                          src={smallImageUrl(img)} 
                           alt={`Banner Produto ${index + 1}`} 
                           className="w-full h-full object-cover" 
                           referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop' }}
@@ -1172,7 +1172,7 @@ export function Products() {
               <button type="button" onClick={() => handleOpenModal(product)} className="flex-1 min-w-0 flex items-center gap-3 text-left active:opacity-70">
                 <span className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/60 shrink-0">
                   <img
-                    src={convertGoogleDriveUrl(product.image || (product.gallery && product.gallery[0]) || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop')}
+                    src={smallImageUrl(product.image || (product.gallery && product.gallery[0]) || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop')}
                     alt={product.name}
                     loading="lazy"
                     className="w-full h-full object-cover"
@@ -1222,7 +1222,7 @@ export function Products() {
                 <div>
                   <div className="relative aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/60 mb-3">
                     <img 
-                      src={convertGoogleDriveUrl(product.image || (product.gallery && product.gallery[0]) || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop')} 
+                      src={smallImageUrl(product.image || (product.gallery && product.gallery[0]) || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop')} 
                       alt={product.name} 
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop' }}
@@ -1316,7 +1316,7 @@ export function Products() {
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
                            <img 
-                            src={convertGoogleDriveUrl(product.image || (product.gallery && product.gallery[0]) || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop')} 
+                            src={smallImageUrl(product.image || (product.gallery && product.gallery[0]) || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop')} 
                             alt={product.name} 
                             className="w-full h-full object-cover"
                             referrerPolicy="no-referrer"
@@ -2171,7 +2171,7 @@ export function Products() {
                         {formData.image && (
                           <div className="relative group w-20 h-20 rounded border border-gray-200 overflow-hidden bg-white flex items-center justify-center">
                             <img 
-                              src={convertGoogleDriveUrl(formData.image)} 
+                              src={smallImageUrl(formData.image)} 
                               alt="Principal" 
                               className="w-full h-full object-contain" 
                               referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop' }}
@@ -2263,7 +2263,7 @@ export function Products() {
                                 onDragEnd={() => setDraggedGalleryIndex(null)}
                               >
                                 <img 
-                                  src={convertGoogleDriveUrl(img || undefined)} 
+                                  src={smallImageUrl(img || undefined)} 
                                   alt={`Galeria ${index}`} 
                                   className="w-full h-full object-contain pointer-events-none" 
                                   referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop' }}
