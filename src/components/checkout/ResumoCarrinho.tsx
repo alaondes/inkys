@@ -25,8 +25,8 @@ export function ResumoCarrinho({
   const { settings } = useSettings();
 
   return (
-    <div className="bg-white border border-gray-200 rounded shadow-sm mb-6">
-      <div className="hidden md:flex flex-row border-b border-gray-100 p-4 text-sm font-bold text-gray-700 bg-gray-50 gap-4">
+    <div className="bg-white border border-amber-100 rounded-3xl shadow-[0_1px_8px_rgba(15,23,42,0.04)] mb-6">
+      <div className="hidden md:flex flex-row border-b border-gray-100 p-4 text-sm font-bold text-gray-700 bg-gray-50 gap-4 rounded-t-3xl">
         <div className="flex-1">Produtos</div>
         <div className="w-32 text-center">Qtd.</div>
         <div className="w-32 text-right">Preço</div>
@@ -38,7 +38,7 @@ export function ResumoCarrinho({
             <img 
               src={smallImageUrl(item.image || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop')} 
               alt={item.name} 
-              className="w-20 h-20 object-cover rounded-md border border-gray-200 flex-shrink-0"
+              className="w-20 h-20 object-cover rounded-2xl border border-amber-100 flex-shrink-0"
             referrerPolicy="no-referrer" />
             <div className="flex flex-col flex-1">
               <span className="text-gray-700 font-bold md:font-normal">{item.name} {item.selectedColor ? `- Cor: ${item.selectedColor}` : ''} {item.selectedSize ? `- Tam: ${item.selectedSize}` : ''}</span>
@@ -118,7 +118,7 @@ export function ResumoCarrinho({
         </div>
       ))}
 
-      <div className="p-4 bg-gray-50 rounded-b flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="p-4 bg-gray-50 rounded-b-3xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           {settings.showClearCartButton !== false && (
             <button

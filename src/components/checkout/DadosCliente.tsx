@@ -24,7 +24,7 @@ export function DadosCliente({
   
   return (
     <>
-      <div className="bg-white border border-gray-200 rounded shadow-sm p-5">
+      <div className="bg-white border border-amber-100 rounded-3xl shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-5">
         <h2 className="font-bold text-gray-800 text-base mb-4 flex items-center gap-2 border-b border-gray-100 pb-2">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
           Dados do Comprador
@@ -42,14 +42,14 @@ export function DadosCliente({
                 setFormData({...formData, email: e.target.value});
                 if (errors.email) setErrors({...errors, email: false});
               }} 
-              className={`w-full border ${errors.email ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400`} 
+              className={`w-full border ${errors.email ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200`} 
               placeholder="Para onde enviaremos o seu pedido"
             />
             {errors.email && <span className="text-xs text-red-500 mt-1">E-mail inválido (obrigatório)</span>}
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">Nome completo *</label>
-            <input required type="text" autoComplete="name" value={formData.nome} onChange={e => setFormData({...formData, nome: e.target.value})} className="w-full border border-gray-300 rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400" />
+            <input required type="text" autoComplete="name" value={formData.nome} onChange={e => setFormData({...formData, nome: e.target.value})} className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -66,7 +66,7 @@ export function DadosCliente({
                   setFormData({...formData, celular: maskPhone(e.target.value)});
                   if (errors.celular) setErrors({...errors, celular: false});
                 }} 
-                className={`w-full border ${errors.celular ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400`} 
+                className={`w-full border ${errors.celular ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200`} 
               />
               {errors.celular && <span className="text-xs text-red-500 mt-1 block">Celular inválido</span>}
             </div>
@@ -83,7 +83,7 @@ export function DadosCliente({
                   setFormData({...formData, cpf: maskCPF(e.target.value)});
                   if (errors.cpf) setErrors({...errors, cpf: false});
                 }}
-                className={`w-full border ${errors.cpf ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400`}
+                className={`w-full border ${errors.cpf ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200`}
               />
               {errors.cpf && <span className="text-xs text-red-500 mt-1 block">CPF inválido (obrigatório)</span>}
             </div>
@@ -91,7 +91,7 @@ export function DadosCliente({
         </div>
       </div>
 
-      <div className="bg-white border border-gray-200 rounded shadow-sm p-5 mt-4">
+      <div className="bg-white border border-amber-100 rounded-3xl shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-5 mt-4">
         <h2 className="font-bold text-gray-800 text-base mb-4 flex items-center gap-2 border-b border-gray-100 pb-2">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
           Entrega
@@ -110,7 +110,7 @@ export function DadosCliente({
                   value={formData.cep}
                   maxLength={9}
                   onChange={handleCepChange} 
-                  className={`w-full border ${errors.cep ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400`} 
+                  className={`w-full border ${errors.cep ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200`} 
                 />
                 {cepLoading && (
                   <div className="absolute right-3 top-2.5">
@@ -123,7 +123,7 @@ export function DadosCliente({
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">Endereço</label>
-            <input required type="text" value={formData.rua} onChange={e => setFormData({...formData, rua: e.target.value})} className="w-full border border-gray-300 rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400 bg-gray-50" readOnly={!!formData.rua} />
+            <input required type="text" value={formData.rua} onChange={e => setFormData({...formData, rua: e.target.value})} className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200 bg-gray-50" readOnly={!!formData.rua} />
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div className="col-span-1">
@@ -137,28 +137,28 @@ export function DadosCliente({
                   setFormData({...formData, numero: e.target.value});
                   if (errors.numero) setErrors({...errors, numero: false});
                 }} 
-                className={`w-full border ${errors.numero ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400`} 
+                className={`w-full border ${errors.numero ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200`} 
               />
               {errors.numero && <span className="text-xs text-red-500 mt-1 block">Obrigatório</span>}
             </div>
             <div className="col-span-2">
               <label className="block text-xs font-bold text-gray-700 mb-1">Complemento</label>
-              <input type="text" value={formData.complemento} onChange={e => setFormData({...formData, complemento: e.target.value})} className="w-full border border-gray-300 rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400" />
+              <input type="text" value={formData.complemento} onChange={e => setFormData({...formData, complemento: e.target.value})} className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">Bairro</label>
-              <input required type="text" value={formData.bairro} onChange={e => setFormData({...formData, bairro: e.target.value})} className="w-full border border-gray-300 rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400 bg-gray-50" readOnly={!!formData.bairro} />
+              <input required type="text" value={formData.bairro} onChange={e => setFormData({...formData, bairro: e.target.value})} className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200 bg-gray-50" readOnly={!!formData.bairro} />
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2">
                 <label className="block text-xs font-bold text-gray-700 mb-1">Cidade</label>
-                <input required type="text" value={formData.cidade} onChange={e => setFormData({...formData, cidade: e.target.value})} className="w-full border border-gray-300 rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400 bg-gray-50" readOnly={!!formData.cidade} />
+                <input required type="text" value={formData.cidade} onChange={e => setFormData({...formData, cidade: e.target.value})} className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200 bg-gray-50" readOnly={!!formData.cidade} />
               </div>
               <div className="col-span-1">
                 <label className="block text-xs font-bold text-gray-700 mb-1">Estado</label>
-                <input required type="text" value={formData.estado} onChange={e => setFormData({...formData, estado: e.target.value})} className="w-full border border-gray-300 rounded-sm px-3 py-2 text-sm outline-none focus:border-gray-400 bg-gray-50" readOnly={!!formData.estado} />
+                <input required type="text" value={formData.estado} onChange={e => setFormData({...formData, estado: e.target.value})} className="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200 bg-gray-50" readOnly={!!formData.estado} />
               </div>
             </div>
           </div>

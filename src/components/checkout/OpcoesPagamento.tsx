@@ -17,13 +17,13 @@ export function OpcoesPagamento({
   const { settings } = useSettings();
 
   return (
-    <div className="bg-white border border-gray-200 rounded shadow-sm p-5 h-fit flex flex-col">
+    <div className="bg-white border border-amber-100 rounded-3xl shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-5 h-fit flex flex-col">
       <h2 className="font-bold text-gray-800 text-base mb-4 flex items-center gap-2 border-b border-gray-100 pb-2">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" ry="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
         Pagamento
       </h2>
 
-      <div className="space-y-0 border border-gray-200 rounded-sm mb-6">
+      <div className="space-y-0 border border-amber-100 rounded-2xl overflow-hidden mb-6">
         {settings.paymentMethods?.pix !== false && (
           <label className={`flex items-center gap-3 p-3 cursor-pointer border-b border-gray-200 ${paymentMethod === 'pix' ? 'bg-gray-50' : ''}`}>
             <input type="radio" name="payment" checked={paymentMethod === 'pix'} onChange={() => setPaymentMethod('pix')} className="accent-[#5ba324] w-4 h-4" />

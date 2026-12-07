@@ -591,7 +591,7 @@ export function Storefront() {
                     <span>Total:</span>
                     <span>{formatPrice(cart.reduce((acc, item) => acc + item.price * item.quantity, 0))}</span>
                   </div>
-                  <button onClick={() => { setIsCartOpen(false); setCurrentView('checkout'); window.scrollTo(0,0); }} className="w-full text-white py-3 rounded-md font-bold hover:brightness-110 transition-all text-center" style={{ backgroundColor: settings.buyButtonColor || '#5ba324' }}>
+                  <button onClick={() => { setIsCartOpen(false); setCurrentView('checkout'); window.scrollTo(0,0); }} className="w-full text-white py-3.5 rounded-full font-bold shadow-md hover:brightness-110 transition-all text-center" style={{ backgroundColor: settings.buyButtonColor || '#5ba324' }}>
                     Finalizar Compra
                   </button>
                   <button onClick={() => setIsCartOpen(false)} className="w-full text-center mt-3 text-sm text-gray-500 hover:text-gray-800 font-medium cursor-pointer">
