@@ -1,9 +1,11 @@
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import React, { Component, ErrorInfo, ReactNode, Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Storefront } from './storefront/Storefront';
-import { AdminApp } from './admin/AdminApp';
-import { LoginRoute } from './admin/components/LoginRoute';
-import { PublicDocumentViewer } from './components/PublicDocumentViewer';
+// O painel e as páginas secundárias carregam só quando abertos: quem visita a loja baixa muito menos.
+const AdminApp = lazy(() => import('./admin/AdminApp').then(m => ({ default: m.AdminApp })));
+const LoginRoute = lazy(() => import('./admin/components/LoginRoute').then(m => ({ default: m.LoginRoute })));
+const PublicDocumentViewer = lazy(() => import('./components/PublicDocumentViewer').then(m => ({ default: m.PublicDocumentViewer })));
+const TrackOrder = lazy(() => import('./components/TrackOrder').then(m => ({ default: m.TrackOrder })));
 import { ProductProvider } from './context/ProductContext';
 import { SettingsProvider } from './context/SettingsContext';
 import { Toaster } from 'react-hot-toast';
@@ -92,13 +94,16 @@ function AppContent() {
   return (
     <BrowserRouter>
       <Toaster position="top-center" />
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-gray-400 text-sm font-semibold">Carregando...</div>}>
       <Routes>
         <Route path="/" element={<Storefront />} />
         <Route path="/login" element={<LoginRoute />} />
         <Route path="/admin/*" element={<AdminApp />} />
         <Route path="/document/:id" element={<PublicDocumentViewer />} />
+        <Route path="/pedido/:token" element={<TrackOrder />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

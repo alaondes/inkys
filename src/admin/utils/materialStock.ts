@@ -14,6 +14,16 @@ export const usageCost = (usage: MaterialUsage[] | undefined, materials: any[]) 
 export function consumptionFor(order: any, products: any[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const item of order.items || []) {
+    // Kit: soma o consumo de cada produto que o compõe.
+    if (Array.isArray(item.kitItems) && item.kitItems.length > 0) {
+      for (const part of item.kitItems) {
+        const p = products.find(x => String(x.id) === String(part.productId));
+        for (const u of ((p?.materialUsage || []) as MaterialUsage[])) {
+          out[u.materialId] = (out[u.materialId] || 0) + (Number(u.qty) || 0) * (Number(part.qty) || 1) * (Number(item.quantity) || 1);
+        }
+      }
+      continue;
+    }
     // Pelo código do produto (confiável). Só usa o nome em pedidos antigos, que não guardavam o código.
     const byId = item.id ? products.find(p => String(p.id) === String(item.id)) : undefined;
     const product = byId ?? (item.id ? undefined : products.find(p => p.name === item.name && (p.materialUsage || []).length > 0));

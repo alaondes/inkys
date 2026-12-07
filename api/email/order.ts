@@ -111,6 +111,7 @@ function orderEmailHtml(order: any, orderId: string) {
         <ul style="list-style-type: none; padding: 0; margin: 15px 0;">${itemsHtml}</ul>
         <p><strong>Total: ${money(order.total)}</strong></p>
       </div>
+      ${order.trackToken ? `<p style="margin-top: 16px;"><a href="https://www.inkys.com.br/pedido/${esc(order.trackToken)}" style="background:#111827;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold;display:inline-block;">Acompanhar meu pedido</a></p>` : ''}
       <h3 style="margin-top: 20px;">Informações de Entrega</h3>
       <p>
         Email: ${esc(order.shippingInfo?.email || order.email || 'Não informado')}<br>
@@ -196,6 +197,7 @@ async function sendStatusEmail(order: any, orderId: string, status: StatusKey, t
       <div style="margin-top: 30px; border-top: 1px solid #eee; padding-top: 20px; font-size: 14px; color: #555;">
         <p><strong>Resumo do Pedido #${id}:</strong></p>
         <p>Total: ${money(order.total)}</p>
+        ${order.trackToken ? `<p style="margin-top: 16px;"><a href="https://www.inkys.com.br/pedido/${esc(order.trackToken)}" style="background:#111827;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold;display:inline-block;">Acompanhar meu pedido</a></p>` : ''}
       </div>
       <p style="margin-top: 40px; font-size: 12px; color: #9ca3af;">Este é um email automático de Inkys. Por favor, não responda.</p>
     </div>`;

@@ -6,6 +6,7 @@ import { Plus, Trash2, Edit2, Ticket, CheckCircle2, PauseCircle } from 'lucide-r
 import { PageHeader, StatCard, StatGrid, EmptyState } from '../components/ui';
 import { formatPrice } from '../../data/products';
 import toast from 'react-hot-toast';
+import { logAudit } from '../utils/audit';
 
 const isExpired = (c: any) => !!c.expiresAt && new Date(c.expiresAt + 'T23:59:59') < new Date();
 const isExhausted = (c: any) => !!c.maxUses && (c.usedCount || 0) >= c.maxUses;
@@ -60,9 +61,11 @@ export function Coupons() {
 
       if (editingId) {
         await updateDoc(doc(db, 'coupons', editingId), dataToSave);
+        logAudit('Editou cupom', dataToSave.code, `${dataToSave.type === 'percentage' ? dataToSave.value + '%' : 'R$ ' + dataToSave.value}`);
         toast.success('Cupom atualizado com sucesso!', { id: loadToast });
       } else {
         await addDoc(collection(db, 'coupons'), dataToSave);
+        logAudit('Criou cupom', dataToSave.code, `${dataToSave.type === 'percentage' ? dataToSave.value + '%' : 'R$ ' + dataToSave.value}`);
         toast.success('Cupom criado com sucesso!', { id: loadToast });
       }
       setIsModalOpen(false);
@@ -85,6 +88,7 @@ export function Coupons() {
       const loadToast = toast.loading('Excluindo cupom...');
       try {
         await deleteDoc(doc(db, 'coupons', id));
+        logAudit('Excluiu cupom', String(coupons.find(c => c.id === id)?.code || id));
         toast.success('Cupom excluído com sucesso!', { id: loadToast });
       } catch (e: any) {
         console.error(e);

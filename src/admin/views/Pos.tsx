@@ -10,6 +10,7 @@ import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import { maskCEP } from '../../utils/validation';
 import { generateSequentialId } from '../../lib/firestoreUtils';
 import { useLocation } from 'react-router-dom';
+import { useCollection } from '../hooks/useCollection';
 
 export function Pos() {
   const { products } = useProducts();
@@ -143,7 +144,18 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
   const [downPayment, setDownPayment] = useState<number>(0);
   const [paymentCondition, setPaymentCondition] = useState('a_vista');
 
-  const allItems = [...products.map(p => ({...p, isAvulso: false})), ...avulsos.map(a => ({...a, isAvulso: true}))];
+  // Kits e combos cadastrados também podem ser vendidos aqui (a baixa de materiais soma os itens do kit).
+  const { items: kitsList } = useCollection<any>('kits');
+  const kitProducts = kitsList.map((k: any) => ({
+    id: 'kit:' + k.id,
+    name: k.name,
+    price: Number(k.price) || 0,
+    image: (products as any[]).find(p => String(p.id) === String(k.items?.[0]?.productId))?.image || '',
+    isKit: true,
+    kitItems: k.items || [],
+    isAvulso: false,
+  }));
+  const allItems = [...products.map(p => ({...p, isAvulso: false})), ...kitProducts, ...avulsos.map(a => ({...a, isAvulso: true}))];
 
 
   const filteredProducts = allItems.filter(p => {
@@ -169,6 +181,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         quantity: 1, 
         isCustom: false, 
         isAvulso: product.isAvulso,
+        isKit: product.isKit || undefined,
+        kitItems: product.kitItems || undefined,
         colors: product.colors,
         sizes: product.sizes,
         selectedColor: product.colors?.[0]?.name,
@@ -278,6 +292,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
           quantity: item.quantity,
           price: item.price,
           costPrice: item.costPrice !== undefined ? item.costPrice : undefined,
+          ...(item.isKit ? { isKit: true, kitItems: item.kitItems } : {}),
           image: item.image || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop',
         })),
         shippingMode,
@@ -316,7 +331,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         await setDoc(doc(db, 'orders', finalId), { ...orderData, createdAt: serverTimestamp() });
       }
       
-      const identifier = customerInfo.email?.toLowerCase().trim() || customerInfo.phone?.trim() || customerInfo.name?.trim();
+      // Só cadastra o cliente quando há e-mail ou telefone (nome sozinho não identifica ninguém).
+      const identifier = customerInfo.email?.toLowerCase().trim() || customerInfo.phone?.trim();
       if (identifier) {
         const cId = identifier.replace(/\//g, '_');
         await setDoc(doc(db, 'customers', cId), {
@@ -482,6 +498,9 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
               <div key={product.id} className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md cursor-pointer transition-shadow" onClick={() => addToCart(product)}>
                 <div className="h-32 bg-gray-100 relative">
                   <img src={smallImageUrl(product.image)} alt={product.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                  {product.isKit && (
+                    <span className="absolute top-2 left-2 bg-emerald-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded uppercase shadow-sm">Kit</span>
+                  )}
                   {product.isAvulso && (
                     <span className="absolute top-2 left-2 bg-purple-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded uppercase shadow-sm">{settings.posCustomItemLabel || 'Personalizáveis'}</span>
                   )}

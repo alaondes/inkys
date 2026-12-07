@@ -1,7 +1,10 @@
-import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getDocs, collection } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { materialUnitCost } from './materialStock';
 
 export interface OrderSyncItem {
+  id?: string;
+  kitItems?: { productId: string; qty: number }[];
   name: string;
   quantity: number;
   price: number;
@@ -22,7 +25,10 @@ export interface OrderForSync {
 /**
  * Calculates estimated m² and material cost (CPV) for a list of order items
  */
-export function calculateOrderCPV(items: OrderSyncItem[] = []): { totalCPV: number; totalM2: number; details: string } {
+export function calculateOrderCPV(
+  items: OrderSyncItem[] = [],
+  ctx?: { products: any[]; materials: any[] }
+): { totalCPV: number; totalM2: number; details: string } {
   let totalCPV = 0;
   let totalM2 = 0;
   const itemBreakdown: string[] = [];
@@ -30,6 +36,29 @@ export function calculateOrderCPV(items: OrderSyncItem[] = []): { totalCPV: numb
   items.forEach(item => {
     const qty = Number(item.quantity) || 1;
     const itemPrice = Number(item.price) || 0;
+
+    // Custo real: produto ligado a materiais do estoque (preço de compra ÷ unidades por compra).
+    if (ctx) {
+      let usage: { materialId: string; qty: number }[] = [];
+      if (Array.isArray(item.kitItems) && item.kitItems.length > 0) {
+        for (const part of item.kitItems) {
+          const p = ctx.products.find(x => String(x.id) === String(part.productId));
+          for (const u of (p?.materialUsage || [])) usage.push({ materialId: u.materialId, qty: (Number(u.qty) || 0) * (Number(part.qty) || 1) });
+        }
+      } else {
+        const product = item.id ? ctx.products.find(p => String(p.id) === String(item.id)) : undefined;
+        usage = product?.materialUsage || [];
+      }
+      if (usage.length > 0) {
+        const unit = usage.reduce((s, u) => s + materialUnitCost(ctx.materials.find(m => m.id === u.materialId)) * (Number(u.qty) || 0), 0);
+        if (unit > 0) {
+          const itemCost = unit * qty;
+          totalCPV += itemCost;
+          itemBreakdown.push(`${item.name} (materiais reais: ${qty} x R$ ${unit.toFixed(2)} = R$ ${itemCost.toFixed(2)})`);
+          return;
+        }
+      }
+    }
 
     // Check if custom text or name contains dimension pattern like "100x200cm" or "1.5m x 2.0m" or "m2"
     const text = `${item.name} ${item.customText || ''}`.toLowerCase();
@@ -106,7 +135,18 @@ export async function syncOrderToAccounting(order: OrderForSync): Promise<{ succ
     await setDoc(doc(db, 'accounting_entries', revenueEntryId), revenuePayload);
 
     // 2. Calculate and Sync CPV (4.1 Baixa de Insumos por m²)
-    const cpvResult = calculateOrderCPV(order.items || []);
+    // Usa o custo real dos materiais quando o produto está ligado ao estoque; senão, a estimativa.
+    let costCtx: { products: any[]; materials: any[] } | undefined;
+    try {
+      const [pSnap, mSnap] = await Promise.all([getDocs(collection(db, 'products')), getDocs(collection(db, 'materials'))]);
+      costCtx = {
+        products: pSnap.docs.map(d => ({ id: d.id, ...d.data() })),
+        materials: mSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      };
+    } catch (e) {
+      // sem acesso aos materiais: mantém a estimativa
+    }
+    const cpvResult = calculateOrderCPV(order.items || [], costCtx);
     const cpvEntryId = `ent_cpv_${order.id}`;
     const cpvPayload = {
       id: cpvEntryId,

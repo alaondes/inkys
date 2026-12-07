@@ -100,6 +100,7 @@ export function Storefront() {
     total: number;
     whatsappUrl: string;
     invoiceUrl?: string;
+    trackUrl?: string;
     paymentMethod?: string;
     pixCode?: string;
     pixQrCodeUrl?: string;
@@ -216,9 +217,27 @@ export function Storefront() {
     
     const toast = (await import('react-hot-toast')).default;
     const { db } = await import('../lib/firebase');
-    const { collection, addDoc, setDoc, updateDoc, doc, writeBatch, increment, serverTimestamp } = await import('firebase/firestore');
+    const { collection, addDoc, setDoc, updateDoc, getDoc, doc, writeBatch, increment, serverTimestamp } = await import('firebase/firestore');
 
     try {
+      // Confere o estoque atual: evita vender a mesma última unidade para dois clientes.
+      for (const item of cart) {
+        if (item.id && item.stock !== undefined) {
+          try {
+            const snap = await getDoc(doc(db, 'products', String(item.id)));
+            const current = snap.exists() ? snap.data().stock : undefined;
+            if (typeof current === 'number' && current < item.quantity) {
+              toast.error(current > 0
+                ? `"${item.name}": restam apenas ${current} unidade(s). Ajuste a quantidade no carrinho.`
+                : `"${item.name}" acabou de esgotar. Remova do carrinho para continuar.`);
+              return;
+            }
+          } catch (e) {
+            console.warn('Estoque não conferido:', e);
+          }
+        }
+      }
+
       const updatedCart = [...cart];
       const batch = writeBatch(db);
       
@@ -352,7 +371,10 @@ export function Storefront() {
       }
 
       // Create order in Firestore
+      // Link público de acompanhamento (código aleatório; a loja só cria, o painel atualiza).
+      const trackToken = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).replace(/-/g, '');
       const orderData: any = {
+        trackToken,
         customer: data.name || '',
         email: data.email || '',
         phone: data.phone || '',
@@ -372,6 +394,17 @@ export function Storefront() {
         // We don't await these so they don't block the WhatsApp redirect if offline, 
         // Firestore will queue them and sync when online.
         setDoc(doc(db, 'orders', orderId), orderData).catch(e => console.error("Error saving order:", e));
+        setDoc(doc(db, 'order_tracking', trackToken), {
+          orderId,
+          status: 'Pendente',
+          stage: 'Aguardando Arte / Aprovação',
+          trackingCode: '',
+          firstName: String(data.name || '').trim().split(' ')[0] || '',
+          items: cleanItems.map((i: any) => ({ name: i.name, quantity: i.quantity })),
+          total: finalTotal || 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }).catch(e => console.warn("Tracking page not created:", e?.message));
         
         if (data.couponId) {
           updateDoc(doc(db, 'coupons', String(data.couponId)), { usedCount: increment(1) })
@@ -419,6 +452,7 @@ export function Storefront() {
         total: finalTotal,
         whatsappUrl: whatsappUrl,
         invoiceUrl: asaasInvoiceUrl || undefined,
+        trackUrl: `${window.location.origin}/pedido/${trackToken}`,
         paymentMethod: data.paymentMethod,
         pixCode: asaasPixCode || undefined,
         pixQrCodeUrl: asaasPixQrCodeUrl || undefined
@@ -960,6 +994,15 @@ export function Storefront() {
                 Enviar Detalhes no WhatsApp
               </a>
               
+              {completedOrder.trackUrl && (
+                <a
+                  href={completedOrder.trackUrl}
+                  className="inline-flex items-center justify-center gap-2 border-2 border-gray-900 text-gray-900 hover:bg-gray-900 hover:text-white font-extrabold py-3 px-6 rounded-full w-full transition-colors"
+                >
+                  Acompanhar meu pedido
+                </a>
+              )}
+
               <button 
                 onClick={goHome}
                 className="bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 px-6 rounded-full w-full transition-colors"

@@ -52,6 +52,17 @@ service cloud.firestore {
       );
     }
 
+    // Collection: order_tracking
+    // Public "acompanhe seu pedido" page: whoever has the random link can read ONE document (no listing).
+    // The shop creates it at checkout; only the panel changes it afterwards.
+    match /order_tracking/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.resource.data.keys().hasOnly(['orderId', 'status', 'stage', 'trackingCode', 'firstName', 'items', 'total', 'createdAt', 'updatedAt']) &&
+        request.resource.data.status == 'Pendente';
+      allow update, delete: if hasPermission('orders') || hasPermission('pos');
+    }
+
     // Collection: avulso_products
     match /avulso_products/{productId} {
       allow read: if true;
@@ -170,6 +181,12 @@ service cloud.firestore {
     match /finance_pending/{id} { allow read, write: if hasPermission('financial'); }
     match /fixed_costs/{id} { allow read, write: if hasPermission('financial'); }
     match /agenda_tasks/{id} { allow read, write: if hasPermission('orders'); }
+    // Histórico de alterações: qualquer usuário do painel grava; só quem gerencia usuários lê; ninguém apaga.
+    match /audit_logs/{id} {
+      allow create: if isSignedIn() && existsAdminUserDoc(request.auth.token.email.lower());
+      allow read: if hasPermission('users');
+      allow update, delete: if false;
+    }
     // Feedback: cada usuário do painel envia e lê só as próprias mensagens; quem gerencia usuários lê tudo.
     match /feedbacks/{id} {
       allow create: if isSignedIn() && existsAdminUserDoc(request.auth.token.email.lower()) &&

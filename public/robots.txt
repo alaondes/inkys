@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /document/
+Disallow: /pedido/
+Disallow: /api/
+
+Sitemap: https://www.inkys.com.br/sitemap.xml

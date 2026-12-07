@@ -108,6 +108,20 @@ const ProductBannerCarousel = ({ banners }: { banners: any[] }) => {
 export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: ProductDetailsProps) {
   const { settings } = useSettings();
   const { products } = useProducts();
+  // Título e descrição próprios da página do produto (aparecem na aba e ao compartilhar/Google).
+  useEffect(() => {
+    const prevTitle = document.title;
+    const meta = document.querySelector('meta[name="description"]');
+    const prevDesc = meta?.getAttribute('content') || '';
+    document.title = `${baseProduct.name} | Inkys`;
+    const plain = String(baseProduct.description || '').replace(/<[^>]+>/g, ' ').replace(/s+/g, ' ').trim().slice(0, 155);
+    if (meta && plain) meta.setAttribute('content', plain);
+    return () => {
+      document.title = prevTitle;
+      if (meta) meta.setAttribute('content', prevDesc);
+    };
+  }, [baseProduct.id, baseProduct.name]);
+
   const [selectedColor, setSelectedColor] = useState<string | undefined>(baseProduct.colors?.[0]?.name);
   const [selectedSize, setSelectedSize] = useState<string | undefined>(baseProduct.sizes?.[0]);
   // Cores e tamanhos podem somar um valor ao preço do produto.

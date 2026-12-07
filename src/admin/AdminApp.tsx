@@ -1,29 +1,30 @@
 import { convertGoogleDriveUrl } from '../lib/urlUtils';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { Routes, Route, Navigate, Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, Package, ShoppingBag, Settings, LogOut, Menu, ExternalLink, 
-  Users, Ticket, FileText, X, Sparkles, Calculator, Layers, Shield, DollarSign, 
+  Users, History, Ticket, FileText, X, Sparkles, Calculator, Layers, Shield, DollarSign, 
   UserCheck, BookOpen, Search, Command, Plus, ChevronDown, ChevronRight, TrendingUp,
   Store, Truck, ArrowUpRight, CalendarDays, Building2, Boxes, HelpCircle, Lightbulb
 , LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid } from 'lucide-react';
 import { collection, onSnapshot, query, where, doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
-import { Overview } from './views/Overview';
+const Overview = lazy(() => import('./views/Overview').then(m => ({ default: m.Overview })));
 import { Home as HomeView } from './views/Home';
 import { Products } from './views/Products';
 import { CustomProductsAdmin } from './views/CustomProducts';
 import { Orders } from './views/Orders';
 import { AdminSettings } from './views/Settings';
-import { Documents } from './views/Documents';
+const Documents = lazy(() => import('./views/Documents').then(m => ({ default: m.Documents })));
 import { Customers } from './views/Customers';
 import { Coupons } from './views/Coupons';
 import { Pos } from './views/Pos';
 import { Quotes } from './views/Quotes';
 import { Avulsos } from './views/Avulsos';
 import { UsersView } from './views/Users';
-import { Financial } from './views/Financial';
+import { Audit } from './views/Audit';
+const Financial = lazy(() => import('./views/Financial').then(m => ({ default: m.Financial })));
 import { Cash } from './views/Cash';
 import { Suppliers } from './views/Suppliers';
 import { Materials } from './views/Materials';
@@ -32,8 +33,8 @@ import { Kits } from './views/Kits';
 import { Calculators } from './views/Calculators';
 import { Help as HelpView } from './views/Help';
 import { Feedback } from './views/Feedback';
-import { HRView } from './views/HR';
-import { AccountingView } from './views/Accounting';
+const HRView = lazy(() => import('./views/HR').then(m => ({ default: m.HRView })));
+const AccountingView = lazy(() => import('./views/Accounting').then(m => ({ default: m.AccountingView })));
 import { Login } from './components/Login';
 import { useSettings } from '../context/SettingsContext';
 import { useProducts } from '../context/ProductContext';
@@ -246,6 +247,7 @@ export function AdminApp() {
         { path: '/admin/customers', icon: Users, label: getLabel('/admin/customers', 'Cadastro de Clientes'), permission: 'customers' },
         { path: '/admin/hr', icon: UserCheck, label: getLabel('/admin/hr', 'RH, Equipe & Comissões'), permission: 'hr' },
         { path: '/admin/users', icon: Shield, label: getLabel('/admin/users', 'Vendedores & Usuários'), permission: 'users' },
+        { path: '/admin/audit', icon: History, label: getLabel('/admin/audit', 'Histórico e Backup'), permission: 'users' },
       ]
     },
     {
@@ -462,6 +464,7 @@ export function AdminApp() {
         {/* Screen content */}
         <main className="flex-1 flex flex-col h-full overflow-hidden bg-[#F4F5F9] relative">
           <div className="flex-1 overflow-y-auto px-4 pt-4 sm:px-8 sm:pt-8 pb-28 lg:pb-12 max-w-7xl w-full mx-auto">
+            <Suspense fallback={<div className="p-10 text-center text-sm font-semibold text-slate-400">Carregando...</div>}>
             <Routes>
               <Route path="/" element={userPermissions?.overview ? <HomeView permissions={userPermissions} onOpenExpense={() => setIsExpenseModalOpen(true)} /> : <Navigate to={getFirstAvailablePath()} replace />} />
               <Route path="/reports" element={userPermissions?.overview ? <Overview /> : <AccessDenied />} />
@@ -488,9 +491,11 @@ export function AdminApp() {
               <Route path="/accounting" element={userPermissions?.accounting ? <AccountingView /> : <AccessDenied />} />
               <Route path="/documents" element={userPermissions?.documents ? <Documents /> : <AccessDenied />} />
               <Route path="/users" element={userPermissions?.users ? <UsersView /> : <AccessDenied />} />
+              <Route path="/audit" element={userPermissions?.users ? <Audit /> : <AccessDenied />} />
               <Route path="/settings" element={userPermissions?.settings ? <AdminSettings /> : <AccessDenied />} />
               <Route path="*" element={<Navigate to="/admin" replace />} />
             </Routes>
+            </Suspense>
           </div>
 
           {!location.pathname.startsWith('/admin/feedback') && !location.pathname.startsWith('/admin/help') && (

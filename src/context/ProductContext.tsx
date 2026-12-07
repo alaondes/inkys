@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Product, INITIAL_PRODUCTS } from '../data/products';
+import { logAudit } from '../admin/utils/audit';
 import { collection, onSnapshot, doc, writeBatch, getDocs, setDoc, deleteDoc } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
 import toast from 'react-hot-toast';
@@ -243,6 +244,7 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     const docRef = doc(db, 'products', id);
     try {
       await deleteDoc(docRef);
+      logAudit('Excluiu produto', id);
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path, true);
     }

@@ -3,12 +3,13 @@ import React, { useState, useEffect } from 'react';
 import { Eye, Truck, CheckCircle, Clock, XCircle, Search, ExternalLink, FileText, Printer, User, Calendar, MapPin, Trash2, ClipboardList, MessageCircle, Download, Edit2, CreditCard, LayoutGrid, List, Archive, ArchiveRestore } from 'lucide-react';
 import { formatPrice } from '../../data/products';
 import { db, auth } from '../../lib/firebase';
-import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, doc, updateDoc, setDoc, deleteDoc, deleteField } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { useSettings } from '../../context/SettingsContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { syncOrderToAccounting } from '../utils/accountingSync';
 import { moveOrderStock } from '../utils/materialStock';
+import { logAudit } from '../utils/audit';
 import { useProducts } from '../../context/ProductContext';
 import { KanbanBoard } from '../components/KanbanBoard';
 import {
@@ -250,6 +251,22 @@ export function Orders({ initialMode }: OrdersProps) {
   });
   const pendingTotal = filteredOrders.filter(o => o.status === 'Pendente').reduce((n, o) => n + (Number(o.total) || 0), 0);
 
+  // Romaneio: folha para imprimir com os pedidos da lista atual (separação / expedição).
+  const handlePrintPicking = () => {
+    if (filteredOrders.length === 0) { toast.error('Nenhum pedido para imprimir.'); return; }
+    const esc = (v: any) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+    const rows = filteredOrders.map((o: any) => {
+      const items = (o.items || []).map((i: any) => `<li>${esc(i.quantity)}x ${esc(i.name)}${i.customText ? ` <em>(${esc(i.customText)})</em>` : ''}</li>`).join('');
+      const s = o.shippingInfo || {};
+      const addr = [s.street || s.address, s.number, s.neighborhood, s.city && `${s.city}/${s.state || ''}`, s.zipCode].filter(Boolean).join(', ');
+      return `<tr><td><b>${esc(o.id)}</b><br>${esc(o.status)}</td><td><b>${esc(o.customer)}</b><br>${esc(o.phone || s.phone || '')}<br>${esc(addr)}</td><td><ul>${items}</ul></td><td>${o.deliveryDate ? esc(String(o.deliveryDate).split('-').reverse().join('/')) : '-'}</td><td>☐</td></tr>`;
+    }).join('');
+    const w = window.open('', '_blank');
+    if (!w) { toast.error('Libere pop-ups para imprimir.'); return; }
+    w.document.write(`<html><head><title>Romaneio</title><style>body{font-family:sans-serif;font-size:12px;padding:16px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px;vertical-align:top;text-align:left}ul{margin:0;padding-left:16px}h1{font-size:16px}</style></head><body><h1>Romaneio · ${new Date().toLocaleDateString('pt-BR')} · ${filteredOrders.length} pedido(s)</h1><table><thead><tr><th>Pedido</th><th>Cliente / Entrega</th><th>Itens</th><th>Data</th><th>OK</th></tr></thead><tbody>${rows}</tbody></table><script>window.onload=function(){window.print()}</script></body></html>`);
+    w.document.close();
+  };
+
   const handleExportCSV = () => {
     if (filteredOrders.length === 0) { toast.error('Nenhum pedido para exportar.'); return; }
     
@@ -304,6 +321,7 @@ export function Orders({ initialMode }: OrdersProps) {
     if (!selectedOrder) return;
     try {
       await deleteDoc(doc(db, 'orders', selectedOrder.id));
+      logAudit('Excluiu pedido', selectedOrder.id, `${selectedOrder.customer || ''} · ${formatPrice(selectedOrder.total || 0)}`);
       toast.success('Pedido excluído com sucesso!');
       setSelectedOrder(null);
       setConfirmDelete(false);
@@ -342,6 +360,20 @@ export function Orders({ initialMode }: OrdersProps) {
       }
 
       await updateDoc(orderRef, updateData);
+      if (localStatus !== selectedOrder.status || localStage !== (selectedOrder as any).productionStage) {
+        logAudit('Alterou pedido', selectedOrder.id, `status ${selectedOrder.status || '-'} → ${localStatus}; etapa → ${localStage}`);
+      }
+
+      // Mantém a página pública "Acompanhe seu pedido" em dia (só pedidos da loja têm link).
+      const trackToken = (selectedOrder as any).trackToken;
+      if (trackToken) {
+        setDoc(doc(db, 'order_tracking', String(trackToken)), {
+          status: localStatus,
+          stage: localStage,
+          trackingCode: localTracking || '',
+          updatedAt: new Date().toISOString()
+        }, { merge: true }).catch(e => console.warn('Tracking page not updated:', e?.message));
+      }
 
       // Estoque de materiais: baixa quando o pedido é pago; devolve se deixou de estar pago
       if (nowPaid && !selectedOrder.stockDeducted) {
@@ -552,6 +584,10 @@ export function Orders({ initialMode }: OrdersProps) {
             className="text-xs font-black uppercase tracking-wider bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/80 px-4 py-2.5 rounded-2xl transition-colors shadow-xs disabled:opacity-50"
           >
             {isSyncingAccounting ? 'Lançando...' : 'Pagos → Contabilidade'}
+          </button>
+
+          <button onClick={handlePrintPicking} className="text-xs font-black uppercase tracking-wider bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl transition-colors shadow-xs">
+            Romaneio
           </button>
 
           <button onClick={handleExportCSV} className="text-xs font-black uppercase tracking-wider bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-2xl transition-colors shadow-sm">

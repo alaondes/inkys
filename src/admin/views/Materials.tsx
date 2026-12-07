@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
-import { Package, Boxes, Plus, Search, Edit2, Trash2, TrendingUp, ShoppingCart, Clock, ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
+import { addDoc, collection, deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { Package, Boxes, Plus, Search, Edit2, Trash2, TrendingUp, ShoppingCart, Clock, ArrowDownToLine, ArrowUpFromLine, MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { db } from '../../lib/firebase';
 import { formatPrice } from '../../data/products';
@@ -83,8 +83,51 @@ export function Materials({ mode }: { mode: 'materiais' | 'estoque' }) {
       patch.totalSpent = (Number(m.totalSpent) || 0) + price;
       if (price > 0 && Number(m.unitsPerBuy) > 0) patch.buyPrice = Number(((price / qty) * Number(m.unitsPerBuy)).toFixed(2));
     }
-    try { await updateDoc(doc(db, 'materials', m.id), patch); toast.success('Estoque atualizado!'); setMove(null); }
+    try {
+      await updateDoc(doc(db, 'materials', m.id), patch);
+      toast.success('Estoque atualizado!');
+      // Compra paga: lança a despesa na Contabilidade (Livro Caixa), como "Insumos".
+      const paid = Number(move.price) || 0;
+      if (move.type === 'in' && paid > 0 && move.launch !== false) {
+        try {
+          const id = `ent_mat_${Date.now()}`;
+          await setDoc(doc(db, 'accounting_entries', id), {
+            id,
+            date: new Date().toISOString().slice(0, 10),
+            description: `Compra de material: ${m.name} (${qty} ${String(m.useUnit).toLowerCase()})`,
+            type: 'despesa',
+            category: '4.1 Custo dos Insumos e Materiais Vendidos (CPV)',
+            amount: paid,
+            debitAccount: '1.2 Estoque de Insumos e Materiais',
+            creditAccount: '1.1.02 Bancos Conta Movimento (PIX)',
+            paymentMethod: 'Pix',
+            documentRef: `COMPRA-${m.id}`,
+            notes: m.supplier ? `Fornecedor: ${m.supplier}` : 'Registrado pela entrada de estoque',
+            isAutoSynced: false
+          });
+          toast.success('Despesa lançada na Contabilidade.');
+        } catch {
+          toast('Estoque atualizado, mas sem permissão para lançar a despesa na Contabilidade.', { icon: 'ℹ️' });
+        }
+      }
+      setMove(null);
+    }
     catch (e: any) { toast.error('Erro: ' + e.message); }
+  };
+
+  // Lista de compras: o que está no mínimo ou abaixo, com sugestão de repor até 2x o mínimo.
+  const shoppingList = () => {
+    const low = materials.filter(needsBuy).sort((a, b) => (a.supplier || '').localeCompare(b.supplier || ''));
+    if (!low.length) return toast('Nenhum material precisa de compra agora.', { icon: '✅' });
+    const lines = low.map(m => {
+      const min = Number(m.minStock) || 0;
+      const suggest = Math.max(1, min * 2 - (Number(m.stock) || 0));
+      return `• ${m.name}: tenho ${Number(m.stock) || 0}, comprar ~${suggest} ${String(m.useUnit).toLowerCase()}${m.supplier ? ` (${m.supplier})` : ''}`;
+    });
+    const text = `Lista de compras\n${lines.join('\n')}`;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    toast.success('Lista copiada e aberta no WhatsApp.');
   };
 
   const Tab = ({ id, label }: { id: typeof filter; label: string }) => (
@@ -96,7 +139,9 @@ export function Materials({ mode }: { mode: 'materiais' | 'estoque' }) {
       <PageHeader icon={mode === 'materiais' ? Package : Boxes}
         title={mode === 'materiais' ? 'Materiais' : 'Estoque'}
         subtitle={mode === 'materiais' ? 'Cadastre seus insumos com o preço de compra.' : 'Acompanhe o que você tem, o que acabou e o que precisa comprar.'}
-        actions={mode === 'materiais' ? <button className={btnPrimary} onClick={() => setForm({ ...EMPTY })}><Plus size={18} /> Novo Material</button> : undefined} />
+        actions={mode === 'materiais'
+          ? <button className={btnPrimary} onClick={() => setForm({ ...EMPTY })}><Plus size={18} /> Novo Material</button>
+          : <button className={btnGhost} onClick={shoppingList}><MessageCircle size={18} /> Lista de compras</button>} />
 
       {mode === 'estoque' && (
         <StatGrid>
@@ -208,6 +253,12 @@ export function Materials({ mode }: { mode: 'materiais' | 'estoque' }) {
           <p className="text-xs text-slate-500">Estoque atual: {Number(move.material.stock) || 0} {String(move.material.useUnit).toLowerCase()}</p>
           <Field label={`Quantidade (${String(move.material.useUnit).toLowerCase()})`}><input type="number" min={0} className={inputCls} value={move.qty} onChange={e => setMove({ ...move, qty: e.target.value })} autoFocus /></Field>
           {move.type === 'in' && <Field label="Valor pago nesta compra (R$)" hint="Atualiza o preço de compra e o total comprado do fornecedor."><input type="number" min={0} step="0.01" className={inputCls} value={move.price} onChange={e => setMove({ ...move, price: e.target.value })} /></Field>}
+          {move.type === 'in' && (
+            <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+              <input type="checkbox" className="accent-[var(--color-primary)] w-4 h-4" checked={move.launch !== false} onChange={e => setMove({ ...move, launch: e.target.checked })} />
+              Lançar como despesa na Contabilidade
+            </label>
+          )}
         </Modal>
       )}
     </div>
