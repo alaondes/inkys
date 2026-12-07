@@ -10,8 +10,10 @@ export interface Product {
   sku?: string;
   image: string;
   gallery?: string[];
-  colors?: { name: string; hex: string }[];
+  colors?: { name: string; hex: string; extra?: number }[];
   sizes?: string[];
+  /** Acréscimo de preço (R$) por tamanho/metragem. Chave = nome do tamanho. */
+  sizeExtras?: Record<string, number>;
   rating?: number;
   reviews?: number;
   pixDiscount?: number;

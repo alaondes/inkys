@@ -140,9 +140,21 @@ export function GeneralTab({ formData, setFormData, products }: GeneralTabProps)
                 <input
                   type="text"
                   value={size}
-                  onChange={e => handleUpdateSize(index, e.target.value)}
+                  onChange={e => {
+                    const extras = { ...(formData.sizeExtras || {}) };
+                    if (extras[size] !== undefined) { extras[e.target.value] = extras[size]; delete extras[size]; }
+                    setFormData(prev => ({ ...prev, sizeExtras: extras }));
+                    handleUpdateSize(index, e.target.value);
+                  }}
                   className="flex-1 bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm focus:border-[var(--color-primary)] outline-none uppercase font-bold"
-                  placeholder="Tamanho (ex: P, M, G, 42)"
+                  placeholder="Tamanho / metragem (ex: P, M, 2m)"
+                />
+                <input
+                  type="number" min={0} step="0.01" title="Acréscimo no preço (R$)"
+                  value={formData.sizeExtras?.[size] ?? ''}
+                  onChange={e => setFormData(prev => ({ ...prev, sizeExtras: { ...(prev.sizeExtras || {}), [size]: Number(e.target.value) || 0 } }))}
+                  className="w-24 bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm outline-none"
+                  placeholder="+R$"
                 />
                 <button
                   type="button"
@@ -183,6 +195,13 @@ export function GeneralTab({ formData, setFormData, products }: GeneralTabProps)
                   onChange={e => handleUpdateColor(index, 'name', e.target.value)}
                   className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2 text-sm focus:border-[var(--color-primary)] outline-none"
                   placeholder="Nome da cor"
+                />
+                <input
+                  type="number" min={0} step="0.01" title="Acréscimo no preço (R$)"
+                  value={color.extra ?? ''}
+                  onChange={e => handleUpdateColor(index, 'extra' as any, Number(e.target.value) || 0 as any)}
+                  className="w-24 bg-gray-50 border border-gray-200 rounded-lg p-2 text-sm outline-none shrink-0"
+                  placeholder="+R$"
                 />
                 <button type="button" onClick={() => handleRemoveColor(index)} className="p-2 text-red-500 hover:text-red-600 transition-colors shrink-0">
                   <MinusCircle size={18} />

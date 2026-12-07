@@ -6,6 +6,9 @@ import { convertGoogleDriveUrl } from '../../lib/urlUtils';
 import { useSettings } from '../../context/SettingsContext';
 import { useProducts } from '../../context/ProductContext';
 import { BannersTab } from '../components/BannersTab';
+import { CompanyTab } from '../components/CompanyTab';
+import { auth } from '../../lib/firebase';
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { calculateSuggestedPrice, defaultPricingRules, PricingRulesConfig } from '../../lib/pricingUtils';
 
 import { storage } from '../../lib/firebase';
@@ -20,6 +23,8 @@ export function AdminSettings() {
   
   const [primaryColor, setPrimaryColor] = useState(settings.primaryColor);
   const [newPassword, setNewPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   const [pricingRules, setPricingRules] = useState<PricingRulesConfig>({
     taxRatePct: settings.pricingRules?.taxRatePct ?? 6,
@@ -316,15 +321,20 @@ export function AdminSettings() {
     showToast('Nomes dos menus restaurados para o padrão!');
   };
 
-  const handleSavePassword = (e: React.FormEvent) => {
+  const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      showToast('A nova senha deve ter no mínimo 6 caracteres.', 'error');
-      return;
+    const user = auth.currentUser;
+    if (!user || !user.email) { showToast('Entre novamente para trocar a senha.', 'error'); return; }
+    if (newPassword.length < 8) { showToast('A nova senha deve ter pelo menos 8 caracteres.', 'error'); return; }
+    if (newPassword !== confirmPassword) { showToast('A confirmação não confere com a nova senha.', 'error'); return; }
+    try {
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
+      await updatePassword(user, newPassword);
+      setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
+      showToast('Senha atualizada com sucesso!');
+    } catch (err: any) {
+      showToast(err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' ? 'A senha atual está incorreta.' : 'Não foi possível trocar a senha: ' + (err?.message || 'erro'), 'error');
     }
-    try { localStorage.setItem("inkys-admin-password", newPassword); } catch (e) {}
-    setNewPassword('');
-    showToast('Senha atualizada com sucesso!');
   };
 
   const handleSaveTheme = () => {
@@ -607,6 +617,8 @@ export function AdminSettings() {
             </div>
           </div>
         )}
+
+        {activeTab === 'empresa' && <CompanyTab />}
 
         {activeTab === 'banners' && (
           <BannersTab
@@ -946,15 +958,24 @@ export function AdminSettings() {
             
             <form onSubmit={handleSavePassword} className="space-y-4 max-w-sm">
               <div className="space-y-1">
+                <label className="text-[10px] uppercase tracking-wider text-gray-500 font-bold ml-1">Sua senha de hoje</label>
+                <input type="password" required value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} placeholder="A senha que você usa agora" className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" />
+                <p className="text-xs text-gray-400 ml-1">Esqueceu? Saia e use "Esqueci minha senha" na tela de login.</p>
+              </div>
+              <div className="space-y-1">
                 <label className="text-[10px] uppercase tracking-wider text-gray-500 font-bold ml-1">Nova Senha</label>
                 <input 
                   type="password" 
                   required
                   value={newPassword} 
                   onChange={e => setNewPassword(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder="Pelo menos 8 caracteres"
                   className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none"
                 />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] uppercase tracking-wider text-gray-500 font-bold ml-1">Confirmar Nova Senha</label>
+                <input type="password" required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="Digite a nova senha novamente" className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" />
               </div>
               <button type="submit" className="flex items-center justify-center gap-2 w-full bg-blue-600 text-white px-4 py-3 rounded-lg font-bold text-sm uppercase tracking-wider hover:brightness-110 transition-all">
                 <Shield size={18} /> Atualizar Senha

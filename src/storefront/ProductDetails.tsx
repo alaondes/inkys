@@ -105,9 +105,16 @@ const ProductBannerCarousel = ({ banners }: { banners: any[] }) => {
   );
 };
 
-export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsProps) {
+export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: ProductDetailsProps) {
   const { settings } = useSettings();
   const { products } = useProducts();
+  const [selectedColor, setSelectedColor] = useState<string | undefined>(baseProduct.colors?.[0]?.name);
+  const [selectedSize, setSelectedSize] = useState<string | undefined>(baseProduct.sizes?.[0]);
+  // Cores e tamanhos podem somar um valor ao preço do produto.
+  const variantExtra = (baseProduct.colors?.find(c => c.name === selectedColor)?.extra || 0) + ((selectedSize && baseProduct.sizeExtras?.[selectedSize]) || 0);
+  const product: Product = variantExtra
+    ? { ...baseProduct, price: baseProduct.price + variantExtra, compareAtPrice: baseProduct.compareAtPrice ? baseProduct.compareAtPrice + variantExtra : baseProduct.compareAtPrice }
+    : baseProduct;
   const rawImages = Array.from(new Set([product.image, ...(product.gallery || [])].filter(Boolean)));
   const images = rawImages.length > 0 ? rawImages : ['https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop'];
   
@@ -128,8 +135,6 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
   const installments = product.installments !== undefined ? product.installments : (settings.installments || 2);
   const installmentPrice = product.price / installments;
 
-  const [selectedColor, setSelectedColor] = useState<string | undefined>(product.colors?.[0]?.name);
-  const [selectedSize, setSelectedSize] = useState<string | undefined>(product.sizes?.[0]);
   
   const isPersonalized = product.name.toLowerCase().includes('personalizad') || product.name.toLowerCase().includes('foto') || product.name.toLowerCase().includes('música');
   const [customText, setCustomText] = useState('');
@@ -409,7 +414,7 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
             {/* Variations (Colors) */}
             {product.sizes && product.sizes.length > 0 && (
               <div className="mb-6 border-b border-gray-100 pb-6">
-                <h3 className="text-sm font-bold text-gray-700 mb-3">Tamanho: <span className="font-normal">{selectedSize}</span></h3>
+                <h3 className="text-sm font-bold text-gray-700 mb-3">Tamanho: <span className="font-normal">{selectedSize}{selectedSize && baseProduct.sizeExtras?.[selectedSize] ? ` (+${formatPrice(baseProduct.sizeExtras[selectedSize])})` : ''}</span></h3>
                 <div className="flex flex-wrap gap-2">
                   {product.sizes.map(size => (
                     <button

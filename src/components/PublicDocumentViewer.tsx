@@ -167,7 +167,13 @@ Agradecemos pela confiança e preferência!`,
               name: activeSettings?.storeName || 'Inkys',
               doc: activeSettings?.cnpj || activeSettings?.cpf || '',
               address: activeSettings?.address || '',
-              logoUrl: activeSettings?.logoUrl || ''
+              logoUrl: activeSettings?.logoUrl || '',
+              email: activeSettings?.adminEmail || '',
+              phone: activeSettings?.whatsappNumber || '',
+              pixKey: activeSettings?.pixKey || '',
+              social: activeSettings?.socialLinks || '',
+              showPhotos: !!activeSettings?.quoteShowPhotos,
+              brandColor: activeSettings?.brandPrimaryColor || ''
             },
             design: {
               theme: 'charcoal',
@@ -408,6 +414,7 @@ Agradecemos pela confiança e preferência!`,
                   {emitter.name && <p className="font-extrabold text-gray-700">{emitter.name}</p>}
                   {emitter.doc && <p>CNPJ/CPF: {emitter.doc}</p>}
                   {emitter.address && <p>{emitter.address}</p>}
+                  {(emitter.phone || emitter.email) && <p>{[emitter.phone, emitter.email].filter(Boolean).join(' · ')}</p>}
                 </div>
               </div>
               
@@ -419,7 +426,7 @@ Agradecemos pela confiança e preferência!`,
                 }`}>
                   {type === 'quote' ? 'Orçamento' : 'Recibo'}
                 </span>
-                <h1 className={`text-3xl font-black uppercase tracking-wider ${selectedTheme.primary}`}>
+                <h1 className={`text-3xl font-black uppercase tracking-wider ${emitter.brandColor ? '' : selectedTheme.primary}`} style={emitter.brandColor ? { color: emitter.brandColor } : undefined}>
                   {type === 'quote' ? 'Proposta Comercial' : 'Recibo de Pagamento'}
                 </h1>
                 <div className="text-xs text-gray-600 space-y-1 font-medium">
@@ -477,7 +484,7 @@ Agradecemos pela confiança e preferência!`,
                   </thead>
                   <tbody>
                     {items.filter((item: any) => item.description || item.unitPrice > 0).map((item: any, idx: number) => {
-                      const itemImg = getProductImage(item.description, item.image);
+                      const itemImg = emitter.showPhotos ? getProductImage(item.description, item.image) : '';
                       return (
                         <tr key={idx} className="border-b border-gray-100 text-xs">
                           <td className="py-3 pl-2 font-semibold text-gray-900 leading-relaxed">
@@ -587,6 +594,8 @@ Agradecemos pela confiança e preferência!`,
               </div>
             </div>
 
+            {emitter.social && <p className="text-[11px] text-gray-500 whitespace-pre-line mt-4">{emitter.social}</p>}
+
             {/* Payment Policy Block (Política de Pagamento) */}
             {paymentPolicy && (
               <div className="bg-blue-50/40 border border-blue-100 p-5 rounded-2xl space-y-2 mt-4 print:mt-6">
@@ -597,6 +606,13 @@ Agradecemos pela confiança e preferência!`,
                 <p className="text-xs text-blue-900/90 whitespace-pre-line font-medium leading-relaxed">
                   {paymentPolicy}
                 </p>
+              </div>
+            )}
+
+            {emitter.pixKey && (
+              <div className="border border-gray-200 rounded-2xl p-4 text-xs mt-4">
+                <p className="font-extrabold uppercase tracking-wide text-gray-500 mb-1">Pagamento via PIX</p>
+                <p className="font-mono font-bold text-gray-900 break-all">{emitter.pixKey}</p>
               </div>
             )}
 

@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Package, ShoppingBag, Settings, LogOut, Menu, ExternalLink, 
   Users, Ticket, FileText, X, Sparkles, Calculator, Layers, Shield, DollarSign, 
   UserCheck, BookOpen, Search, Command, Plus, ChevronDown, ChevronRight, TrendingUp,
-  Store, Truck, ArrowUpRight
+  Store, Truck, ArrowUpRight, CalendarDays, Building2, Boxes, HelpCircle, Lightbulb
 , LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid } from 'lucide-react';
 import { collection, onSnapshot, query, where, doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -24,6 +24,14 @@ import { Quotes } from './views/Quotes';
 import { Avulsos } from './views/Avulsos';
 import { UsersView } from './views/Users';
 import { Financial } from './views/Financial';
+import { Cash } from './views/Cash';
+import { Suppliers } from './views/Suppliers';
+import { Materials } from './views/Materials';
+import { Agenda } from './views/Agenda';
+import { Kits } from './views/Kits';
+import { Calculators } from './views/Calculators';
+import { Help as HelpView } from './views/Help';
+import { Feedback } from './views/Feedback';
 import { HRView } from './views/HR';
 import { AccountingView } from './views/Accounting';
 import { Login } from './components/Login';
@@ -98,7 +106,8 @@ export function AdminApp() {
               accounting: true,
               documents: true,
               settings: true,
-              users: true
+              users: true,
+              general: true
             };
 
             if (role === 'admin') {
@@ -117,7 +126,8 @@ export function AdminApp() {
                 documents: false,
                 settings: false,
                 users: false,
-                ...(data.permissions || {})
+                ...(data.permissions || {}),
+                general: true
               });
             }
             setLoadingPermissions(false);
@@ -202,6 +212,7 @@ export function AdminApp() {
       activeBorder: 'border-blue-600',
       items: [
         { path: '/admin/pos', icon: Calculator, label: getLabel('/admin/pos', 'Novo Pedido / PDV'), permission: 'pos', badge: 'Rápido' },
+        { path: '/admin/agenda', icon: CalendarDays, label: getLabel('/admin/agenda', 'Agenda'), permission: 'orders' },
         { path: '/admin/quotes', icon: FileText, label: getLabel('/admin/quotes', 'Orçamentos & Cotações'), permission: 'orders' },
         { path: '/admin/orders', icon: ShoppingBag, label: getLabel('/admin/orders', 'Pedidos Ativos'), permission: 'orders', badgeCount: pendingCount },
         { path: '/admin/coupons', icon: Ticket, label: getLabel('/admin/coupons', 'Cupons de Desconto'), permission: 'coupons' },
@@ -217,6 +228,10 @@ export function AdminApp() {
         { path: '/admin/production', icon: Layers, label: getLabel('/admin/production', 'Fila de Impressão (Kanban)'), permission: 'orders' },
         { path: '/admin/products', icon: Package, label: getLabel('/admin/products', 'Produtos & Catálogo'), permission: 'products' },
                 { path: '/admin/avulsos', icon: Layers, label: getLabel('/admin/avulsos', `Atendimento & ${settings?.posCustomItemLabel || 'Personalizáveis'}`), permission: 'avulsos' },
+        { path: '/admin/kits', icon: Boxes, label: getLabel('/admin/kits', 'Kits e Combos'), permission: 'products' },
+        { path: '/admin/materials', icon: Package, label: getLabel('/admin/materials', 'Materiais'), permission: 'products' },
+        { path: '/admin/stock', icon: Layers, label: getLabel('/admin/stock', 'Estoque'), permission: 'products' },
+        { path: '/admin/suppliers', icon: Truck, label: getLabel('/admin/suppliers', 'Fornecedores'), permission: 'products' },
         { path: '/admin/custom-products', icon: Sparkles, label: getLabel('/admin/custom-products', 'Personalizados & Brindes'), permission: 'customProducts' },
       ]
     },
@@ -239,10 +254,23 @@ export function AdminApp() {
       color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
       activeBorder: 'border-emerald-600',
       items: [
+        { path: '/admin/calculators', icon: Calculator, label: getLabel('/admin/calculators', 'Calculadoras'), permission: 'products' },
         { path: '/admin/reports', icon: LayoutDashboard, label: getLabel('/admin/reports', 'Relatórios & Gráficos'), permission: 'overview' },
+        { path: '/admin/cash', icon: DollarSign, label: getLabel('/admin/cash', 'Caixa: Receber e Pagar'), permission: 'financial' },
         { path: '/admin/financial', icon: DollarSign, label: getLabel('/admin/financial', 'Fluxo de Caixa'), permission: 'financial' },
         { path: '/admin/accounting', icon: BookOpen, label: getLabel('/admin/accounting', 'Contabilidade & DRE'), permission: 'accounting' },
         { path: '/admin/documents', icon: FileText, label: getLabel('/admin/documents', 'Notas & Documentos (NFe)'), permission: 'documents' },
+      ]
+    },
+    {
+      id: 'ajuda',
+      title: getLabel('ajuda', 'Ajuda'),
+      icon: HelpCircle,
+      color: 'text-slate-600 bg-slate-50 border-slate-200',
+      activeBorder: 'border-slate-600',
+      items: [
+        { path: '/admin/help', icon: HelpCircle, label: getLabel('/admin/help', 'Ajuda'), permission: 'general' },
+        { path: '/admin/feedback', icon: Lightbulb, label: getLabel('/admin/feedback', 'Sugestões e Feedback'), permission: 'general' },
       ]
     },
     {
@@ -253,6 +281,7 @@ export function AdminApp() {
       activeBorder: 'border-slate-600',
       items: [
         { path: '/admin/settings?tab=loja', icon: Store, label: getLabel('/admin/settings?tab=loja', 'Loja & Marca'), permission: 'settings' },
+        { path: '/admin/settings?tab=empresa', icon: Building2, label: getLabel('/admin/settings?tab=empresa', 'Empresa & Orçamento'), permission: 'settings' },
         { path: '/admin/settings?tab=vitrine', icon: LayoutTemplate, label: getLabel('/admin/settings?tab=vitrine', 'Aparência'), permission: 'settings' },
         { path: '/admin/settings?tab=banners', icon: ImageIcon, label: getLabel('/admin/settings?tab=banners', 'Banners (Carrossel)'), permission: 'settings' },
         { path: '/admin/settings?tab=menu', icon: Type, label: getLabel('/admin/settings?tab=menu', 'Personalizar Menus'), permission: 'settings' },
@@ -285,8 +314,9 @@ export function AdminApp() {
   }
 
   // ---------- App-style shell: bottom tabs on the phone, flat side menu on the computer ----------
-  const brandBg = settings?.headerColor || '#FACC15';
-  const brandText = settings?.headerTextColor || '#111827';
+  const brandBg = (settings as any)?.adminMenuColor || settings?.headerColor || '#FACC15';
+  const brandText = (settings as any)?.adminMenuTextColor || settings?.headerTextColor || '#111827';
+  const buttonColor = (settings as any)?.adminButtonColor || '';
 
   const visiblePillars = PILLARS.map(pillar => {
     const items = pillar.items.filter(item => userPermissions?.[item.permission]);
@@ -339,7 +369,7 @@ export function AdminApp() {
   const userInitial = (auth.currentUser?.email || '?').charAt(0).toUpperCase();
 
   return (
-    <div className="flex flex-col h-[100dvh] bg-[#F4F5F9] text-slate-900 font-sans overflow-hidden">
+    <div className="flex flex-col h-[100dvh] bg-[#F4F5F9] text-slate-900 font-sans overflow-hidden" style={buttonColor ? ({ ['--color-primary' as any]: buttonColor } as React.CSSProperties) : undefined}>
 
       {/* Top bar in the store color */}
       <header className="h-14 lg:h-16 flex items-center justify-between px-4 lg:px-6 shrink-0 z-40" style={{ backgroundColor: brandBg, color: brandText }}>
@@ -443,6 +473,15 @@ export function AdminApp() {
               <Route path="/customers" element={userPermissions?.customers ? <Customers /> : <AccessDenied />} />
               <Route path="/coupons" element={userPermissions?.coupons ? <Coupons /> : <AccessDenied />} />
               <Route path="/financial" element={userPermissions?.financial ? <Financial /> : <AccessDenied />} />
+              <Route path="/agenda" element={userPermissions?.orders ? <Agenda permissions={userPermissions} /> : <AccessDenied />} />
+              <Route path="/kits" element={userPermissions?.products ? <Kits /> : <AccessDenied />} />
+              <Route path="/materials" element={userPermissions?.products ? <Materials mode="materiais" /> : <AccessDenied />} />
+              <Route path="/stock" element={userPermissions?.products ? <Materials mode="estoque" /> : <AccessDenied />} />
+              <Route path="/suppliers" element={userPermissions?.products ? <Suppliers /> : <AccessDenied />} />
+              <Route path="/calculators" element={userPermissions?.products ? <Calculators /> : <AccessDenied />} />
+              <Route path="/help" element={<HelpView />} />
+              <Route path="/feedback" element={<Feedback />} />
+              <Route path="/cash" element={userPermissions?.financial ? <Cash /> : <AccessDenied />} />
               <Route path="/hr" element={userPermissions?.hr ? <HRView /> : <AccessDenied />} />
               <Route path="/accounting" element={userPermissions?.accounting ? <AccountingView /> : <AccessDenied />} />
               <Route path="/documents" element={userPermissions?.documents ? <Documents /> : <AccessDenied />} />

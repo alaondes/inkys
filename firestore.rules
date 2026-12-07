@@ -159,5 +159,20 @@ service cloud.firestore {
         request.resource.data.nextOrderNumber == resource.data.get('nextOrderNumber', 1000) + 1
       );
     }
+
+    // Novas coleções do painel
+    match /materials/{id} { allow read, write: if hasPermission('products'); }
+    match /suppliers/{id} { allow read, write: if hasPermission('products'); }
+    match /kits/{id} { allow read, write: if hasPermission('products'); }
+    match /finance_pending/{id} { allow read, write: if hasPermission('financial'); }
+    match /fixed_costs/{id} { allow read, write: if hasPermission('financial'); }
+    match /agenda_tasks/{id} { allow read, write: if hasPermission('orders'); }
+    // Feedback: cada usuário do painel envia e lê só as próprias mensagens; quem gerencia usuários lê tudo.
+    match /feedbacks/{id} {
+      allow create: if isSignedIn() && existsAdminUserDoc(request.auth.token.email.lower()) &&
+        request.resource.data.authorEmail == request.auth.token.email.lower();
+      allow read: if isSignedIn() && (resource.data.authorEmail == request.auth.token.email.lower() || hasPermission('users'));
+      allow update, delete: if hasPermission('users');
+    }
   }
 }

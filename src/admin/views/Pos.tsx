@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useProducts } from '../../context/ProductContext';
 import { useSettings } from '../../context/SettingsContext';
 import { Search, Plus, Trash2, ShoppingCart, Save, User, FileText, XCircle, Printer, X, Image as ImageIcon, Truck, Store, Edit2, MessageCircle, Download, CreditCard } from 'lucide-react';
@@ -29,7 +29,8 @@ export function Pos() {
   const [avulsos, setAvulsos] = useState<any[]>([]);
   const [cart, setCart] = useState<any[]>([]);
   const [customerInfo, setCustomerInfo] = useState({ name: '', email: '', phone: '', doc: '' });
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState<string>((settings as any).quoteDefaultMessage || '');
+  useEffect(() => { const m = (settings as any).quoteDefaultMessage; if (m) setNotes(n => n || m); }, [(settings as any).quoteDefaultMessage]);
   const [paymentPolicy, setPaymentPolicy] = useState(`Política de Pagamento
 
 Para garantir a qualidade do atendimento e o início da produção do seu pedido, trabalhamos com a seguinte forma de pagamento:

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
   Clock, Printer, PackageCheck, ChevronRight, ShoppingCart, ArrowDownRight,
-  Package, Users, BookOpen, BarChart3, Wallet
+  Package, Users, BookOpen, BarChart3, Wallet, ClipboardList
 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { formatPrice } from '../../data/products';
@@ -118,6 +118,8 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
   }, [orders]);
 
   const recent = orders.filter(o => o.status !== 'Orçamento').slice(0, 6);
+  const upcoming = orders.filter(o => o.status !== 'Orçamento' && o.status !== 'Cancelado' && o.stage !== 'Entregue').slice().reverse().slice(0, 4);
+  const quotesList = orders.filter(o => o.status === 'Orçamento').slice(0, 4);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
@@ -187,6 +189,33 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
           })}
         </section>
       )}
+
+      {/* Próximas entregas e últimos orçamentos */}
+      <section className="grid sm:grid-cols-2 gap-3">
+        {([
+          { title: 'Próximas entregas', icon: PackageCheck, list: upcoming, empty: 'Nenhuma entrega pendente', to: '/admin/production', sub: (o: HomeOrder) => o.stage },
+          { title: 'Últimos orçamentos', icon: ClipboardList, list: quotesList, empty: 'Nenhum orçamento pendente', to: '/admin/quotes', sub: (o: HomeOrder) => o.date ? o.date.toLocaleDateString('pt-BR') : '' },
+        ]).map(card => {
+          const CardIcon = card.icon;
+          return (
+            <div key={card.title} className="bg-white rounded-3xl border border-slate-200/70 overflow-hidden">
+              <div className="flex items-center gap-2 px-5 pt-4 pb-2"><CardIcon size={16} className="text-slate-500" /><h2 className="text-xs font-black uppercase tracking-wider text-slate-900">{card.title}</h2></div>
+              {loaded && card.list.length === 0 ? (
+                <p className="px-5 pb-6 pt-3 text-sm text-slate-400 text-center">{card.empty}</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {card.list.map(o => (
+                    <li key={o.id}><button onClick={() => navigate(card.to)} className="w-full flex items-center gap-3 px-5 py-3 text-left active:bg-slate-50">
+                      <span className="flex-1 min-w-0"><span className="block text-sm font-bold text-slate-900 truncate">{o.customer}</span><span className="block text-[11px] text-slate-500 truncate">{card.sub(o)}</span></span>
+                      <span className="text-sm font-black text-slate-900">{formatPrice(o.total)}</span>
+                    </button></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </section>
 
       {/* Latest orders */}
       <section className="bg-white rounded-3xl border border-slate-200/70 overflow-hidden">
