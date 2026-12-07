@@ -35,7 +35,7 @@ export function ProductMobileList({ products, onEdit, onShowProfit }: Pick<Produ
       {products.map((product) => {
         const prof = profitOf(product);
         return (
-          <div key={product.id} className="bg-white rounded-3xl border border-slate-200/70 p-3 flex items-center gap-3">
+          <div key={product.id} className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-3 flex items-center gap-3">
             <button type="button" onClick={() => onEdit(product)} className="flex-1 min-w-0 flex items-center gap-3 text-left active:opacity-70">
               <span className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/60 shrink-0">
                 <img
@@ -74,7 +74,7 @@ export function ProductMobileList({ products, onEdit, onShowProfit }: Pick<Produ
         );
       })}
       {products.length === 0 && (
-        <p className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center text-slate-400 text-sm">Nenhum produto encontrado.</p>
+        <p className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-8 text-center text-slate-400 text-sm">Nenhum produto encontrado.</p>
       )}
     </div>
   );

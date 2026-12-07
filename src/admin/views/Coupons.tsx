@@ -119,7 +119,7 @@ export function Coupons() {
       {/* Phone: one card per coupon */}
       <div className="lg:hidden space-y-2.5">
         {coupons.map(c => (
-          <div key={c.id} className="bg-white rounded-3xl border border-slate-200/70 p-4">
+          <div key={c.id} className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4">
             <div className="flex items-center gap-3">
               <button onClick={() => handleEdit(c)} className="flex-1 min-w-0 text-left">
                 <span className="block text-base font-black text-slate-900 tracking-wide truncate">{c.code}</span>
@@ -150,11 +150,11 @@ export function Coupons() {
       </div>
 
       {/* Computer: table */}
-      <div className="hidden lg:block bg-white rounded-3xl overflow-hidden border border-slate-200/70">
+      <div className="hidden lg:block bg-white rounded-3xl overflow-hidden border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)]">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[600px]">
             <thead>
-              <tr className="border-b border-slate-200/70 bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500">
                 <th className="p-4 font-bold">Código</th>
                 <th className="p-4 font-bold">Desconto</th>
                 <th className="p-4 font-bold">Min. Compra</th>

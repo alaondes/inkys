@@ -581,7 +581,7 @@ export function AdminApp() {
                               key={item.path}
                               to={item.path}
                               onClick={() => setIsMobileMenuOpen(false)}
-                              className="relative flex flex-col items-center gap-1.5 bg-white rounded-2xl py-3 px-1 border border-slate-200/70 active:scale-[0.97] transition-transform"
+                              className="relative flex flex-col items-center gap-1.5 bg-white rounded-2xl py-3 px-1 border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] active:scale-[0.97] transition-transform"
                             >
                               <span className="w-10 h-10 rounded-2xl flex items-center justify-center bg-slate-100 text-slate-700" style={active ? { backgroundColor: brandBg, color: brandText } : undefined}>
                                 <ItemIcon size={19} />
@@ -597,7 +597,7 @@ export function AdminApp() {
                     </div>
                   ))}
                   <div className="grid grid-cols-2 gap-2 pt-1">
-                    <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center justify-center gap-2 bg-white rounded-2xl py-3 border border-slate-200/70 text-sm font-bold text-slate-700">
+                    <Link to="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center justify-center gap-2 bg-white rounded-2xl py-3 border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] text-sm font-bold text-slate-700">
                       <ExternalLink size={16} /> Ver a loja
                     </Link>
                     <button onClick={handleLogout} className="flex items-center justify-center gap-2 bg-white rounded-2xl py-3 border border-rose-200 text-sm font-bold text-rose-600">

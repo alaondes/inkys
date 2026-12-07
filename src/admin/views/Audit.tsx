@@ -86,7 +86,7 @@ export function Audit() {
         className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm outline-none focus:border-[var(--color-primary)]"
       />
 
-      <div className="bg-white rounded-3xl border border-slate-200/70 divide-y divide-slate-100">
+      <div className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] divide-y divide-slate-100">
         {loading && <p className="p-6 text-center text-slate-400 text-sm">Carregando...</p>}
         {!loading && shown.length === 0 && <p className="p-6 text-center text-slate-400 text-sm">Nenhum registro ainda. As próximas alterações em pedidos, cupons e produtos aparecem aqui.</p>}
         {shown.map(l => (

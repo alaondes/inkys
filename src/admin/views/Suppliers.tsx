@@ -66,7 +66,7 @@ export function Suppliers() {
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-2">
           {list.map(s => (
-            <div key={s.id} className="bg-white rounded-3xl border border-slate-200/70 p-4">
+            <div key={s.id} className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-black text-slate-900 truncate">{s.name}</p>

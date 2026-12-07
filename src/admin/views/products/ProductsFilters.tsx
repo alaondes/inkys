@@ -19,8 +19,8 @@ export function CategoryFilterPills({ totalCount, categories, counts, selected, 
         onClick={() => onSelect('Todos')}
         className={`px-4 py-2 rounded-2xl text-xs font-extrabold transition-all whitespace-nowrap shrink-0 border ${
           selected === 'Todos'
-            ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-            : 'bg-white text-slate-600 border-slate-200/80 hover:bg-slate-100'
+            ? 'bg-amber-400 text-slate-900 border-amber-400 shadow-xs'
+            : 'bg-white text-slate-600 border-amber-100 hover:bg-amber-50'
         }`}
       >
         Todos ({totalCount})
@@ -33,7 +33,7 @@ export function CategoryFilterPills({ totalCount, categories, counts, selected, 
           className={`px-4 py-2 rounded-2xl text-xs font-extrabold transition-all whitespace-nowrap shrink-0 border ${
             selected === cat
               ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-              : 'bg-white text-slate-600 border-slate-200/80 hover:bg-slate-100'
+              : 'bg-white text-slate-600 border-amber-100 hover:bg-amber-50'
           }`}
         >
           {cat} ({counts[cat]})

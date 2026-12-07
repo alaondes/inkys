@@ -97,7 +97,7 @@ export function Agenda({ permissions }: { permissions: Record<string, boolean> |
         })}
       </div>
 
-      <div className="bg-white rounded-3xl border border-slate-200/70 overflow-hidden">
+      <div className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] overflow-hidden">
         <div className="grid grid-cols-7 bg-slate-50 text-center text-xs font-bold text-slate-500">
           {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(d => <div key={d} className="py-2">{d}</div>)}
         </div>
@@ -118,7 +118,7 @@ export function Agenda({ permissions }: { permissions: Record<string, boolean> |
       </div>
 
       {selected && (
-        <div className="bg-white rounded-3xl border border-slate-200/70 p-4 space-y-2 mb-24">
+        <div className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4 space-y-2 mb-24">
           <p className="font-black text-slate-900">{selected.split('-').reverse().join('/')}</p>
           {dayEvents.length === 0 && <p className="text-sm text-slate-400">Nada neste dia.</p>}
           {dayEvents.map((e, i) => {

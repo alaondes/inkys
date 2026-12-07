@@ -76,7 +76,7 @@ export function ProductsHeader({ productCount, bannerCount, showBanners, onToggl
         <button
           type="button"
           onClick={onOpenCategories}
-          className="px-3.5 py-2.5 rounded-2xl font-bold text-xs bg-slate-900 text-white hover:bg-slate-800 flex items-center gap-2 transition-all shadow-xs"
+          className="px-3.5 py-2.5 rounded-2xl font-bold text-xs bg-amber-400 text-slate-900 hover:bg-amber-300 flex items-center gap-2 transition-all shadow-xs"
         >
           <Tags size={15} /> Categorias
         </button>

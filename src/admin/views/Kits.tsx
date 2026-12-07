@@ -44,7 +44,7 @@ export function Kits() {
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-2">
           {kits.map(k => (
-            <div key={k.id} className="bg-white rounded-3xl border border-slate-200/70 p-4">
+            <div key={k.id} className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4">
               <div className="flex justify-between gap-2"><div className="min-w-0"><p className="font-black truncate">{k.name}</p><p className="text-xs text-slate-500">{k.category || 'Sem categoria'}</p></div><p className="font-black text-emerald-600">{formatPrice(k.price)}</p></div>
               <ul className="text-xs text-slate-500 mt-2 space-y-0.5">{k.items.map((i: any, n: number) => <li key={n}>{i.qty}× {nameOf(i.productId)}</li>)}</ul>
               <div className="flex gap-2 mt-3">

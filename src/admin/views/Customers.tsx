@@ -199,13 +199,13 @@ export function Customers() {
       </StatGrid>
 
       <div className="grid lg:grid-cols-2 gap-3">
-        <div className="bg-white rounded-3xl border border-slate-200/70 p-4">
+        <div className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4">
           <p className="flex items-center gap-2 font-black text-slate-900 mb-2"><Trophy size={18} className="text-amber-500" /> Melhores clientes</p>
           {topCustomers.length === 0 ? <p className="text-sm text-slate-400 py-3 text-center">Nenhum cliente com pedidos ainda</p> : topCustomers.map((c, i) => (
             <button key={i} onClick={() => setSelectedCustomer(c)} className="w-full flex items-center gap-3 py-2 text-left"><span className="w-6 text-sm font-black text-slate-400">{i + 1}º</span><span className="flex-1 min-w-0 text-sm font-bold truncate">{c.name}</span><b className="text-sm text-emerald-600">{formatPrice(c.totalSpent)}</b></button>
           ))}
         </div>
-        <div className="bg-white rounded-3xl border border-slate-200/70 p-4">
+        <div className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4">
           <p className="flex items-center gap-2 font-black text-slate-900 mb-2"><AlertTriangle size={18} className="text-amber-500" /> Clientes com pendências</p>
           {withPending.length === 0 ? <p className="text-sm text-slate-400 py-3 text-center">Nenhum cliente com pendências</p> : withPending.map((c, i) => (
             <button key={i} onClick={() => setSelectedCustomer(c)} className="w-full flex items-center gap-3 py-2 text-left"><span className="flex-1 min-w-0 text-sm font-bold truncate">{c.name}</span><b className="text-sm text-amber-700">{formatPrice(c.pendingTotal)}</b></button>
@@ -233,10 +233,10 @@ export function Customers() {
           <button
             key={i}
             onClick={() => setSelectedCustomer(c)}
-            className="w-full bg-white rounded-3xl border border-slate-200/70 p-4 text-left active:scale-[0.99] transition-transform"
+            className="w-full bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4 text-left active:scale-[0.99] transition-transform"
           >
             <div className="flex items-center gap-3">
-              <span className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-base font-black shrink-0">
+              <span className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-base font-black shrink-0">
                 {(c.name || '?').trim().charAt(0).toUpperCase() || '?'}
               </span>
               <span className="flex-1 min-w-0">
@@ -263,11 +263,11 @@ export function Customers() {
       </div>
 
       {/* Computer: table */}
-      <div className="hidden lg:block bg-white rounded-3xl overflow-hidden border border-slate-200/70">
+      <div className="hidden lg:block bg-white rounded-3xl overflow-hidden border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)]">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[700px]">
             <thead>
-              <tr className="border-b border-slate-200/70 bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500">
                 <th className="p-4 font-bold">Cliente</th>
                 <th className="p-4 font-bold">Contato</th>
                 <th className="p-4 font-bold text-center">Pedidos</th>

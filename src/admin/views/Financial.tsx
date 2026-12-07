@@ -306,7 +306,7 @@ export function Financial() {
           onClick={() => setActiveTab('precificacao')}
           className={`flex items-center gap-2 px-5 py-3.5 rounded-t-2xl font-extrabold text-xs uppercase tracking-wider transition-all whitespace-nowrap border-b-2 ${
             activeTab === 'precificacao'
-              ? 'bg-white text-purple-700 border-purple-600 shadow-2xs'
+              ? 'bg-white text-amber-700 border-amber-500 shadow-2xs'
               : 'text-gray-500 hover:text-gray-800 border-transparent hover:bg-gray-100/60'
           }`}
         >
@@ -317,7 +317,7 @@ export function Financial() {
           onClick={() => setActiveTab('pagamentos')}
           className={`flex items-center gap-2 px-5 py-3.5 rounded-t-2xl font-extrabold text-xs uppercase tracking-wider transition-all whitespace-nowrap border-b-2 ${
             activeTab === 'pagamentos'
-              ? 'bg-white text-purple-700 border-purple-600 shadow-2xs'
+              ? 'bg-white text-amber-700 border-amber-500 shadow-2xs'
               : 'text-gray-500 hover:text-gray-800 border-transparent hover:bg-gray-100/60'
           }`}
         >
@@ -328,7 +328,7 @@ export function Financial() {
           onClick={() => setActiveTab('frete')}
           className={`flex items-center gap-2 px-5 py-3.5 rounded-t-2xl font-extrabold text-xs uppercase tracking-wider transition-all whitespace-nowrap border-b-2 ${
             activeTab === 'frete'
-              ? 'bg-white text-purple-700 border-purple-600 shadow-2xs'
+              ? 'bg-white text-amber-700 border-amber-500 shadow-2xs'
               : 'text-gray-500 hover:text-gray-800 border-transparent hover:bg-gray-100/60'
           }`}
         >

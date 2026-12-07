@@ -142,7 +142,7 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
     <div className="max-w-3xl mx-auto space-y-5 animate-in fade-in duration-300">
 
       {/* Money card */}
-      <section className="rounded-3xl p-5 sm:p-6" style={{ backgroundColor: brandBg, color: brandText }}>
+      <section className="rounded-[2rem] p-5 sm:p-6 shadow-lg shadow-amber-500/20" style={{ backgroundColor: brandBg, color: brandText }}>
         <p className="text-sm font-semibold opacity-80">{greeting}, {storeName}</p>
         <p className="text-xs font-semibold opacity-70 mt-3">Recebido hoje</p>
         <p className="text-4xl font-black tracking-tight leading-tight">{loaded ? formatPrice(stats.today) : '...'}</p>
@@ -154,24 +154,24 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
 
       {/* What needs attention */}
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <button onClick={() => navigate('/admin/orders')} className="bg-white rounded-2xl p-4 text-left border border-slate-200/70 active:scale-[0.98] transition-transform">
-          <Clock size={18} className="text-amber-600" />
+        <button onClick={() => navigate('/admin/orders')} className="bg-white rounded-3xl p-4 text-left border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] active:scale-[0.98] transition-transform">
+          <span className="w-10 h-10 rounded-2xl flex items-center justify-center bg-amber-50 text-amber-600"><Clock size={18} /></span>
           <p className="text-2xl font-black text-slate-900 mt-2">{stats.toReceiveCount}</p>
           <p className="text-xs font-semibold text-slate-500">A receber</p>
           {stats.toReceiveValue > 0 && <p className="text-[11px] font-bold text-amber-700 mt-0.5">{formatPrice(stats.toReceiveValue)}</p>}
         </button>
-        <button onClick={() => navigate('/admin/production')} className="bg-white rounded-2xl p-4 text-left border border-slate-200/70 active:scale-[0.98] transition-transform">
-          <Clock size={18} className="text-slate-500" />
+        <button onClick={() => navigate('/admin/production')} className="bg-white rounded-3xl p-4 text-left border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] active:scale-[0.98] transition-transform">
+          <span className="w-10 h-10 rounded-2xl flex items-center justify-center bg-slate-100 text-slate-500"><Clock size={18} /></span>
           <p className="text-2xl font-black text-slate-900 mt-2">{stats.waitingArt}</p>
           <p className="text-xs font-semibold text-slate-500">Aguardando arte</p>
         </button>
-        <button onClick={() => navigate('/admin/production')} className="bg-white rounded-2xl p-4 text-left border border-slate-200/70 active:scale-[0.98] transition-transform">
-          <Printer size={18} className="text-blue-600" />
+        <button onClick={() => navigate('/admin/production')} className="bg-white rounded-3xl p-4 text-left border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] active:scale-[0.98] transition-transform">
+          <span className="w-10 h-10 rounded-2xl flex items-center justify-center bg-blue-50 text-blue-600"><Printer size={18} /></span>
           <p className="text-2xl font-black text-slate-900 mt-2">{stats.inProduction}</p>
           <p className="text-xs font-semibold text-slate-500">Em produção</p>
         </button>
-        <button onClick={() => navigate('/admin/production')} className="bg-white rounded-2xl p-4 text-left border border-slate-200/70 active:scale-[0.98] transition-transform">
-          <PackageCheck size={18} className="text-violet-600" />
+        <button onClick={() => navigate('/admin/production')} className="bg-white rounded-3xl p-4 text-left border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] active:scale-[0.98] transition-transform">
+          <span className="w-10 h-10 rounded-2xl flex items-center justify-center bg-violet-50 text-violet-600"><PackageCheck size={18} /></span>
           <p className="text-2xl font-black text-slate-900 mt-2">{stats.ready}</p>
           <p className="text-xs font-semibold text-slate-500">Prontos</p>
         </button>
@@ -183,7 +183,7 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
           {shortcuts.map(s => {
             const Icon = s.icon;
             return (
-              <button key={s.label} onClick={s.onClick} className="flex flex-col items-center gap-2 py-3 rounded-2xl bg-white border border-slate-200/70 active:scale-[0.97] transition-transform">
+              <button key={s.label} onClick={s.onClick} className="flex flex-col items-center gap-2 py-3 rounded-3xl bg-white border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] active:scale-[0.97] transition-transform">
                 <span className="w-11 h-11 rounded-2xl flex items-center justify-center" style={{ backgroundColor: brandBg, color: brandText }}>
                   <Icon size={20} />
                 </span>
@@ -202,8 +202,8 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
         ]).map(card => {
           const CardIcon = card.icon;
           return (
-            <div key={card.title} className="bg-white rounded-3xl border border-slate-200/70 overflow-hidden">
-              <div className="flex items-center gap-2 px-5 pt-4 pb-2"><CardIcon size={16} className="text-slate-500" /><h2 className="text-xs font-black uppercase tracking-wider text-slate-900">{card.title}</h2></div>
+            <div key={card.title} className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] overflow-hidden">
+              <div className="flex items-center gap-2 px-5 pt-4 pb-2"><CardIcon size={16} className="text-amber-500" /><h2 className="text-xs font-black uppercase tracking-wider text-slate-900">{card.title}</h2></div>
               {loaded && card.list.length === 0 ? (
                 <p className="px-5 pb-6 pt-3 text-sm text-slate-400 text-center">{card.empty}</p>
               ) : (
@@ -222,10 +222,10 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
       </section>
 
       {/* Latest orders */}
-      <section className="bg-white rounded-3xl border border-slate-200/70 overflow-hidden">
+      <section className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] overflow-hidden">
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
           <h2 className="text-base font-black text-slate-900">Últimos pedidos</h2>
-          <button onClick={() => navigate('/admin/orders')} className="text-xs font-bold text-slate-500 flex items-center gap-0.5">
+          <button onClick={() => navigate('/admin/orders')} className="text-xs font-bold text-amber-700 flex items-center gap-0.5">
             Ver todos <ChevronRight size={14} />
           </button>
         </div>
@@ -236,7 +236,7 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
             {recent.map(o => (
               <li key={o.id}>
                 <button onClick={() => navigate('/admin/orders')} className="w-full flex items-center gap-3 px-5 py-3 text-left active:bg-slate-50">
-                  <span className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-sm font-black shrink-0">
+                  <span className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-sm font-black shrink-0">
                     {o.customer.trim().charAt(0).toUpperCase() || '?'}
                   </span>
                   <span className="flex-1 min-w-0">

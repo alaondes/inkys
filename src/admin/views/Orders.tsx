@@ -590,7 +590,7 @@ export function Orders({ initialMode }: OrdersProps) {
             Romaneio
           </button>
 
-          <button onClick={handleExportCSV} className="text-xs font-black uppercase tracking-wider bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-2xl transition-colors shadow-sm">
+          <button onClick={handleExportCSV} className="text-xs font-black uppercase tracking-wider bg-amber-400 hover:bg-amber-300 text-slate-900 px-4 py-2.5 rounded-2xl transition-colors shadow-sm">
             Exportar CSV
           </button>
         </div>
@@ -649,11 +649,11 @@ export function Orders({ initialMode }: OrdersProps) {
                   key={chip.value}
                   onClick={() => setStatusFilter(chip.value)}
                   className={`shrink-0 flex items-center gap-1.5 pl-3.5 pr-2 py-2 rounded-full text-xs font-bold border transition-colors ${
-                    active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'
+                    active ? 'bg-amber-400 text-slate-900 border-amber-400 shadow-sm' : 'bg-white text-slate-700 border-amber-100'
                   }`}
                 >
                   {chip.label}
-                  <span className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-black flex items-center justify-center ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'}`}>
+                  <span className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-black flex items-center justify-center ${active ? 'bg-white/40 text-slate-900' : 'bg-amber-50 text-amber-800'}`}>
                     {countByStatus(chip.value)}
                   </span>
                 </button>
@@ -673,10 +673,10 @@ export function Orders({ initialMode }: OrdersProps) {
           <button
             key={order.id}
             onClick={() => setSelectedOrder(order)}
-            className="w-full bg-white rounded-3xl border border-slate-200/70 p-4 text-left active:scale-[0.99] transition-transform"
+            className="w-full bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4 text-left active:scale-[0.99] transition-transform"
           >
             <div className="flex items-center gap-3">
-              <span className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-base font-black shrink-0">
+              <span className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-base font-black shrink-0">
                 {(order.customer || '?').trim().charAt(0).toUpperCase() || '?'}
               </span>
               <span className="flex-1 min-w-0">
@@ -705,7 +705,7 @@ export function Orders({ initialMode }: OrdersProps) {
           </button>
         ))}
         {filteredOrders.length === 0 && (
-          <p className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center text-slate-400 text-sm">Nenhum pedido encontrado.</p>
+          <p className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-8 text-center text-slate-400 text-sm">Nenhum pedido encontrado.</p>
         )}
       </div>
 
