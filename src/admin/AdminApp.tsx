@@ -353,7 +353,8 @@ export function AdminApp() {
     { path: '/admin/products', label: 'Produtos', icon: Package, permission: 'products' },
   ];
   let bottomTabs = TAB_CANDIDATES.filter(t => userPermissions?.[t.permission]);
-  if (bottomTabs.length > 4) bottomTabs = bottomTabs.filter(t => t.path !== '/admin/pos').slice(0, 4);
+  // Com o botão "+" no meio, ficam 3 abas + "Mais" (2 de cada lado do "+").
+  if (bottomTabs.length > 3) bottomTabs = bottomTabs.filter(t => t.path !== '/admin/pos').slice(0, 3);
   const isTabActive = (path: string) => path === '/admin'
     ? location.pathname === '/admin' || location.pathname === '/admin/'
     : location.pathname.startsWith(path);
@@ -372,7 +373,7 @@ export function AdminApp() {
   const userInitial = (auth.currentUser?.email || '?').charAt(0).toUpperCase();
 
   return (
-    <div className="flex flex-col h-[100dvh] bg-[#F4F5F9] text-slate-900 font-sans overflow-hidden" style={buttonColor ? ({ ['--color-primary' as any]: buttonColor } as React.CSSProperties) : undefined}>
+    <div className="admin-theme flex flex-col h-[100dvh] bg-[#F4F5F9] text-slate-900 overflow-hidden" style={buttonColor ? ({ ['--color-primary' as any]: buttonColor } as React.CSSProperties) : undefined}>
 
       {/* Top bar in the store color */}
       <header className="h-14 lg:h-16 flex items-center justify-between px-4 lg:px-6 shrink-0 z-40" style={{ backgroundColor: brandBg, color: brandText }}>
@@ -512,7 +513,6 @@ export function AdminApp() {
           <FloatingActionButton
             onOpenCalculator={() => setIsCalculatorOpen(true)}
             onOpenExpense={() => setIsExpenseModalOpen(true)}
-            hideOnMobile={location.pathname === '/admin' || location.pathname === '/admin/'}
           />
 
           {/* Bottom tab bar (phone and tablet) */}
@@ -520,12 +520,13 @@ export function AdminApp() {
             className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-40 flex items-stretch justify-around px-1"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
           >
-            {bottomTabs.map(tab => {
+            {bottomTabs.map((tab, tabIndex) => {
               const TabIcon = tab.icon;
               const active = isTabActive(tab.path);
               return (
+                <React.Fragment key={tab.path}>
+                {tabIndex === Math.ceil((bottomTabs.length + 1) / 2) && <div className="w-16 shrink-0" aria-hidden />}
                 <button
-                  key={tab.path}
                   onClick={() => { setIsMobileMenuOpen(false); navigate(tab.path); }}
                   className={`relative flex-1 flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-bold ${active ? 'text-slate-900' : 'text-slate-400'}`}
                 >
@@ -539,6 +540,7 @@ export function AdminApp() {
                     </span>
                   ) : null}
                 </button>
+                </React.Fragment>
               );
             })}
             <button

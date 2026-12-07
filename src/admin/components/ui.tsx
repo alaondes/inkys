@@ -31,7 +31,7 @@ export function PageHeader({
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         {Icon && (
-          <span className="hidden sm:flex w-11 h-11 rounded-2xl bg-white border border-slate-200/80 text-slate-700 items-center justify-center shrink-0">
+          <span className="hidden sm:flex w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 items-center justify-center shrink-0">
             <Icon size={20} />
           </span>
         )}
@@ -61,7 +61,7 @@ export function StatCard({
 }) {
   const t = TONES[tone];
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/70 p-3.5 sm:p-4 flex items-center gap-3 min-w-0">
+    <div className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-3.5 sm:p-4 flex items-center gap-3 min-w-0">
       <span className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 ${t.bubble}`}>
         <Icon size={18} />
       </span>
@@ -94,11 +94,11 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={`bg-white rounded-3xl border border-slate-200/70 overflow-hidden ${className}`}>
+    <section className={`bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] overflow-hidden ${className}`}>
       {title && (
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
           <h3 className="flex items-center gap-2 text-base font-black text-slate-900">
-            {Icon && <Icon size={18} className="text-slate-500" />}
+            {Icon && <Icon size={18} className="text-amber-500" />}
             {title}
           </h3>
           {action}
@@ -122,8 +122,8 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="bg-white rounded-3xl border border-dashed border-slate-200 px-6 py-10 sm:py-14 text-center">
-      <span className="mx-auto w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+    <div className="bg-white rounded-3xl border border-dashed border-amber-200 px-6 py-10 sm:py-14 text-center">
+      <span className="mx-auto w-14 h-14 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center">
         <Icon size={26} />
       </span>
       <p className="mt-4 text-base font-black text-slate-900">{title}</p>

@@ -14,7 +14,7 @@ export function FloatingActionButton({ onOpenCalculator, onOpenExpense, hideOnMo
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className={`fixed bottom-24 lg:bottom-8 right-4 lg:right-6 z-30 ${hideOnMobile ? 'hidden lg:flex' : 'flex'} flex-col items-end pointer-events-auto`}>
+    <div className={`fixed bottom-7 left-1/2 -translate-x-1/2 lg:translate-x-0 lg:left-auto lg:bottom-8 lg:right-6 z-[45] ${hideOnMobile ? 'hidden lg:flex' : 'flex'} flex-col items-center lg:items-end pointer-events-auto`}>
       
       {/* Expanded Quick Action Items */}
       {isOpen && (
@@ -90,8 +90,8 @@ export function FloatingActionButton({ onOpenCalculator, onOpenExpense, hideOnMo
       {/* Main Floating Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-14 h-14 rounded-2xl shadow-2xl flex items-center justify-center text-white transition-all transform hover:scale-110 active:scale-95 focus:outline-none ${
-          isOpen ? 'bg-slate-900 rotate-45' : 'bg-slate-900 ring-4 ring-slate-900/10'
+        className={`w-14 h-14 rounded-full shadow-xl shadow-amber-500/30 flex items-center justify-center text-slate-900 transition-all transform hover:scale-110 active:scale-95 focus:outline-none bg-gradient-to-br from-amber-300 to-amber-500 ring-4 ring-white ${
+          isOpen ? 'rotate-45' : ''
         }`}
         title="Ações rápidas"
         aria-label="Ações rápidas"
