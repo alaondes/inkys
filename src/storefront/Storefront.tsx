@@ -1,5 +1,6 @@
 import { convertGoogleDriveUrl, smallImageUrl } from '../lib/urlUtils';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { isBannerVisible, todayInBrazil } from '../lib/bannerSchedule';
 import { ShoppingCart, Search, Menu, MessageCircle, CreditCard, Truck, ShieldCheck, User, Star, Heart, Gift, X, Plus, Minus, ChevronDown, ChevronRight, Mail, Clock, FileText } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { formatPrice, Product } from '../data/products';
@@ -135,14 +136,25 @@ export function Storefront() {
   const [filterPriceRange, setFilterPriceRange] = useState('all');
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   
+  // Data de hoje (Brasil), reavaliada a cada minuto para banners agendados entrarem/saírem sozinhos
+  const [todayKey, setTodayKey] = useState(() => todayInBrazil());
   useEffect(() => {
-    const banners = settings.heroBanners || [];
+    const t = setInterval(() => setTodayKey(todayInBrazil()), 60000);
+    return () => clearInterval(t);
+  }, []);
+  const activeBanners = useMemo(
+    () => (settings.heroBanners || []).filter((b) => isBannerVisible(b, todayKey)),
+    [settings.heroBanners, todayKey]
+  );
+
+  useEffect(() => {
+    const banners = activeBanners;
     if (banners.length <= 1) return;
     const interval = setInterval(() => {
       setCurrentBannerIdx((prev) => (prev + 1) % banners.length);
     }, 5000);
     return () => clearInterval(interval);
-  }, [settings.heroBanners]);
+  }, [activeBanners]);
 
   const addToCart = (product: any, selectedColor?: string, selectedSize?: string, customData?: { text?: string, music?: string, image?: string }, initialQuantity: number = 1) => {
     // Generate unique ID based on customization to separate items
@@ -1099,7 +1111,7 @@ export function Storefront() {
               <div className="-mx-4 md:mx-0">
                 {/* Hero Banner Carousel */}
                 {(() => {
-                  const banners = settings.heroBanners || [];
+                  const banners = activeBanners;
                   if (banners.length === 0) return null;
 
                   const currentBanner = banners[currentBannerIdx % banners.length];
@@ -1183,14 +1195,14 @@ export function Storefront() {
                       </AnimatePresence>
 
                       {/* Dots indicator */}
-                      {settings.heroBanners && settings.heroBanners.length > 1 && (
+                      {activeBanners.length > 1 && (
                         <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2 z-20">
-                          {settings.heroBanners.map((_, idx) => (
+                          {activeBanners.map((_, idx) => (
                             <button
                               key={idx}
                               onClick={() => setCurrentBannerIdx(idx)}
                               className={`w-3 h-3 rounded-full transition-colors ${
-                                idx === currentBannerIdx % settings.heroBanners.length ? 'bg-white' : 'bg-white/50'
+                                idx === currentBannerIdx % activeBanners.length ? 'bg-white' : 'bg-white/50'
                               }`}
                             />
                           ))}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
+import { getBannerStatus } from '../../lib/bannerSchedule';
 import { 
   Plus, 
   Save, 
@@ -14,6 +15,8 @@ import {
 
 interface Banner {
   id?: string;
+  startDate?: string;
+  endDate?: string;
   image: string;
   titleHtml: string;
   subtitle: string;
@@ -94,6 +97,16 @@ export function BannersTab({
                 <div>
                   <h4 className="text-sm font-bold text-gray-800 font-sans flex items-center gap-1.5">
                     Banner Principal {index + 1}
+                    {(() => {
+                      const st = getBannerStatus(banner);
+                      const map = {
+                        always: { t: 'Sempre no ar', c: 'bg-slate-100 text-slate-600' },
+                        live: { t: 'No ar', c: 'bg-emerald-100 text-emerald-700' },
+                        scheduled: { t: 'Agendado', c: 'bg-amber-100 text-amber-700' },
+                        expired: { t: 'Expirado', c: 'bg-red-100 text-red-600' },
+                      }[st];
+                      return <span className={`ml-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${map.c}`}>{map.t}</span>;
+                    })()}
                   </h4>
                   <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Configuração visual e conteúdo</p>
                 </div>
@@ -244,6 +257,50 @@ export function BannersTab({
                     <p className="text-[10px] text-slate-400 mt-1 ml-1">
                       Onde o cliente vai ao clicar no banner (deixe vazio para não ter link).
                     </p>
+                  </div>
+                  <div className="mt-4">
+                    <label className="text-[10px] uppercase tracking-wider text-slate-500 font-bold ml-1 mb-1 block">Agendamento (opcional)</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="text-[10px] text-slate-500 ml-1">Começa em</span>
+                        <input type="date"
+                          value={banner.startDate || ''}
+                          onChange={(e) => {
+                            const newBanners = [...heroBanners];
+                            newBanners[index] = { ...newBanners[index], startDate: e.target.value };
+                            setStorefrontSettings({ ...storefrontSettings, heroBanners: newBanners });
+                          }}
+                          className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs focus:border-violet-500 focus:ring-1 focus:ring-violet-500 outline-none shadow-sm transition-all"
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-500 ml-1">Termina em (até o fim do dia)</span>
+                        <input type="date"
+                          value={banner.endDate || ''}
+                          onChange={(e) => {
+                            const newBanners = [...heroBanners];
+                            newBanners[index] = { ...newBanners[index], endDate: e.target.value };
+                            setStorefrontSettings({ ...storefrontSettings, heroBanners: newBanners });
+                          }}
+                          className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs focus:border-violet-500 focus:ring-1 focus:ring-violet-500 outline-none shadow-sm transition-all"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-slate-400 mt-1 ml-1">
+                      Horário de Brasília. Deixe as datas vazias para o banner ficar sempre visível.
+                    </p>
+                    {(banner.startDate || banner.endDate) && (
+                      <button type="button"
+                        onClick={() => {
+                          const newBanners = [...heroBanners];
+                          newBanners[index] = { ...newBanners[index], startDate: '', endDate: '' };
+                          setStorefrontSettings({ ...storefrontSettings, heroBanners: newBanners });
+                        }}
+                        className="text-[10px] text-red-500 hover:underline mt-1 font-semibold block text-right ml-auto cursor-pointer"
+                      >
+                        Limpar datas
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

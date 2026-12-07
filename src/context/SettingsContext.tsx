@@ -6,6 +6,8 @@ import { PricingRulesConfig, defaultPricingRules } from '../lib/pricingUtils';
 
 export interface HeroBanner {
   id: string;
+  startDate?: string; // AAAA-MM-DD (opcional)
+  endDate?: string; // AAAA-MM-DD (opcional)
   image: string;
   titleHtml: string;
   subtitle: string;
