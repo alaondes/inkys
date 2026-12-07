@@ -337,7 +337,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
             )}
 
             {/* Main Image */}
-            <div className="flex-1 aspect-square relative border border-gray-100 rounded-lg overflow-hidden bg-gray-50 flex items-center justify-center">
+            <div className="flex-1 aspect-square relative border border-amber-100 rounded-3xl overflow-hidden bg-gray-50 flex items-center justify-center">
                   {images.length > 1 && (
                    <>
                      <button 
@@ -372,7 +372,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
             <h1 className="text-2xl font-normal text-gray-800 mb-2">{product.name}</h1>
             
             {product.observation && (
-              <div className="w-full mb-4 bg-gray-50 border border-gray-100 rounded-lg py-3 px-4 text-sm text-gray-600 shadow-sm flex items-center gap-3">
+              <div className="w-full mb-4 bg-amber-50/60 border border-amber-100 rounded-2xl py-3 px-4 text-sm text-gray-600 shadow-sm flex items-center gap-3">
                 <div className="bg-gray-200/50 p-2 rounded-full shrink-0">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-500">
                     <circle cx="12" cy="12" r="10"></circle>
@@ -461,7 +461,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
             )}
 
             {/* Payment methods */}
-            <div className="border border-gray-200 rounded-lg p-4 mb-6">
+            <div className="border border-amber-100 rounded-3xl p-4 sm:p-5 mb-6 shadow-[0_1px_8px_rgba(15,23,42,0.04)]">
                {settings.paymentMethods?.credit && (
                  <>
                    <div className="flex items-center justify-between mb-4 border-b border-gray-100 pb-2">
@@ -553,7 +553,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
                          placeholder="Ex: https://open.spotify.com/track/..."
                          value={customMusic}
                          onChange={(e) => setCustomMusic(e.target.value)}
-                         className="w-full border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-purple-500"
+                         className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
                        />
                      </div>
                    ) : null}
@@ -568,7 +568,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
                        maxLength={50}
                        value={customText}
                        onChange={(e) => setCustomText(e.target.value)}
-                       className="w-full border border-gray-200 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-purple-500"
+                       className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
                      />
                    </div>
 
@@ -584,7 +584,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
                 ref={buyButtonRef}
                 onClick={handleBuy}
                 disabled={product.stock !== undefined && product.stock <= 0}
-                className={`w-full text-white py-4 rounded font-bold text-xl transition-all ${product.stock !== undefined && product.stock <= 0 ? 'opacity-50 cursor-not-allowed' : 'hover:brightness-110'}`}
+                className={`w-full text-white py-4 rounded-full font-bold text-xl shadow-md transition-all ${product.stock !== undefined && product.stock <= 0 ? 'opacity-50 cursor-not-allowed' : 'hover:brightness-110'}`}
                 style={{ backgroundColor: product.stock !== undefined && product.stock <= 0 ? '#9CA3AF' : settings.buyButtonColor }}
               >
                 {product.stock !== undefined && product.stock <= 0 ? 'Esgotado' : (isPersonalized ? 'Comprar e Personalizar' : 'Comprar')}
@@ -626,7 +626,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
                </div>
                
                {shippingOptions && (
-                 <div className="border border-gray-200 rounded-lg overflow-hidden">
+                 <div className="border border-amber-100 rounded-2xl overflow-hidden">
                    {shippingOptions.map((option, idx) => (
                      <div key={idx} className={`flex justify-between items-center p-3 text-sm ${idx !== shippingOptions.length -1 ? 'border-b border-gray-100' : ''}`}>
                        <div>
