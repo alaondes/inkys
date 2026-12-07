@@ -35,6 +35,13 @@ body {
 }
 :where(.admin-theme) :where(input, textarea)::placeholder { color: rgb(148 163 184); }
 
+/* Botões/realces azuis do painel viram o amarelo Inkys (texto escuro para manter a leitura). */
+.admin-theme .bg-blue-600, .admin-theme .bg-\[var\(--color-primary\)\] { background-color: #FACC15; color: #1e293b; }
+.admin-theme .hover\:bg-blue-700:hover, .admin-theme .hover\:bg-blue-500:hover { background-color: #EAB308; color: #1e293b; }
+.admin-theme .text-blue-600, .admin-theme .text-blue-700 { color: #b45309; }
+.admin-theme .bg-blue-50 { background-color: #FEFCE8; }
+.admin-theme .border-blue-200, .admin-theme .border-blue-500 { border-color: #FDE68A; }
+
 .ink-gradient {
   background: linear-gradient(90deg, #db2777, #0891b2, #ca8a04);
 }

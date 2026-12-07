@@ -4,7 +4,7 @@ import { useSettings } from '../../context/SettingsContext';
 import { Search, Plus, Trash2, ShoppingCart, Save, User, FileText, XCircle, Printer, X, Image as ImageIcon, Truck, Store, Edit2, MessageCircle, Download, CreditCard } from 'lucide-react';
 import { formatPrice } from '../../data/products';
 import { db } from '../../lib/firebase';
-import { collection, addDoc, updateDoc, doc, serverTimestamp, onSnapshot, query, orderBy, setDoc } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, doc, serverTimestamp, onSnapshot, query, orderBy, setDoc, where, getDocs, increment } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import { maskCEP } from '../../utils/validation';
@@ -139,6 +139,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
   const [cepLoading, setCepLoading] = useState(false);
   const [applyPixDiscount, setApplyPixDiscount] = useState(false);
   const [extraDiscount, setExtraDiscount] = useState<number>(0);
+  const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   const [paymentMethod, setPaymentMethod] = useState('');
   const [installments, setInstallments] = useState(1);
   const [downPayment, setDownPayment] = useState<number>(0);
@@ -253,7 +255,32 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
 
   const subtotal = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
   const pixDiscountAmount = applyPixDiscount ? subtotal * (settings.pixDiscount || 0) : 0;
-  const discountAmount = pixDiscountAmount + (extraDiscount || 0);
+  const couponDiscountAmount = appliedCoupon
+    ? (appliedCoupon.type === 'percentage'
+        ? subtotal * Math.min(100, Math.max(0, Number(appliedCoupon.value) || 0)) / 100
+        : Math.min(subtotal, Number(appliedCoupon.value) || 0))
+    : 0;
+  const discountAmount = pixDiscountAmount + (extraDiscount || 0) + couponDiscountAmount;
+
+  // Mesmas regras de validação da loja online.
+  const applyCoupon = async () => {
+    const code = couponCode.trim().toUpperCase();
+    if (!code) return;
+    try {
+      const snap = await getDocs(query(collection(db, 'coupons'), where('code', '==', code)));
+      if (snap.empty) { toast.error('Cupom inválido ou não encontrado.'); return; }
+      const c: any = snap.docs[0].data();
+      if (!c.active) { toast.error('Este cupom está inativo.'); return; }
+      if (c.expiresAt && new Date(c.expiresAt + 'T23:59:59') < new Date()) { toast.error('Este cupom expirou.'); return; }
+      if (c.maxUses && (c.usedCount || 0) >= c.maxUses) { toast.error('Este cupom já atingiu o limite de usos.'); return; }
+      if (c.minPurchase && subtotal < c.minPurchase) { toast.error('Compra mínima do cupom: ' + formatPrice(c.minPurchase)); return; }
+      setAppliedCoupon({ id: snap.docs[0].id, ...c });
+      toast.success('Cupom aplicado!');
+    } catch (e) {
+      toast.error('Erro ao verificar o cupom.');
+    }
+  };
+  const removeCoupon = () => { setAppliedCoupon(null); setCouponCode(''); };
   const total = subtotal - discountAmount + (shippingMode === 'pago' ? shippingCost : 0);
 
   React.useEffect(() => {
@@ -282,6 +309,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         date: serverTimestamp(),
         subtotal,
         discount: discountAmount,
+        ...(appliedCoupon ? { coupon: appliedCoupon.code, couponId: appliedCoupon.id, couponDiscount: couponDiscountAmount } : {}),
         total,
         status,
         items: cart.map(item => ({
@@ -331,6 +359,11 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         await setDoc(doc(db, 'orders', finalId), { ...orderData, createdAt: serverTimestamp() });
       }
       
+      // Conta o uso do cupom só em venda de verdade (não em orçamento) e só na primeira gravação.
+      if (appliedCoupon && status !== 'Orçamento' && !editingOrderId) {
+        updateDoc(doc(db, 'coupons', String(appliedCoupon.id)), { usedCount: increment(1) }).catch(e => console.warn('Uso do cupom não contado:', e?.message));
+      }
+
       // Só cadastra o cliente quando há e-mail ou telefone (nome sozinho não identifica ninguém).
       const identifier = customerInfo.email?.toLowerCase().trim() || customerInfo.phone?.trim();
       if (identifier) {
@@ -365,6 +398,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
     setNotes('');
     setSavedOrder(null);
     setEditingOrderId(null);
+    setAppliedCoupon(null);
+    setCouponCode('');
     setShippingAddress({
       zipCode: '',
       street: '',
@@ -820,6 +855,27 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
                   className="w-24 bg-white border border-gray-200/60 rounded-lg p-1.5 text-sm focus:border-[var(--color-primary)] outline-none transition-colors font-medium text-gray-800 text-right"
                   placeholder="0.00"
                 />
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-gray-700">Cupom:</span>
+                {appliedCoupon ? (
+                  <span className="flex items-center gap-2 text-sm font-bold text-emerald-700">
+                    {appliedCoupon.code} (-{formatPrice(couponDiscountAmount)})
+                    <button type="button" onClick={removeCoupon} className="text-xs text-red-500 underline">remover</button>
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1">
+                    <input
+                      value={couponCode}
+                      onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); } }}
+                      placeholder="CÓDIGO"
+                      className="w-24 bg-white border border-gray-200/60 rounded-lg p-1.5 text-sm outline-none font-medium text-gray-800 text-right uppercase"
+                    />
+                    <button type="button" onClick={applyCoupon} className="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold">Aplicar</button>
+                  </span>
+                )}
               </div>
 
               <div className="space-y-3 pt-3 border-t border-gray-100">

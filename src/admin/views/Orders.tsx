@@ -267,6 +267,32 @@ export function Orders({ initialMode }: OrdersProps) {
     w.document.close();
   };
 
+  // Marca como "Enviado" todos os pedidos com status "Pago" da lista atual (respeita os filtros na tela).
+  const [isBatchShipping, setIsBatchShipping] = useState(false);
+  const handleBatchShip = async () => {
+    const targets = filteredOrders.filter(o => o.status === 'Pago');
+    if (targets.length === 0) { toast.error('Nenhum pedido "Pago" nesta lista.'); return; }
+    if (!window.confirm('Marcar ' + targets.length + ' pedido(s) pago(s) como Enviado? Os clientes não recebem aviso por e-mail neste modo.')) return;
+    setIsBatchShipping(true);
+    let ok = 0;
+    try {
+      for (const o of targets) {
+        try {
+          await updateDoc(doc(db, 'orders', o.id), { status: 'Enviado', updatedAt: new Date().toISOString() });
+          logAudit('Alterou pedido', o.id, 'status Pago → Enviado (em lote)');
+          const trackToken = (o as any).trackToken;
+          if (trackToken) {
+            setDoc(doc(db, 'order_tracking', String(trackToken)), { status: 'Enviado', updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
+          }
+          ok++;
+        } catch (e) { console.warn('Falha ao enviar em lote', o.id, e); }
+      }
+      toast.success(ok + ' pedido(s) marcado(s) como Enviado.');
+    } finally {
+      setIsBatchShipping(false);
+    }
+  };
+
   const handleExportCSV = () => {
     if (filteredOrders.length === 0) { toast.error('Nenhum pedido para exportar.'); return; }
     
@@ -588,6 +614,10 @@ export function Orders({ initialMode }: OrdersProps) {
 
           <button onClick={handlePrintPicking} className="text-xs font-black uppercase tracking-wider bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl transition-colors shadow-xs">
             Romaneio
+          </button>
+
+          <button onClick={handleBatchShip} disabled={isBatchShipping} className="text-xs font-black uppercase tracking-wider bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl transition-colors shadow-xs disabled:opacity-50">
+            {isBatchShipping ? 'Enviando...' : 'Pagos → Enviados'}
           </button>
 
           <button onClick={handleExportCSV} className="text-xs font-black uppercase tracking-wider bg-amber-400 hover:bg-amber-300 text-slate-900 px-4 py-2.5 rounded-2xl transition-colors shadow-sm">

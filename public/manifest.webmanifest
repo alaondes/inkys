@@ -1,0 +1,14 @@
+{
+  "name": "Inkys",
+  "short_name": "Inkys",
+  "description": "Canecas personalizadas — loja e painel",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FACC15",
+  "theme_color": "#FACC15",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
