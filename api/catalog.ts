@@ -1,0 +1,73 @@
+// Vercel function: the store's product catalog, cached at Vercel's edge.
+//
+// Before this, every visitor's browser (and every search-engine robot) opened a live listener on the
+// whole `products` collection: about one Firestore read per product per visit. That used up the free
+// daily read quota and took the store and the admin panel down. Now the store asks this address
+// instead; Vercel keeps the answer for CACHE_SECONDS, so Firestore is read at most a few times an hour
+// no matter how many people visit. The admin panel still reads products live.
+//
+// Products are publicly readable in firestore.rules, so this uses the Firestore REST API with no
+// credentials (no environment variables needed).
+
+const PROJECT_ID = 'inkys-1ce80';
+const DATABASE_ID = 'ai-studio-inkyscatlogo-4cbfc1a5-15ef-4f8c-8f9d-c3d7b22d0d15';
+const CACHE_SECONDS = 600;
+const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents`;
+
+// Firestore REST returns typed values ({ stringValue: 'x' }); turn them back into plain JSON.
+function decode(value: any): any {
+  if (value == null) return null;
+  if ('stringValue' in value) return value.stringValue;
+  if ('integerValue' in value) return Number(value.integerValue);
+  if ('doubleValue' in value) return Number(value.doubleValue);
+  if ('booleanValue' in value) return value.booleanValue;
+  if ('nullValue' in value) return null;
+  if ('timestampValue' in value) return value.timestampValue;
+  if ('referenceValue' in value) return value.referenceValue;
+  if ('geoPointValue' in value) return value.geoPointValue;
+  if ('bytesValue' in value) return value.bytesValue;
+  if ('arrayValue' in value) return (value.arrayValue.values || []).map(decode);
+  if ('mapValue' in value) return decodeFields(value.mapValue.fields || {});
+  return null;
+}
+
+function decodeFields(fields: Record<string, any>) {
+  const out: Record<string, any> = {};
+  for (const [key, v] of Object.entries(fields)) out[key] = decode(v);
+  return out;
+}
+
+export default async function handler(req: any, res: any) {
+  try {
+    // runQuery (not the plain list call, which the database refuses without sign-in) returns every product.
+    const r = await fetch(`${BASE}:runQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'products' }] } }),
+    });
+    if (!r.ok) throw new Error(`Firestore ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    const rows: any[] = await r.json();
+    const products: any[] = [];
+    for (const row of rows) {
+      const d = row.document;
+      if (!d) continue;
+      const id = String(d.name).split('/').pop();
+      products.push({ ...decodeFields(d.fields || {}), id });
+    }
+
+    products.sort((a, b) => {
+      if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+    // s-maxage: Vercel's edge serves the same answer for CACHE_SECONDS.
+    // stale-while-revalidate: after that it still answers instantly while fetching a fresh copy.
+    res.setHeader('Cache-Control', `public, max-age=60, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=86400`);
+    res.status(200).json({ products, generatedAt: new Date().toISOString() });
+  } catch (err: any) {
+    console.error('catalog error', err);
+    // Short cache on errors so a quota problem doesn't get stuck at the edge for long.
+    res.setHeader('Cache-Control', 'public, s-maxage=30');
+    res.status(502).json({ error: String(err?.message || err) });
+  }
+}

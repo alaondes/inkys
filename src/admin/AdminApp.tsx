@@ -28,6 +28,7 @@ import { HRView } from './views/HR';
 import { AccountingView } from './views/Accounting';
 import { Login } from './components/Login';
 import { useSettings } from '../context/SettingsContext';
+import { useProducts } from '../context/ProductContext';
 import { auth } from '../lib/firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 
@@ -55,6 +56,10 @@ export function AdminApp() {
 
   const { settings } = useSettings();
   const logoUrl = settings.logoUrl;
+
+  // The store uses a cached catalog; inside the panel products must update live.
+  const { enableLiveProducts } = useProducts();
+  useEffect(() => { enableLiveProducts(); }, [enableLiveProducts]);
   const location = useLocation();
   const navigate = useNavigate();
 

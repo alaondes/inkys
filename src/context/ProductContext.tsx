@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Product, INITIAL_PRODUCTS } from '../data/products';
 import { collection, onSnapshot, doc, writeBatch, getDocs, setDoc, deleteDoc } from 'firebase/firestore';
 import { db, auth } from '../lib/firebase';
@@ -37,6 +37,8 @@ interface ProductContextType {
   updateProduct: (product: Product) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   isLoading: boolean;
+  // The admin panel calls this so products update live while it is open.
+  enableLiveProducts: () => void;
 }
 
 const ProductContext = createContext<ProductContextType | undefined>(undefined);
@@ -63,43 +65,67 @@ const getInitialProducts = (): Product[] => {
 export function ProductProvider({ children }: { children: React.ReactNode }) {
   const [products, setProductsState] = useState<Product[]>(getInitialProducts);
   const [isLoading, setIsLoading] = useState(true);
+  // The store reads the cached catalog from /api/catalog (few Firestore reads no matter how many
+  // visitors). Only the admin panel needs products live; it switches this on via enableLiveProducts().
+  const [live, setLive] = useState(() => {
+    try { return window.location.pathname.startsWith('/admin'); } catch { return false; }
+  });
+  const enableLiveProducts = useCallback(() => setLive(true), []);
 
+  const applyProducts = (fbProducts: Product[]) => {
+    // Sort by order field if available, else fallback to id
+    fbProducts.sort((a: any, b: any) => {
+      if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
+      return a.id.localeCompare(b.id);
+    });
+    setProductsState(fbProducts);
+    try {
+      localStorage.setItem('inkys-products', JSON.stringify(fbProducts));
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  // Store: cached catalog.
   useEffect(() => {
+    if (live) return;
+    let cancelled = false;
+    const timeoutId = setTimeout(() => setIsLoading(false), 10000);
+    (async () => {
+      try {
+        const r = await fetch('/api/catalog');
+        if (!r.ok) throw new Error(`catalog ${r.status}`);
+        const data = await r.json();
+        if (!Array.isArray(data.products)) throw new Error('catalog without products');
+        if (!cancelled) applyProducts(data.products);
+      } catch (err) {
+        // Fallback (e.g. local dev without the /api functions): read Firestore once, not live.
+        console.warn('Catalog endpoint unavailable, reading Firestore once:', err);
+        try {
+          const snap = await getDocs(collection(db, 'products'));
+          if (!cancelled) applyProducts(snap.docs.map(d => ({ ...d.data(), id: d.id } as Product)));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.LIST, 'products', false);
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => { cancelled = true; clearTimeout(timeoutId); };
+  }, [live]);
+
+  // Admin panel: live listener.
+  useEffect(() => {
+    if (!live) return;
     const productsRef = collection(db, 'products');
-    
+
     const timeoutId = setTimeout(() => {
       setIsLoading(false);
     }, 10000);
 
-    let hasAttemptedInit = false;
     const unsubscribe = onSnapshot(productsRef, (snapshot) => {
-      if (snapshot.empty) {
-        // Do nothing, just let it be empty
-      }
-
-      const fbProducts = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Product));
-      
-      // Sort by order field if available, else fallback to id
-      fbProducts.sort((a: any, b: any) => {
-        if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
-        return a.id.localeCompare(b.id);
-      });
-      
-      if (fbProducts.length > 0) {
-        setProductsState(fbProducts);
-        try {
-          localStorage.setItem('inkys-products', JSON.stringify(fbProducts));
-        } catch (e) {
-          // ignore
-        }
-      } else {
-        setProductsState([]);
-        try {
-          localStorage.setItem('inkys-products', JSON.stringify([]));
-        } catch (e) {
-          // ignore
-        }
-      }
+      applyProducts(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Product)));
       clearTimeout(timeoutId);
       setIsLoading(false);
     }, (error) => {
@@ -126,7 +152,7 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(timeoutId);
       unsubscribe();
     };
-  }, []);
+  }, [live]);
 
   const handleFirestoreError = (error: unknown, operationType: OperationType, path: string | null, shouldThrow: boolean = true) => {
     const errInfo: FirestoreErrorInfo = {
@@ -248,7 +274,7 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <ProductContext.Provider value={{ products, setProducts, addProduct, updateProduct, deleteProduct, isLoading }}>
+    <ProductContext.Provider value={{ products, setProducts, addProduct, updateProduct, deleteProduct, isLoading, enableLiveProducts }}>
       {children}
     </ProductContext.Provider>
   );
