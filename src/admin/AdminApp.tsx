@@ -55,6 +55,7 @@ export function AdminApp() {
   const [userPermissions, setUserPermissions] = useState<Record<string, boolean> | null>(null);
   const [loadingPermissions, setLoadingPermissions] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
+  const [accessError, setAccessError] = useState(false);
 
   // Modals state
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -84,6 +85,7 @@ export function AdminApp() {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setIsAuthenticated(!!user);
       setAccessDenied(false);
+      setAccessError(false);
       if (user && user.email) {
         const lowerEmail = user.email.toLowerCase().trim();
         const docRef = doc(db, 'admin_users', lowerEmail);
@@ -142,6 +144,7 @@ export function AdminApp() {
           }
         }, (err) => {
           console.warn("Could not read the panel user record:", err);
+          setAccessError(true);
           setUserRole(null);
           setUserPermissions(null);
           setAccessDenied(true);
@@ -188,9 +191,9 @@ export function AdminApp() {
     return (
       <div className="h-screen w-full flex flex-col items-center justify-center bg-slate-50 font-sans p-6 text-center">
         <Shield size={40} className="text-slate-400 mb-4" />
-        <h1 className="text-lg font-black text-slate-800 mb-2">Acesso não liberado</h1>
+        <h1 className="text-lg font-black text-slate-800 mb-2">{accessError ? 'Não foi possível verificar o acesso' : 'Acesso não liberado'}</h1>
         <p className="text-sm text-slate-500 max-w-sm mb-6">
-          {auth.currentUser?.email ? <>O e-mail <b className="text-slate-700">{auth.currentUser.email}</b> não está cadastrado como usuário do painel. Entre com outra conta (Sair) ou peça ao administrador da loja para liberar este e-mail em Usuários.</> : "Este e-mail não está cadastrado como usuário do painel. Peça ao administrador da loja para liberar o seu acesso em Usuários."}
+          {accessError ? 'O banco de dados não respondeu (provavelmente o limite diário gratuito do Firestore foi atingido). Seu cadastro pode estar correto. Tente de novo mais tarde ou faça upgrade do plano no Firebase.' : auth.currentUser?.email ? <>O e-mail <b className="text-slate-700">{auth.currentUser.email}</b> não está cadastrado como usuário do painel. Entre com outra conta (Sair) ou peça ao administrador da loja para liberar este e-mail em Usuários.</> : "Este e-mail não está cadastrado como usuário do painel. Peça ao administrador da loja para liberar o seu acesso em Usuários."}
         </p>
         <div className="flex gap-3">
           <Link to="/" className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-600 border border-slate-200 rounded-xl hover:bg-white">Voltar à loja</Link>
