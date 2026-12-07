@@ -1,0 +1,197 @@
+import { useRef } from 'react';
+import { Trash2, PlusCircle, MinusCircle, Bold, Italic, AlignLeft } from 'lucide-react';
+import type { Product } from '../../../../data/products';
+import { useSettings } from '../../../../context/SettingsContext';
+import { generateNextSku } from '../utils';
+import { ProductFormTabProps, inputClass, labelClass } from './types';
+
+interface GeneralTabProps extends ProductFormTabProps {
+  /** Catalog used to continue SKU numbering when the category changes. */
+  products: Product[];
+}
+
+/** "Cadastro Geral": name, SKU, category, observation, description, sizes and colors. */
+export function GeneralTab({ formData, setFormData, products }: GeneralTabProps) {
+  const { settings } = useSettings();
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+
+  const insertFormatting = (tagStart: string, tagEnd: string) => {
+    if (!descriptionRef.current) return;
+    const start = descriptionRef.current.selectionStart;
+    const end = descriptionRef.current.selectionEnd;
+    const text = formData.description || "";
+    const selectedText = text.substring(start, end);
+    const newText = text.substring(0, start) + tagStart + selectedText + tagEnd + text.substring(end);
+    setFormData({ ...formData, description: newText });
+
+    // Focus back on the textarea and place cursor correctly
+    setTimeout(() => {
+      if (descriptionRef.current) {
+        descriptionRef.current.focus();
+        descriptionRef.current.setSelectionRange(
+          start + tagStart.length + selectedText.length,
+          start + tagStart.length + selectedText.length
+        );
+      }
+    }, 0);
+  };
+
+  const handleCategoryChange = (newCat: string) => {
+    const updates: Partial<Product> = { category: newCat };
+    const previousAutoSku = generateNextSku(formData.category || "", settings, products);
+    if (!formData.sku || formData.sku === previousAutoSku) {
+      updates.sku = generateNextSku(newCat, settings, products);
+    }
+    setFormData({ ...formData, ...updates });
+  };
+
+  // Sizes
+  const handleAddSize = () => setFormData({ ...formData, sizes: [...(formData.sizes || []), 'Novo Tamanho'] });
+  const handleUpdateSize = (index: number, value: string) => {
+    const currentSizes = [...(formData.sizes || [])];
+    currentSizes[index] = value;
+    setFormData({ ...formData, sizes: currentSizes });
+  };
+  const handleRemoveSize = (index: number) => {
+    const currentSizes = [...(formData.sizes || [])];
+    currentSizes.splice(index, 1);
+    setFormData({ ...formData, sizes: currentSizes });
+  };
+
+  // Colors
+  const handleAddColor = () => setFormData({ ...formData, colors: [...(formData.colors || []), { name: 'Nova Cor', hex: '#ffffff' }] });
+  const handleUpdateColor = (index: number, key: 'name' | 'hex', value: string) => {
+    const currentColors = [...(formData.colors || [])];
+    currentColors[index] = { ...currentColors[index], [key]: value };
+    setFormData({ ...formData, colors: currentColors });
+  };
+  const handleRemoveColor = (index: number) => {
+    const currentColors = [...(formData.colors || [])];
+    currentColors.splice(index, 1);
+    setFormData({ ...formData, colors: currentColors });
+  };
+
+  const formatButton = 'p-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700';
+
+  return (
+    <>
+      <div className="space-y-1 col-span-2">
+        <label className={labelClass}>Nome do Produto</label>
+        <input required type="text" value={formData.name || ""} onChange={e => setFormData({ ...formData, name: e.target.value })} className={inputClass} />
+      </div>
+
+      <div className="space-y-1 col-span-2 md:col-span-1">
+        <label className={labelClass}>Código / SKU</label>
+        <input type="text" value={formData.sku || ""} onChange={e => setFormData({ ...formData, sku: e.target.value })} placeholder="Ex: CAN-001" className={inputClass} />
+      </div>
+
+      <div className="space-y-1 col-span-2 md:col-span-1">
+        <label className={labelClass}>Categoria</label>
+        <select value={formData.category || ""} onChange={e => handleCategoryChange(e.target.value)} className={inputClass}>
+          <option value="">Selecione uma categoria...</option>
+          {settings.categories?.map((cat, idx) => (
+            <option key={idx} value={cat}>{cat}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-1 col-span-2">
+        <label className={labelClass}>Observação do Produto (Opcional)</label>
+        <input
+          type="text"
+          placeholder="Ex: O link de acesso será enviado após o pagamento"
+          value={formData.observation || ''}
+          onChange={e => setFormData({ ...formData, observation: e.target.value })}
+          className={inputClass}
+        />
+      </div>
+
+      <div className="space-y-1 col-span-2">
+        <div className="flex justify-between items-end mb-1">
+          <label className={labelClass}>Descrição</label>
+          <div className="flex gap-1">
+            <button type="button" onClick={() => insertFormatting('<strong>', '</strong>')} className={formatButton} title="Negrito"><Bold size={14} /></button>
+            <button type="button" onClick={() => insertFormatting('<em>', '</em>')} className={formatButton} title="Itálico"><Italic size={14} /></button>
+            <button type="button" onClick={() => insertFormatting('<p>', '</p>')} className={formatButton} title="Parágrafo"><AlignLeft size={14} /></button>
+            <button type="button" onClick={() => insertFormatting('<br/>', '')} className="p-1 px-2 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold" title="Quebra de Linha">BR</button>
+          </div>
+        </div>
+        <textarea
+          ref={descriptionRef}
+          rows={6}
+          value={formData.description || ""}
+          onChange={e => setFormData({ ...formData, description: e.target.value })}
+          className={`${inputClass} resize-y`}
+        />
+      </div>
+
+      <div className="col-span-2 space-y-3 pt-4 border-t border-gray-100">
+        <div className="flex items-center justify-between">
+          <label className={labelClass}>Tamanhos <span className="text-gray-400 lowercase">(opcional)</span></label>
+          <button type="button" onClick={handleAddSize} className="flex items-center gap-1 text-[10px] uppercase font-bold text-[var(--color-primary)] hover:brightness-110">
+            <PlusCircle size={14} /> Adicionar Tamanho
+          </button>
+        </div>
+
+        {formData.sizes && formData.sizes.length > 0 && (
+          <div className="space-y-2">
+            {formData.sizes.map((size, index) => (
+              <div key={index} className="flex items-center gap-3">
+                <input
+                  type="text"
+                  value={size}
+                  onChange={e => handleUpdateSize(index, e.target.value)}
+                  className="flex-1 bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm focus:border-[var(--color-primary)] outline-none uppercase font-bold"
+                  placeholder="Tamanho (ex: P, M, G, 42)"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSize(index)}
+                  className="p-2.5 text-gray-400 hover:text-red-500 bg-gray-50 hover:bg-red-50 rounded-lg transition-colors"
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="col-span-2 space-y-3 pt-4 border-t border-gray-100">
+        <div className="flex items-center justify-between">
+          <label className={labelClass}>Variações / Cores <span className="text-gray-400 lowercase">(opcional)</span></label>
+          <button type="button" onClick={handleAddColor} className="flex items-center gap-1 text-[10px] uppercase font-bold text-[var(--color-primary)] hover:brightness-110">
+            <PlusCircle size={14} /> Adicionar Cor
+          </button>
+        </div>
+
+        {formData.colors && formData.colors.length > 0 && (
+          <div className="space-y-2">
+            {formData.colors.map((color, index) => (
+              <div key={index} className="flex items-center gap-3">
+                <input
+                  title="Cor (Hexadecimal)"
+                  type="color"
+                  value={color.hex.startsWith('linear-gradient') ? '#ffffff' : color.hex}
+                  onChange={e => handleUpdateColor(index, 'hex', e.target.value)}
+                  disabled={color.hex.startsWith('linear')}
+                  className="w-10 h-10 rounded cursor-pointer bg-transparent border-none appearance-none p-0 shrink-0"
+                />
+                <input
+                  type="text"
+                  value={color.name}
+                  onChange={e => handleUpdateColor(index, 'name', e.target.value)}
+                  className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2 text-sm focus:border-[var(--color-primary)] outline-none"
+                  placeholder="Nome da cor"
+                />
+                <button type="button" onClick={() => handleRemoveColor(index)} className="p-2 text-red-500 hover:text-red-600 transition-colors shrink-0">
+                  <MinusCircle size={18} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
