@@ -211,6 +211,34 @@ export function GeneralTab({ formData, setFormData, products }: GeneralTabProps)
           </div>
         )}
       </div>
+
+      <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+        <p className="text-sm font-bold text-gray-900">Formas de pagamento</p>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className={labelClass}>Parcelamento</label>
+            <select
+              value={formData.installments ?? ''}
+              onChange={e => setFormData(prev => ({ ...prev, installments: e.target.value === '' ? undefined : Number(e.target.value) }))}
+              className={inputClass}
+            >
+              <option value="">Padrão da loja ({settings.installments || 2}x)</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => <option key={n} value={n}>{n}x sem juros</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={labelClass}>Desconto PIX (%)</label>
+            <input
+              type="number" min={0} max={90} step="0.5"
+              value={formData.pixDiscount === undefined ? '' : Math.round(formData.pixDiscount * 1000) / 10}
+              onChange={e => setFormData(prev => ({ ...prev, pixDiscount: e.target.value === '' ? undefined : Math.min(0.9, Math.max(0, Number(e.target.value) / 100)) }))}
+              className={inputClass}
+              placeholder={`Padrão: ${Math.round((settings.pixDiscount ?? 0.10) * 100)}`}
+            />
+          </div>
+        </div>
+        <p className="text-xs text-gray-500">Deixe em branco para usar o padrão definido em Financeiro. Aparece na página do produto.</p>
+      </div>
     </>
   );
 }

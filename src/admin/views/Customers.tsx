@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, deleteDoc, getDocs, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { formatPrice } from '../../data/products';
-import { Search, XCircle, FileText, Printer, CheckCircle, Trash2, Users, ShoppingBag, TrendingUp, Wallet } from 'lucide-react';
+import { Search, XCircle, FileText, Printer, CheckCircle, Trash2, Users, ShoppingBag, TrendingUp, Wallet, Download, Trophy, AlertTriangle, UserPlus, UserCheck } from 'lucide-react';
 import { PageHeader, StatCard, StatGrid, EmptyState } from '../components/ui';
 import toast from 'react-hot-toast';
 import { useSettings } from '../../context/SettingsContext';
@@ -109,12 +109,14 @@ export function Customers() {
         const c = customerMap.get(identifier);
 
         // Cancelled and quotes are not added to stats, but they do NOT delete or hide the customer
+        const orderDate = order.date?.toDate ? order.date.toDate() : new Date(0);
         if (order.status !== 'Cancelado' && order.status !== 'Orçamento') {
           c.totalSpent += (order.total || 0);
           c.orderCount += 1;
+          if (orderDate.getTime() > 0 && (!c.firstOrderDate || orderDate < c.firstOrderDate)) c.firstOrderDate = orderDate;
+          if (order.status === 'Pendente' && !order.closedAt) c.pendingTotal = (c.pendingTotal || 0) + (order.total || 0);
         }
 
-        const orderDate = order.date?.toDate ? order.date.toDate() : new Date(0);
         if (orderDate > c.lastOrderDate) {
           c.lastOrderDate = orderDate;
           if (order.customer) c.name = order.customer;
@@ -168,17 +170,48 @@ export function Customers() {
   const totalOrders = customers.reduce((n, c) => n + (c.orderCount || 0), 0);
   const totalSold = customers.reduce((n, c) => n + (c.totalSpent || 0), 0);
   const avgTicket = totalOrders > 0 ? totalSold / totalOrders : 0;
+  const nowD = new Date();
+  const activeCount = customers.filter(c => c.orderCount > 0 && (nowD.getTime() - c.lastOrderDate.getTime()) / 86400000 <= 90).length;
+  const newInMonth = customers.filter(c => c.firstOrderDate && c.firstOrderDate.getMonth() === nowD.getMonth() && c.firstOrderDate.getFullYear() === nowD.getFullYear()).length;
+  const topCustomers = customers.filter(c => c.totalSpent > 0).slice(0, 5);
+  const withPending = customers.filter(c => (c.pendingTotal || 0) > 0).sort((a, b) => b.pendingTotal - a.pendingTotal);
+
+  const exportCsv = () => {
+    if (customers.length === 0) { toast.error('Nenhum cliente para exportar.'); return; }
+    const esc = (v: any) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = [['Nome', 'E-mail', 'Telefone', 'Pedidos', 'Total gasto', 'Última compra'].map(esc).join(';')];
+    customers.forEach(c => rows.push([c.name, c.email, c.phone, c.orderCount, String(c.totalSpent.toFixed(2)).replace('.', ','), c.lastOrderDate.getTime() > 0 ? c.lastOrderDate.toLocaleDateString('pt-BR') : ''].map(esc).join(';')));
+    const blob = new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'clientes.csv'; a.click(); URL.revokeObjectURL(a.href);
+  };
 
   return (
     <div className="space-y-4 lg:space-y-6">
-      <PageHeader icon={Users} title="Clientes" subtitle="Quem já comprou na sua loja e quanto cada cliente gastou." />
+      <PageHeader icon={Users} title="Clientes" subtitle="Quem já comprou na sua loja e quanto cada cliente gastou." actions={<button onClick={exportCsv} className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-700 text-sm font-bold"><Download size={16} /> Exportar</button>} />
 
       <StatGrid>
-        <StatCard icon={Users} tone="blue" label="Clientes" value={customers.length} />
+        <StatCard icon={Users} tone="blue" label="Total de clientes" value={customers.length} />
+        <StatCard icon={UserCheck} tone="green" label="Clientes ativos" value={activeCount} hint="compraram nos últimos 90 dias" />
+        <StatCard icon={UserPlus} tone="violet" label="Novos no mês" value={newInMonth} />
         <StatCard icon={ShoppingBag} tone="violet" label="Pedidos" value={totalOrders} />
         <StatCard icon={TrendingUp} tone="amber" label="Ticket médio" value={formatPrice(avgTicket)} />
         <StatCard icon={Wallet} tone="green" label="Total vendido" value={formatPrice(totalSold)} />
       </StatGrid>
+
+      <div className="grid lg:grid-cols-2 gap-3">
+        <div className="bg-white rounded-3xl border border-slate-200/70 p-4">
+          <p className="flex items-center gap-2 font-black text-slate-900 mb-2"><Trophy size={18} className="text-amber-500" /> Melhores clientes</p>
+          {topCustomers.length === 0 ? <p className="text-sm text-slate-400 py-3 text-center">Nenhum cliente com pedidos ainda</p> : topCustomers.map((c, i) => (
+            <button key={i} onClick={() => setSelectedCustomer(c)} className="w-full flex items-center gap-3 py-2 text-left"><span className="w-6 text-sm font-black text-slate-400">{i + 1}º</span><span className="flex-1 min-w-0 text-sm font-bold truncate">{c.name}</span><b className="text-sm text-emerald-600">{formatPrice(c.totalSpent)}</b></button>
+          ))}
+        </div>
+        <div className="bg-white rounded-3xl border border-slate-200/70 p-4">
+          <p className="flex items-center gap-2 font-black text-slate-900 mb-2"><AlertTriangle size={18} className="text-amber-500" /> Clientes com pendências</p>
+          {withPending.length === 0 ? <p className="text-sm text-slate-400 py-3 text-center">Nenhum cliente com pendências</p> : withPending.map((c, i) => (
+            <button key={i} onClick={() => setSelectedCustomer(c)} className="w-full flex items-center gap-3 py-2 text-left"><span className="flex-1 min-w-0 text-sm font-bold truncate">{c.name}</span><b className="text-sm text-amber-700">{formatPrice(c.pendingTotal)}</b></button>
+          ))}
+        </div>
+      </div>
 
       <div className="bg-white border border-slate-200/80 px-3.5 py-3 lg:p-4 rounded-2xl flex items-center gap-2.5 lg:gap-3">
         <Search className="text-gray-400 shrink-0" size={18} />

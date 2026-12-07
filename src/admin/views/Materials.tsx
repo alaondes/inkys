@@ -8,10 +8,11 @@ import { confirmDialog } from '../../lib/confirmDialog';
 import { PageHeader, StatCard, StatGrid, EmptyState, Pill } from '../components/ui';
 import { Modal, Field, inputCls, btnPrimary, btnGhost } from '../components/Modal';
 import { useCollection } from '../hooks/useCollection';
+import { resizeImage } from './products/utils';
 
 const BUY_UNITS = ['Pacote', 'Resma', 'Caixa', 'Unidade', 'Rolo', 'Frasco', 'Garrafinha', 'Metro', 'Folha'];
 const USE_UNITS = ['Unidade', 'Folha', 'Metro', 'cm²', 'ml', 'Grama'];
-const EMPTY = { name: '', sellType: 'quantidade', buyUnit: '', useUnit: '', unitsPerBuy: 1, buyPrice: 0, supplier: '', stock: 0, minStock: '', totalSpent: 0 };
+const EMPTY = { name: '', photo: '', sellType: 'quantidade', buyUnit: '', useUnit: '', unitsPerBuy: 1, buyPrice: 0, supplier: '', stock: 0, minStock: '', totalSpent: 0 };
 const STALE_DAYS = 30;
 
 const unitCost = (m: any) => (Number(m.unitsPerBuy) > 0 ? (Number(m.buyPrice) || 0) / Number(m.unitsPerBuy) : 0);
@@ -123,7 +124,8 @@ export function Materials({ mode }: { mode: 'materiais' | 'estoque' }) {
           {list.map(m => (
             <div key={m.id} className="bg-white rounded-3xl border border-slate-200/70 p-4">
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                {m.photo && <img src={m.photo} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-200" />}
+                <div className="min-w-0 flex-1">
                   <p className="font-black text-slate-900 truncate">{m.name}</p>
                   <p className="text-xs text-slate-500">Compra: {m.buyUnit} · Uso: {m.useUnit} · {m.unitsPerBuy} por {String(m.buyUnit).toLowerCase()}</p>
                 </div>
@@ -156,6 +158,18 @@ export function Materials({ mode }: { mode: 'materiais' | 'estoque' }) {
       {form && (
         <Modal title={form.id ? 'Editar material' : 'Novo Material'} onClose={() => setForm(null)}
           footer={<><button className={btnGhost} onClick={() => setForm(null)}>Cancelar</button><button className={btnPrimary} onClick={save}>{form.id ? 'Salvar' : 'Criar'}</button></>}>
+          <Field label="Foto do material (opcional)">
+            <div className="flex items-center gap-3">
+              <div className="w-16 h-16 rounded-2xl bg-slate-100 border border-dashed border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
+                {form.photo ? <img src={form.photo} alt="" className="w-full h-full object-cover" /> : <Package size={22} className="text-slate-400" />}
+              </div>
+              <label className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sm font-bold text-slate-700 cursor-pointer">
+                Enviar foto
+                <input type="file" accept="image/*" className="hidden" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; try { setForm((f: any) => ({ ...f, photo: '' })); const url = await resizeImage(file, 320, 320); setForm((f: any) => ({ ...f, photo: url })); } catch { toast.error('Não foi possível ler a imagem.'); } e.target.value = ''; }} />
+              </label>
+              {form.photo && <button type="button" onClick={() => setForm({ ...form, photo: '' })} className="text-xs font-bold text-red-500">Remover</button>}
+            </div>
+          </Field>
           <Field label="Nome do Material"><input className={inputCls} placeholder="Ex: Papel A4 75g" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} autoFocus /></Field>
           <Field label="Este material é vendido como?">
             <div className="grid grid-cols-2 gap-2">

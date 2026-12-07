@@ -1,4 +1,5 @@
-import { Plus, Barcode, Tags, Image as ImageIcon } from 'lucide-react';
+import { Plus, Barcode, Tags, Image as ImageIcon, Wrench, Boxes } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 interface ProductsHeaderProps {
   productCount: number;
@@ -11,6 +12,7 @@ interface ProductsHeaderProps {
 }
 
 export function ProductsHeader({ productCount, bannerCount, showBanners, onToggleBanners, onOpenSkus, onOpenCategories, onNewProduct }: ProductsHeaderProps) {
+  const navigate = useNavigate();
   return (
     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 md:gap-4 lg:bg-white lg:border lg:border-slate-200/80 lg:p-6 lg:rounded-3xl lg:shadow-2xs">
       <div className="hidden lg:block">
@@ -45,6 +47,22 @@ export function ProductsHeader({ productCount, bannerCount, showBanners, onToggl
         >
           <ImageIcon size={15} />
           Banners ({bannerCount})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/admin/calculators')}
+          className="px-3.5 py-2.5 rounded-2xl font-bold text-xs bg-slate-100/80 text-slate-700 border border-slate-200/80 hover:bg-slate-200/80 flex items-center gap-2 transition-all"
+        >
+          <Wrench size={15} /> Mão de Obra
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/admin/kits')}
+          className="px-3.5 py-2.5 rounded-2xl font-bold text-xs bg-slate-100/80 text-slate-700 border border-slate-200/80 hover:bg-slate-200/80 flex items-center gap-2 transition-all"
+        >
+          <Boxes size={15} /> Novo Kit
         </button>
 
         <button

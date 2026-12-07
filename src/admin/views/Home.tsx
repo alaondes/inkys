@@ -21,6 +21,7 @@ interface HomeOrder {
   stage: ProductionStage;
   date: Date | null;
   paidDate: Date | null;
+  deliveryDate: string;
 }
 
 interface HomeProps {
@@ -77,6 +78,7 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
           stage: getProductionStage(data),
           date,
           paidDate: toDate(data.paidAt) || date,
+          deliveryDate: typeof data.deliveryDate === 'string' ? data.deliveryDate : '',
         };
       });
       list.sort((a, b) => (b.date?.getTime() || 0) - (a.date?.getTime() || 0));
@@ -118,7 +120,9 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
   }, [orders]);
 
   const recent = orders.filter(o => o.status !== 'Orçamento').slice(0, 6);
-  const upcoming = orders.filter(o => o.status !== 'Orçamento' && o.status !== 'Cancelado' && o.stage !== 'Entregue').slice().reverse().slice(0, 4);
+  const upcoming = orders.filter(o => o.status !== 'Orçamento' && o.status !== 'Cancelado' && o.stage !== 'Entregue').slice()
+    .sort((a, b) => (a.deliveryDate && b.deliveryDate) ? a.deliveryDate.localeCompare(b.deliveryDate) : a.deliveryDate ? -1 : b.deliveryDate ? 1 : (a.date?.getTime() || 0) - (b.date?.getTime() || 0))
+    .slice(0, 4);
   const quotesList = orders.filter(o => o.status === 'Orçamento').slice(0, 4);
 
   const hour = new Date().getHours();
@@ -193,7 +197,7 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
       {/* Próximas entregas e últimos orçamentos */}
       <section className="grid sm:grid-cols-2 gap-3">
         {([
-          { title: 'Próximas entregas', icon: PackageCheck, list: upcoming, empty: 'Nenhuma entrega pendente', to: '/admin/production', sub: (o: HomeOrder) => o.stage },
+          { title: 'Próximas entregas', icon: PackageCheck, list: upcoming, empty: 'Nenhuma entrega pendente', to: '/admin/production', sub: (o: HomeOrder) => o.deliveryDate ? `Entrega ${o.deliveryDate.split('-').reverse().slice(0, 2).join('/')} · ${o.stage}` : o.stage },
           { title: 'Últimos orçamentos', icon: ClipboardList, list: quotesList, empty: 'Nenhum orçamento pendente', to: '/admin/quotes', sub: (o: HomeOrder) => o.date ? o.date.toLocaleDateString('pt-BR') : '' },
         ]).map(card => {
           const CardIcon = card.icon;

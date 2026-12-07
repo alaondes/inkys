@@ -44,6 +44,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { CalculationWizardModal } from './components/CalculationWizardModal';
 import { QuickExpenseModal } from './components/QuickExpenseModal';
 import { FloatingActionButton } from './components/FloatingActionButton';
+import { AlertsBell } from './components/AlertsBell';
 
 export function AdminApp() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
@@ -397,6 +398,7 @@ export function AdminApp() {
           <button onClick={() => setIsCommandPaletteOpen(true)} className="lg:hidden p-2 rounded-xl hover:bg-black/10" aria-label="Buscar">
             <Search size={20} />
           </button>
+          <AlertsBell />
           <Link to="/" target="_blank" className="p-2 rounded-xl hover:bg-black/10" aria-label="Ver a loja" title="Ver a loja">
             <Store size={20} />
           </Link>
@@ -490,6 +492,17 @@ export function AdminApp() {
               <Route path="*" element={<Navigate to="/admin" replace />} />
             </Routes>
           </div>
+
+          {!location.pathname.startsWith('/admin/feedback') && !location.pathname.startsWith('/admin/help') && (
+            <Link
+              to="/admin/feedback"
+              aria-label="Ajuda e sugestões"
+              title="Ajuda e sugestões"
+              className="fixed bottom-40 lg:bottom-24 right-4 lg:right-6 z-30 w-12 h-12 rounded-full bg-white border border-slate-200 shadow-lg flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition"
+            >
+              <HelpCircle size={22} />
+            </Link>
+          )}
 
           <FloatingActionButton
             onOpenCalculator={() => setIsCalculatorOpen(true)}

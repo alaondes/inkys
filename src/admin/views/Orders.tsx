@@ -41,6 +41,8 @@ interface Order {
   paidAt?: string;
   // Set when the order is "encerrado": it leaves the active list and the Kanban, but keeps counting as revenue.
   closedAt?: string;
+  /** Data combinada de entrega (AAAA-MM-DD). */
+  deliveryDate?: string;
   trackingCode?: string;
   items: OrderItem[];
   shippingInfo?: any;
@@ -115,6 +117,7 @@ export function Orders({ initialMode }: OrdersProps) {
   const [localStage, setLocalStage] = useState<ProductionStage>('Aguardando Arte');
   const [localTracking, setLocalTracking] = useState('');
   const [localNotes, setLocalNotes] = useState('');
+  const [localDelivery, setLocalDelivery] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [isSyncingAccounting, setIsSyncingAccounting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -125,6 +128,7 @@ export function Orders({ initialMode }: OrdersProps) {
       setLocalStage(selectedOrder.productionStage);
       setLocalTracking(selectedOrder.trackingCode || '');
       setLocalNotes(selectedOrder.notes || '');
+      setLocalDelivery(selectedOrder.deliveryDate || '');
       setConfirmDelete(false);
     } else {
       setLocalStatus('Pendente');
@@ -164,6 +168,7 @@ export function Orders({ initialMode }: OrdersProps) {
           productionStage: getProductionStage(data),
           paidAt: data.paidAt,
           closedAt: data.closedAt || undefined,
+          deliveryDate: data.deliveryDate || '',
           trackingCode: data.trackingCode,
           items: data.items || [],
           shippingInfo: data.shippingInfo || null,
@@ -193,6 +198,7 @@ export function Orders({ initialMode }: OrdersProps) {
     return () => unsubscribe();
   }, []);
 
+  const [sortBy, setSortBy] = useState<'recentes' | 'antigos' | 'maior' | 'menor' | 'cliente' | 'entrega_prox' | 'entrega_dist'>('recentes');
   const filteredOrders = orders.filter(o => {
     // Closed ("encerrados") orders only show in their own filter; everywhere else (list and Kanban) they are hidden.
     if (statusFilter === 'Encerrados' ? !o.closedAt : !!o.closedAt) return false;
@@ -222,7 +228,21 @@ export function Orders({ initialMode }: OrdersProps) {
     }
 
     return matchesSearch && matchesStatus && matchesDate;
+  }).sort((a, b) => {
+    if (sortBy === 'antigos') return (a as any)._rawDate.getTime() - (b as any)._rawDate.getTime();
+    if (sortBy === 'maior') return (Number(b.total) || 0) - (Number(a.total) || 0);
+    if (sortBy === 'menor') return (Number(a.total) || 0) - (Number(b.total) || 0);
+    if (sortBy === 'entrega_prox' || sortBy === 'entrega_dist') {
+      const da = a.deliveryDate || '', db_ = b.deliveryDate || '';
+      if (!da && !db_) return 0;
+      if (!da) return 1;
+      if (!db_) return -1;
+      return sortBy === 'entrega_prox' ? da.localeCompare(db_) : db_.localeCompare(da);
+    }
+    if (sortBy === 'cliente') return String(a.customer || '').localeCompare(String(b.customer || ''), 'pt-BR');
+    return (b as any)._rawDate.getTime() - (a as any)._rawDate.getTime();
   });
+  const pendingTotal = filteredOrders.filter(o => o.status === 'Pendente').reduce((n, o) => n + (Number(o.total) || 0), 0);
 
   const handleExportCSV = () => {
     if (filteredOrders.length === 0) { toast.error('Nenhum pedido para exportar.'); return; }
@@ -301,6 +321,7 @@ export function Orders({ initialMode }: OrdersProps) {
         productionStage: localStage,
         trackingCode: localTracking,
         notes: localNotes,
+        deliveryDate: localDelivery || '',
         updatedAt: new Date().toISOString()
       };
 
@@ -555,7 +576,26 @@ export function Orders({ initialMode }: OrdersProps) {
             <option value="EstaSemana">Esta semana</option>
             <option value="EsteMes">Este mês</option>
           </select>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as any)}
+            className="bg-white border border-slate-200/80 rounded-2xl px-3 text-xs font-bold text-slate-700 outline-none focus:border-blue-600 w-32 lg:w-40"
+            aria-label="Ordenar pedidos"
+          >
+            <option value="recentes">Mais recentes</option>
+            <option value="antigos">Mais antigos</option>
+            <option value="entrega_prox">Entrega mais próxima</option>
+            <option value="entrega_dist">Entrega mais distante</option>
+            <option value="maior">Maior valor</option>
+            <option value="menor">Menor valor</option>
+            <option value="cliente">Cliente (A-Z)</option>
+          </select>
         </div>
+        {viewMode === 'table' && (
+          <p className="text-xs font-semibold text-slate-500 px-1">
+            {filteredOrders.length} pedido(s) · a receber nesta lista: <b className="text-amber-700">{formatPrice(pendingTotal)}</b>
+          </p>
+        )}
 
         {viewMode === 'table' && (
           <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0">
@@ -977,6 +1017,17 @@ export function Orders({ initialMode }: OrdersProps) {
                     </div>
                   </div>
                 )}
+
+                <div className="space-y-1 pt-2">
+                  <label className="text-[10px] uppercase font-bold text-gray-500">Data de entrega combinada</label>
+                  <input
+                    type="date"
+                    value={localDelivery}
+                    onChange={(e) => setLocalDelivery(e.target.value)}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm focus:border-blue-600 outline-none text-gray-800"
+                  />
+                  <p className="text-[11px] text-gray-400">Aparece na Agenda, na Home e nos alertas do sino.</p>
+                </div>
 
                 <div className="space-y-1 pt-2">
                   <label className="text-[10px] uppercase font-bold text-gray-500">Anotações Internas (Visível apenas para você)</label>

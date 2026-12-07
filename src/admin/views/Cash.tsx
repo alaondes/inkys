@@ -8,6 +8,7 @@ import { confirmDialog } from '../../lib/confirmDialog';
 import { PageHeader, StatCard, StatGrid, SectionCard, EmptyState } from '../components/ui';
 import { Modal, Field, inputCls, btnPrimary, btnGhost } from '../components/Modal';
 import { useCollection } from '../hooks/useCollection';
+import { useNavigate } from 'react-router-dom';
 
 type Tab = 'visao' | 'transacoes' | 'receber' | 'pagar' | 'fixos';
 const REVENUE_ACCOUNT = '3.1 Vendas de Impressões & Comunicação Visual';
@@ -29,6 +30,8 @@ export function Cash() {
   const { items: entries } = useCollection<any>('accounting_entries');
   const { items: pending } = useCollection<any>('finance_pending');
   const { items: fixed } = useCollection<any>('fixed_costs');
+  const { items: ordersAll } = useCollection<any>('orders');
+  const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('visao');
   const [month, setMonth] = useState(todayStr().slice(0, 7));
   const [q, setQ] = useState('');
@@ -49,7 +52,12 @@ export function Cash() {
   const cmp = (cur: number, before: number) => (before ? `${cur >= before ? '+' : ''}${(((cur - before) / Math.abs(before)) * 100).toFixed(0)}% vs mês anterior` : 'sem comparação');
 
   const open = (t: 'receita' | 'despesa') => pending.filter(p => p.type === t && !p.paid);
-  const receivables = open('receita'), payables = open('despesa');
+  // Pedidos aguardando pagamento também são dinheiro a receber (o recebimento é confirmado em Pedidos, que já lança na contabilidade).
+  const orderRecv = ordersAll.filter(o => o.status === 'Pendente' && !o.closedAt && Number(o.total) > 0).map(o => {
+    const d = o.date?.toDate ? o.date.toDate() : null;
+    return { id: 'ord_' + o.id, source: 'order', type: 'receita', amount: Number(o.total), dueDate: '', orderDate: d ? d.toISOString().slice(0, 10) : '', description: `Pedido ${o.id.length > 12 ? '#' + o.id.slice(0, 6) : o.id} · ${o.customer || 'Cliente'}` };
+  });
+  const receivables = [...open('receita'), ...orderRecv], payables = open('despesa');
   const overdue = (arr: any[]) => arr.filter(p => p.dueDate && p.dueDate < todayStr());
   const in7 = (arr: any[]) => { const lim = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10); return arr.filter(p => p.dueDate >= todayStr() && p.dueDate <= lim); };
   const total = (arr: any[]) => arr.reduce((s, p) => s + (Number(p.amount) || 0), 0);
@@ -131,10 +139,14 @@ export function Cash() {
         {arr.length === 0 && <p className="text-center text-sm text-slate-500 py-6">{t === 'receita' ? 'Nenhuma conta pendente no momento.' : 'Nenhuma conta pendente. Ao lançar uma despesa, marque como pendente e informe o vencimento para ela aparecer aqui.'}</p>}
         {arr.sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || '')).map(p => (
           <div key={p.id} className="flex items-center gap-3 border border-slate-200 rounded-2xl p-3">
-            <div className="flex-1 min-w-0"><p className="text-sm font-bold truncate">{p.description}</p><p className={`text-xs ${p.dueDate < todayStr() ? 'text-red-600 font-bold' : 'text-slate-500'}`}>Vence {br(p.dueDate)}</p></div>
+            <div className="flex-1 min-w-0"><p className="text-sm font-bold truncate">{p.description}</p>{p.source === 'order' ? <p className="text-xs text-slate-500">Pedido aguardando pagamento{p.orderDate ? ` · feito em ${br(p.orderDate)}` : ''}</p> : <p className={`text-xs ${p.dueDate < todayStr() ? 'text-red-600 font-bold' : 'text-slate-500'}`}>Vence {br(p.dueDate)}</p>}</div>
             <b className={t === 'receita' ? 'text-emerald-600' : 'text-slate-900'}>{formatPrice(Number(p.amount))}</b>
-            <button onClick={() => settle(p)} className="p-2 rounded-xl bg-emerald-50 text-emerald-600" aria-label="Confirmar"><CheckCircle2 size={18} /></button>
-            <button onClick={() => removePending(p)} className="p-2 rounded-xl bg-red-50 text-red-500" aria-label="Excluir"><Trash2 size={16} /></button>
+            {p.source === 'order' ? (
+              <button onClick={() => navigate('/admin/orders')} className="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Abrir pedidos</button>
+            ) : (<>
+              <button onClick={() => settle(p)} className="p-2 rounded-xl bg-emerald-50 text-emerald-600" aria-label="Confirmar"><CheckCircle2 size={18} /></button>
+              <button onClick={() => removePending(p)} className="p-2 rounded-xl bg-red-50 text-red-500" aria-label="Excluir"><Trash2 size={16} /></button>
+            </>)}
           </div>
         ))}
       </div>
