@@ -9,6 +9,7 @@ import {
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { formatPrice } from '../../data/products';
+import { getPaymentStatus, isPaidStatus } from '../utils/orderStatus';
 import { useNavigate } from 'react-router-dom';
 import { FinancialReports, RawOrder } from '../components/FinancialReports';
 
@@ -91,11 +92,8 @@ export function Overview() {
     };
   }, []);
 
-  // Helper to check if an order is paid
-  const isPaidOrder = (status: string) => {
-    const s = (status || '').toLowerCase().trim();
-    return s === 'pago' || s === 'concluído' || s === 'concluido' || s === 'entregue' || s === 'enviado' || s === 'faturado' || s === 'aprovado' || s === 'paga' || s === 'finalizado';
-  };
+  // Same rule as Pedidos, Kanban and Contabilidade (see ../utils/orderStatus.ts).
+  const isPaidOrder = (status: string) => isPaidStatus(getPaymentStatus(status));
 
   // Calculate filtered stats & chart data based on selected timeRange
   const { 
@@ -163,7 +161,7 @@ export function Overview() {
         diffPct = 100;
       }
 
-      const activeCount = rawOrders.filter(o => o.status === 'Pendente').length;
+      const activeCount = rawOrders.filter(o => getPaymentStatus(o.status) === 'Pendente').length;
       const avgTicket = curCount > 0 ? curRev / curCount : 0;
       
       let peak: ChartItem | null = null;
@@ -256,7 +254,7 @@ export function Overview() {
         diffPct = 100;
       }
 
-      const activeCount = rawOrders.filter(o => o.status === 'Pendente').length;
+      const activeCount = rawOrders.filter(o => getPaymentStatus(o.status) === 'Pendente').length;
       const avgTicket = curCount > 0 ? curRev / curCount : 0;
 
       let peak: ChartItem | null = null;
