@@ -17,6 +17,7 @@ interface Banner {
   id?: string;
   startDate?: string;
   endDate?: string;
+  scheduleMode?: 'always' | 'dates';
   image: string;
   titleHtml: string;
   subtitle: string;
@@ -259,11 +260,33 @@ export function BannersTab({
                     </p>
                   </div>
                   <div className="mt-4">
-                    <label className="text-[10px] uppercase tracking-wider text-slate-500 font-bold ml-1 mb-1 block">Agendamento (opcional)</label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <label className="text-[10px] uppercase tracking-wider text-slate-500 font-bold ml-1 mb-1 block">Publicação do banner</label>
+                    {(() => {
+                      const mode = banner.scheduleMode ?? ((banner.startDate || banner.endDate) ? 'dates' : 'always');
+                      const setMode = (m: 'always' | 'dates') => {
+                        const newBanners = [...heroBanners];
+                        newBanners[index] = m === 'always'
+                          ? { ...newBanners[index], scheduleMode: m, startDate: '', endDate: '' }
+                          : { ...newBanners[index], scheduleMode: m };
+                        setStorefrontSettings({ ...storefrontSettings, heroBanners: newBanners });
+                      };
+                      return (
+                        <div className="space-y-1 mb-3">
+                          <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                            <input type="radio" name={`mode-${banner.id || index}`} checked={mode === 'always'} onChange={() => setMode('always')} />
+                            Publicar sem data (sempre visível, sem prazo)
+                          </label>
+                          <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                            <input type="radio" name={`mode-${banner.id || index}`} checked={mode === 'dates'} onChange={() => setMode('dates')} />
+                            Definir data de início e de fim
+                          </label>
+                        </div>
+                      );
+                    })()}
+                    <div className={`grid grid-cols-2 gap-2 ${(banner.scheduleMode ?? ((banner.startDate || banner.endDate) ? 'dates' : 'always')) === 'always' ? 'opacity-50 pointer-events-none' : ''}`}>
                       <div>
                         <span className="text-[10px] text-slate-500 ml-1">Começa em</span>
-                        <input type="date"
+                        <input type="date" disabled={(banner.scheduleMode ?? ((banner.startDate || banner.endDate) ? 'dates' : 'always')) === 'always'}
                           value={banner.startDate || ''}
                           onChange={(e) => {
                             const newBanners = [...heroBanners];
@@ -275,7 +298,7 @@ export function BannersTab({
                       </div>
                       <div>
                         <span className="text-[10px] text-slate-500 ml-1">Termina em (até o fim do dia)</span>
-                        <input type="date"
+                        <input type="date" disabled={(banner.scheduleMode ?? ((banner.startDate || banner.endDate) ? 'dates' : 'always')) === 'always'}
                           value={banner.endDate || ''}
                           onChange={(e) => {
                             const newBanners = [...heroBanners];

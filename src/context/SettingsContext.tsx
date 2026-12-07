@@ -8,6 +8,7 @@ export interface HeroBanner {
   id: string;
   startDate?: string; // AAAA-MM-DD (opcional)
   endDate?: string; // AAAA-MM-DD (opcional)
+  scheduleMode?: 'always' | 'dates';
   image: string;
   titleHtml: string;
   subtitle: string;

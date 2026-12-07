@@ -5,6 +5,7 @@ export type BannerScheduleStatus = 'always' | 'scheduled' | 'live' | 'expired';
 interface Schedulable {
   startDate?: string;
   endDate?: string;
+  scheduleMode?: 'always' | 'dates';
 }
 
 /** Data de hoje no Brasil (America/Sao_Paulo) no formato AAAA-MM-DD. */
@@ -18,6 +19,7 @@ export function todayInBrazil(now: Date = new Date()): string {
 }
 
 export function getBannerStatus(b: Schedulable, today: string = todayInBrazil()): BannerScheduleStatus {
+  if (b.scheduleMode === 'always') return 'always';
   const start = b.startDate || '';
   const end = b.endDate || '';
   if (!start && !end) return 'always';
