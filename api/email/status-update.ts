@@ -7,7 +7,6 @@
 import nodemailer from 'nodemailer';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { getAuth } from 'firebase-admin/auth';
 
 // ---- shared helpers (kept inline: Vercel cannot load shared files between functions here) ----
 // Shared helpers for the Vercel functions (the "_lib" folder is not exposed as an address).
@@ -33,6 +32,7 @@ const getDb = () => getFirestore(app(), DATABASE_ID);
 /**
  * Checks the "Authorization: Bearer <Firebase ID token>" header and confirms the person is a panel user
  * (a document in admin_users) with the admin role or the orders / pos permission.
+ * The token is validated by Google's own endpoint (no extra library, which crashes on Vercel).
  * Returns the e-mail, or null when the request must be refused.
  */
 async function requirePanelUser(req: any): Promise<string | null> {
@@ -40,8 +40,14 @@ async function requirePanelUser(req: any): Promise<string | null> {
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) return null;
   try {
-    const decoded = await getAuth(app()).verifyIdToken(token);
-    const email = String(decoded.email || '').toLowerCase();
+    const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyB0zkgYZAg33H9AOXk2DT8GhPFLnoljXvo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: token })
+    });
+    if (!r.ok) return null;
+    const info: any = await r.json();
+    const email = String(info?.users?.[0]?.email || '').toLowerCase();
     if (!email) return null;
     const snap = await getDb().collection('admin_users').doc(email).get();
     if (!snap.exists) return null;
