@@ -200,7 +200,8 @@ export function Cash() {
               {txs.length === 0 && <p className="text-center text-sm text-slate-500 py-6">Nenhum registro encontrado.</p>}
               {txs.map(e => (
                 <div key={e.id} className="flex items-center gap-3 py-2.5"><div className="flex-1 min-w-0"><p className="text-sm font-bold truncate">{e.description}</p><p className="text-xs text-slate-400">{br(e.date)}</p></div>
-                  <b className={e.type === 'receita' ? 'text-emerald-600' : 'text-red-600'}>{e.type === 'receita' ? '+' : '–'}{formatPrice(Number(e.amount))}</b></div>
+                  <b className={e.type === 'receita' ? 'text-emerald-600' : 'text-red-600'}>{e.type === 'receita' ? '+' : '–'}{formatPrice(Number(e.amount))}</b>
+                  {e.isAutoSynced === false && <button onClick={async () => { if (await confirmDialog('Excluir este lançamento?')) await deleteDoc(doc(db, 'accounting_entries', e.id)); }} className="p-2 rounded-xl bg-red-50 text-red-500" aria-label="Excluir"><Trash2 size={16} /></button>}</div>
               ))}
             </div>
           </SectionCard>

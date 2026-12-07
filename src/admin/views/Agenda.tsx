@@ -118,7 +118,7 @@ export function Agenda({ permissions }: { permissions: Record<string, boolean> |
       </div>
 
       {selected && (
-        <div className="bg-white rounded-3xl border border-slate-200/70 p-4 space-y-2">
+        <div className="bg-white rounded-3xl border border-slate-200/70 p-4 space-y-2 mb-24">
           <p className="font-black text-slate-900">{selected.split('-').reverse().join('/')}</p>
           {dayEvents.length === 0 && <p className="text-sm text-slate-400">Nada neste dia.</p>}
           {dayEvents.map((e, i) => {
