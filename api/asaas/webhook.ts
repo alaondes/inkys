@@ -7,8 +7,8 @@
 //   FIREBASE_SERVICE_ACCOUNT (required) the service-account JSON from Firebase (or the same JSON in base64)
 //   ASAAS_WEBHOOK_TOKEN      (recommended) the "token de autenticação" typed in the Asaas webhook settings
 
-import { getDb } from '../_lib/admin';
-import { mailConfigured, sendStatusEmail } from '../_lib/mail';
+import { getDb } from '../_lib/admin.js';
+import { mailConfigured, sendStatusEmail } from '../_lib/mail.js';
 
 const PAID_EVENTS = ['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'];
 const PAID_STATUSES = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'];

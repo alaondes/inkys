@@ -3,8 +3,8 @@
 // Only panel users can call it (Firebase login token), and the e-mail goes to the address saved on the
 // order in Firestore, never to an address sent in the request.
 
-import { getDb, requirePanelUser } from '../_lib/admin';
-import { mailConfigured, sendStatusEmail, STATUS_KEYS, StatusKey } from '../_lib/mail';
+import { getDb, requirePanelUser } from '../_lib/admin.js';
+import { mailConfigured, sendStatusEmail, STATUS_KEYS, StatusKey } from '../_lib/mail.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });

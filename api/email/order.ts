@@ -4,8 +4,8 @@
 // Firestore, goes only to the address stored on that order, only for orders created in the last 15
 // minutes, and only once. So the address cannot be used to send e-mail to anyone else.
 
-import { getDb } from '../_lib/admin';
-import { mailConfigured, sendOrderConfirmation } from '../_lib/mail';
+import { getDb } from '../_lib/admin.js';
+import { mailConfigured, sendOrderConfirmation } from '../_lib/mail.js';
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const MAX_AGE_MS = 15 * 60 * 1000;
