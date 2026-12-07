@@ -47,29 +47,26 @@ interface ProductFormModalProps {
 export function ProductFormModal({ editingProduct, initialCategory, localProducts, setLocalProducts, onClose }: ProductFormModalProps) {
   const { setProducts, addProduct, updateProduct } = useProducts();
   const { settings, updateSettings } = useSettings();
-  const [formData, setFormData] = useState<ProductFormData>(EMPTY_PRODUCT);
-  const [activeTab, setActiveTab] = useState<FormTab>('geral');
-
-  // Fill the form when the modal opens
-  React.useEffect(() => {
-    setActiveTab('geral');
+  // Filled once, when the modal opens. Settings updates arriving while it is open
+  // (e.g. from Firestore) must not overwrite what the user is typing.
+  const [formData, setFormData] = useState<ProductFormData>(() => {
     if (editingProduct) {
       const pkgId = (editingProduct as any).selectedPackagingId || (editingProduct.packagingCost === 0 ? 'none' : 'default');
-      setFormData({
+      return {
         ...editingProduct,
         selectedPackagingId: pkgId,
         colors: editingProduct.colors ? [...editingProduct.colors] : []
-      });
-    } else {
-      setFormData({
-        ...EMPTY_PRODUCT,
-        category: initialCategory,
-        sku: generateNextSku(initialCategory, settings, localProducts),
-        selectedPackagingId: 'default',
-        packagingCost: settings?.pricingRules?.defaultPackagingCost ?? 2.00
-      });
+      };
     }
-  }, [editingProduct, initialCategory, settings]);
+    return {
+      ...EMPTY_PRODUCT,
+      category: initialCategory,
+      sku: generateNextSku(initialCategory, settings, localProducts),
+      selectedPackagingId: 'default',
+      packagingCost: settings?.pricingRules?.defaultPackagingCost ?? 2.00
+    };
+  });
+  const [activeTab, setActiveTab] = useState<FormTab>('geral');
 
   /** If the saved SKU is the one the category's SKU pattern generated, advance the pattern. */
   const bumpSkuPatternIfUsed = (product: Product) => {
