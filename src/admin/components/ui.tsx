@@ -67,7 +67,7 @@ export function StatCard({
       </span>
       <div className="min-w-0">
         <p className="text-[11px] font-semibold text-slate-500 truncate">{label}</p>
-        <p className={`text-lg sm:text-xl font-black leading-tight truncate ${t.text}`}>{value}</p>
+        <p className={`text-base min-[400px]:text-lg sm:text-xl font-black leading-tight whitespace-nowrap ${t.text}`}>{value}</p>
         {hint && <p className="text-[11px] text-slate-400 font-medium truncate">{hint}</p>}
       </div>
     </div>
