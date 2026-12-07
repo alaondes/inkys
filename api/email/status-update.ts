@@ -1,62 +1,42 @@
 // Vercel function: order status e-mail (paid / shipped / cancelled / payment reminder).
 //
-// Only panel users can call it (Firebase login token), and the e-mail goes to the address saved on the
-// order in Firestore, never to an address sent in the request.
-
+// Only panel users can call it. The browser sends its Firebase login token; this function uses that
+// same token to read the order from Firestore, so Firestore's own rules decide who may (only people with
+// the orders or pos permission can read orders). The e-mail goes to the address saved on the order,
+// never to an address sent in the request. No service account is needed for this function.
 
 import nodemailer from 'nodemailer';
-import { initializeApp, cert, getApps } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-
-// ---- shared helpers (kept inline: Vercel cannot load shared files between functions here) ----
-// Shared helpers for the Vercel functions (the "_lib" folder is not exposed as an address).
-// Needs FIREBASE_SERVICE_ACCOUNT in Vercel (already used by the Asaas webhook).
-
 
 const PROJECT_ID = 'inkys-1ce80';
 const DATABASE_ID = 'ai-studio-inkyscatlogo-4cbfc1a5-15ef-4f8c-8f9d-c3d7b22d0d15';
+const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents`;
 
-function app() {
-  if (getApps().length === 0) {
-    const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
-    if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT não configurada na Vercel');
-    const json = raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
-    const serviceAccount = JSON.parse(json);
-    initializeApp({ credential: cert(serviceAccount), projectId: serviceAccount.project_id || PROJECT_ID });
+// Firestore REST returns typed values ({ stringValue: 'x' }); turn them back into plain JSON.
+function decode(value: any): any {
+  if (value == null) return null;
+  if ('stringValue' in value) return value.stringValue;
+  if ('integerValue' in value) return Number(value.integerValue);
+  if ('doubleValue' in value) return Number(value.doubleValue);
+  if ('booleanValue' in value) return value.booleanValue;
+  if ('nullValue' in value) return null;
+  if ('timestampValue' in value) return value.timestampValue;
+  if ('arrayValue' in value) return (value.arrayValue.values || []).map(decode);
+  if ('mapValue' in value) {
+    const out: any = {};
+    for (const [k, v] of Object.entries(value.mapValue.fields || {})) out[k] = decode(v);
+    return out;
   }
-  return getApps()[0];
+  return null;
 }
 
-const getDb = () => getFirestore(app(), DATABASE_ID);
-
-/**
- * Checks the "Authorization: Bearer <Firebase ID token>" header and confirms the person is a panel user
- * (a document in admin_users) with the admin role or the orders / pos permission.
- * The token is validated by Google's own endpoint (no extra library, which crashes on Vercel).
- * Returns the e-mail, or null when the request must be refused.
- */
-async function requirePanelUser(req: any): Promise<string | null> {
-  const header = String(req.headers?.authorization || '');
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return null;
-  try {
-    const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyB0zkgYZAg33H9AOXk2DT8GhPFLnoljXvo', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken: token })
-    });
-    if (!r.ok) return null;
-    const info: any = await r.json();
-    const email = String(info?.users?.[0]?.email || '').toLowerCase();
-    if (!email) return null;
-    const snap = await getDb().collection('admin_users').doc(email).get();
-    if (!snap.exists) return null;
-    const data: any = snap.data() || {};
-    if (data.role === 'admin' || data.permissions?.orders === true || data.permissions?.pos === true) return email;
-    return null;
-  } catch {
-    return null;
-  }
+/** Reads one order with the caller's own login token. Returns null when Firestore refuses or it does not exist. */
+async function readOrderAsUser(orderId: string, token: string): Promise<any | null> {
+  const r = await fetch(`${BASE}/orders/${encodeURIComponent(orderId)}`, { headers: { Authorization: 'Bearer ' + token } });
+  if (!r.ok) return null;
+  const doc: any = await r.json();
+  const out: any = {};
+  for (const [k, v] of Object.entries(doc.fields || {})) out[k] = decode(v);
+  return out;
 }
 
 // E-mail templates and sending, shared by the order, status-update and Asaas webhook functions.
@@ -211,7 +191,9 @@ async function sendStatusEmail(order: any, orderId: string, status: StatusKey, t
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
-  if (!(await requirePanelUser(req))) return res.status(401).json({ error: 'Não autorizado' });
+  const header = String(req.headers?.authorization || '');
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token) return res.status(401).json({ error: 'Não autorizado' });
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const orderId = String(body.orderId || body.order?.id || '').trim();
@@ -222,9 +204,8 @@ export default async function handler(req: any, res: any) {
   if (!mailConfigured()) return res.status(500).json({ error: 'Email credentials not configured' });
 
   try {
-    const snap = await getDb().collection('orders').doc(orderId).get();
-    if (!snap.exists) return res.status(404).json({ error: 'Pedido não encontrado' });
-    const order: any = snap.data();
+    const order = await readOrderAsUser(orderId, token);
+    if (!order) return res.status(401).json({ error: 'Não autorizado ou pedido não encontrado' });
     if (!(order.email || order.shippingInfo?.email)) return res.status(400).json({ error: 'Customer email missing' });
 
     await sendStatusEmail(order, orderId, status, String(body.trackingCode || '').slice(0, 60));
