@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
-import { getBannerStatus } from '../../lib/bannerSchedule';
+import { getBannerStatus, getBannerStatusLabel, hasInvalidRange, isBannerVisible, todayInBrazil } from '../../lib/bannerSchedule';
 import { 
   Plus, 
   Save, 
@@ -15,6 +15,7 @@ import {
 
 interface Banner {
   id?: string;
+  name?: string;
   startDate?: string;
   endDate?: string;
   scheduleMode?: 'always' | 'dates';
@@ -57,9 +58,31 @@ export function BannersTab({
   showToast
 }: BannersTabProps) {
   const heroBanners = storefrontSettings.heroBanners || [];
+  const today = todayInBrazil();
+
+  // Controle de "alterações não salvas": compara com o último estado salvo
+  const savedRef = useRef<string | null>(null);
+  if (savedRef.current === null) savedRef.current = JSON.stringify(heroBanners);
+  const isDirty = JSON.stringify(heroBanners) !== savedRef.current;
+  const noneLive = heroBanners.length > 0 && !heroBanners.some((b) => isBannerVisible(b, today));
+  const hasInvalid = heroBanners.some((b) => hasInvalidRange(b));
+
+  const onSave = () => {
+    if (hasInvalid) {
+      showToast('Corrija as datas: o fim está antes do início em algum banner.', 'error');
+      return;
+    }
+    handleSaveStorefront();
+    savedRef.current = JSON.stringify(heroBanners);
+  };
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
+      {noneLive && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold rounded-xl p-3">
+          Atenção: nenhum banner está no ar agora. A loja está sem carrossel na página inicial.
+        </div>
+      )}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h3 className="text-lg font-bold text-gray-900 uppercase tracking-wider mb-1">Banners (Carrossel)</h3>
@@ -97,7 +120,7 @@ export function BannersTab({
                 </span>
                 <div>
                   <h4 className="text-sm font-bold text-gray-800 font-sans flex items-center gap-1.5">
-                    Banner Principal {index + 1}
+                    {banner.name?.trim() || `Banner Principal ${index + 1}`}
                     {(() => {
                       const st = getBannerStatus(banner);
                       const map = {
@@ -106,10 +129,19 @@ export function BannersTab({
                         scheduled: { t: 'Agendado', c: 'bg-amber-100 text-amber-700' },
                         expired: { t: 'Expirado', c: 'bg-red-100 text-red-600' },
                       }[st];
-                      return <span className={`ml-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${map.c}`}>{map.t}</span>;
+                      return <span className={`ml-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${map.c}`}>{getBannerStatusLabel(banner, today)}</span>;
                     })()}
                   </h4>
-                  <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Configuração visual e conteúdo</p>
+                  <input type="text"
+                    placeholder="Apelido do banner (ex: Dia dos Pais) — só você vê"
+                    value={banner.name || ''}
+                    onChange={(e) => {
+                      const newBanners = [...heroBanners];
+                      newBanners[index] = { ...newBanners[index], name: e.target.value };
+                      setStorefrontSettings({ ...storefrontSettings, heroBanners: newBanners });
+                    }}
+                    className="mt-1 w-64 max-w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs focus:border-violet-500 outline-none"
+                  />
                 </div>
               </div>
               <button 
@@ -298,7 +330,7 @@ export function BannersTab({
                       </div>
                       <div>
                         <span className="text-[10px] text-slate-500 ml-1">Termina em (até o fim do dia)</span>
-                        <input type="date" disabled={(banner.scheduleMode ?? ((banner.startDate || banner.endDate) ? 'dates' : 'always')) === 'always'}
+                        <input type="date" min={banner.startDate || undefined} disabled={(banner.scheduleMode ?? ((banner.startDate || banner.endDate) ? 'dates' : 'always')) === 'always'}
                           value={banner.endDate || ''}
                           onChange={(e) => {
                             const newBanners = [...heroBanners];
@@ -309,6 +341,11 @@ export function BannersTab({
                         />
                       </div>
                     </div>
+                    {hasInvalidRange(banner) && (
+                      <p className="text-[11px] text-red-600 font-bold mt-1 ml-1">
+                        A data de fim está antes da data de início. Corrija para o banner aparecer.
+                      </p>
+                    )}
                     <p className="text-[10px] text-slate-400 mt-1 ml-1">
                       Horário de Brasília. Deixe as datas vazias para o banner ficar sempre visível.
                     </p>
@@ -334,13 +371,20 @@ export function BannersTab({
 
 
 
-      <button 
-        type="button"
-        onClick={handleSaveStorefront} 
-        className="flex items-center justify-center gap-2 w-full sm:w-auto bg-[var(--color-primary)] text-white px-6 py-3 rounded-lg font-bold text-sm uppercase tracking-wider hover:brightness-110 transition-all cursor-pointer shadow-sm"
-      >
-        <Save size={18} /> Salvar Banners
-      </button>
+      <div className="sticky bottom-20 md:bottom-4 z-30 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onSave}
+          className="flex items-center justify-center gap-2 w-full sm:w-auto bg-[var(--color-primary)] text-white px-6 py-3 rounded-lg font-bold text-sm uppercase tracking-wider hover:brightness-110 transition-all cursor-pointer shadow-lg"
+        >
+          <Save size={18} /> Salvar Banners
+        </button>
+        {isDirty && (
+          <span className="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-2 rounded-lg shadow">
+            Alterações não salvas
+          </span>
+        )}
+      </div>
     </div>
   );
 }
