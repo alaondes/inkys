@@ -34,8 +34,9 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
     setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
   };
 
-  const rating = product.rating !== undefined ? product.rating : (settings.productRating || 5);
-  const reviews = product.reviews !== undefined ? product.reviews : (settings.productReviews || 5);
+  // Só mostra estrelas quando o produto tem avaliação real cadastrada (nota padrão igual em todos parece falsa).
+  const rating = Number(product.rating) || 0;
+  const reviews = Number(product.reviews) || 0;
   
   const pixDiscount = product.pixDiscount !== undefined ? product.pixDiscount : (settings.pixDiscount !== undefined ? settings.pixDiscount : 0.10);
   const pixPrice = product.price * (1 - pixDiscount);
@@ -103,6 +104,12 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
           </div>
         )}
         
+        {product.observation && (
+          <div title={product.observation} className="absolute left-2 bottom-2 max-w-[85%] truncate bg-amber-300/95 text-slate-900 text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm z-20 uppercase tracking-wide">
+            ✨ Personalizável
+          </div>
+        )}
+
         <button 
           onClick={handleShare}
           title="Compartilhar Produto"
@@ -137,22 +144,19 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
           {product.name}
         </h3>
 
-        {product.observation && (
-          <div className="w-full mb-3 bg-gray-50 border border-gray-100 rounded-md py-1.5 px-2 text-[10px] sm:text-xs text-gray-600 text-center shadow-sm">
-            {product.observation}
-          </div>
-        )}
         
         {/* Spacer to ensure bottom alignment */}
         <div className="flex-grow"></div>
         
         <div className="flex flex-col items-center mt-auto w-full">
+          {reviews > 0 && rating > 0 && (
           <div className="flex items-center gap-0.5 sm:gap-1 mb-2">
             {[...Array(5)].map((_, i) => (
               <Star key={i} size={10} className={i < rating ? "fill-yellow-400 text-yellow-400" : "fill-gray-200 text-gray-200"} />
             ))}
             <span className="text-[10px] text-gray-400 font-medium ml-1">({reviews})</span>
           </div>
+          )}
           
           <div className="mb-3 w-full text-center flex flex-col items-center">
             {!!product.compareAtPrice && product.compareAtPrice > product.price && (
@@ -170,9 +174,11 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
               {formatPrice(pixPrice)} <span className="text-[10px] sm:text-xs font-normal text-gray-500 ml-0.5">no pix</span>
             </div>
             
-            <div className="text-[10px] text-gray-500 font-medium mb-1.5">
-              (com {Math.round(pixDiscount * 100)}% de desconto)
-            </div>
+            {pixDiscount > 0 && (
+              <div className="inline-block bg-emerald-50 text-emerald-700 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full mb-1.5">
+                Economize {formatPrice(product.price - pixPrice)} no PIX
+              </div>
+            )}
             
             {settings.paymentMethods?.credit && (
               <div className="text-[10px] sm:text-[11px] text-gray-500">

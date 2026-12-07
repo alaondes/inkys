@@ -1154,6 +1154,11 @@ export function Storefront() {
             ) : (
               // Standard Homepage View
               <div className="-mx-4 md:mx-0">
+                <h1 className="sr-only">{(settings.storeName || 'Inkys') + ' — canecas personalizadas com foto, nome e frase'}</h1>
+                {/* Botão fixo no celular: leva direto para personalizar */}
+                <button onClick={() => { setSearchParams({ view: 'custom' }); window.scrollTo(0, 0); }} className="md:hidden fixed bottom-4 inset-x-4 z-40 py-3.5 rounded-full bg-amber-400 text-slate-900 font-extrabold text-sm shadow-lg shadow-amber-500/30 active:scale-95 transition-transform">
+                  Personalizar a minha caneca ✨
+                </button>
                 {/* Hero Banner Carousel */}
                 {(() => {
                   const banners = activeBanners;
@@ -1278,15 +1283,17 @@ export function Storefront() {
 
                           return (
                             <div key={feature.id || idx} className="flex items-center justify-center gap-4 px-4">
+                              <span className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                               {feature.icon === 'Zap' ? (
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-gray-700"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                               ) : feature.icon === 'Pix' ? (
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-gray-700"><path d="M2 12l5.25 5 2.625-3 5.25 5 6.875-10"/></svg>
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12l5.25 5 2.625-3 5.25 5 6.875-10"/></svg>
                               ) : (
-                                <IconComponent size={32} className="text-gray-700" strokeWidth={1.5} />
+                                <IconComponent size={24} strokeWidth={1.8} />
                               )}
+                              </span>
                               <div>
-                                <h4 className="font-bold leading-tight" style={{ color: settings.topBarColor }}>{feature.title}</h4>
+                                <h4 className="font-bold leading-tight text-slate-800">{feature.title}</h4>
                                 <p className="text-gray-500 text-sm">{feature.subtitle}</p>
                               </div>
                             </div>
@@ -1354,13 +1361,23 @@ export function Storefront() {
                 {/* Category Sections */}
                 <div className="space-y-16 max-w-[1400px] mx-auto">
                   <section id="category-all">
-                    <h2 className="text-[#111827] text-3xl font-bold text-center mb-10">Todos os Produtos</h2>
-                    <ProductCarousel products={products} onAddToCart={openProduct} />
+                    <h2 className="text-[#111827] text-3xl font-bold text-center mb-10">Destaques</h2>
+                    <ProductCarousel products={products.slice(0, 8)} onAddToCart={openProduct} />
+                    {products.length > 8 && (
+                      <div className="text-center mt-6">
+                        <button onClick={() => { setSearchParams({ category: 'all' }); window.scrollTo(0, 0); }} className="px-6 py-2.5 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-slate-800 text-sm font-bold transition-colors">
+                          Ver todos os {products.length} produtos
+                        </button>
+                      </div>
+                    )}
                   </section>
 
                   {categories.map(category => {
                     const categoryProducts = getProductsByCategory(category);
                     if (categoryProducts.length === 0) return null;
+                    // Não repete a faixa de Destaques quando a categoria só tem os mesmos produtos.
+                    const featuredIds = new Set(products.slice(0, 8).map(p => String(p.id)));
+                    if (categoryProducts.every(p => featuredIds.has(String(p.id)))) return null;
                     return (
                       <section key={category} id={`category-${category}`}>
                         <h2 className="text-[#111827] text-3xl font-bold text-center mb-10">{category}</h2>
