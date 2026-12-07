@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 import {
   Clock, Printer, PackageCheck, ChevronRight, ShoppingCart, ArrowDownRight,
   Package, Users, BookOpen, BarChart3, Wallet, ClipboardList
@@ -66,7 +67,7 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
   const storeName = settings?.storeName || 'Inkys';
 
   useEffect(() => {
-    const unsubscribe = onSnapshot(collection(db, 'orders'), (snap) => {
+    const unsubscribe = subscribeShared('orders', (snap) => {
       const list: HomeOrder[] = snap.docs.map(d => {
         const data = d.data();
         const date = toDate(data.date) || toDate(data.createdAt);

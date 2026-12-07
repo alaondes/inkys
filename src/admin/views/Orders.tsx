@@ -4,6 +4,7 @@ import { Eye, Truck, CheckCircle, Clock, XCircle, Search, ExternalLink, FileText
 import { formatPrice } from '../../data/products';
 import { db, auth } from '../../lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, setDoc, deleteDoc, deleteField } from 'firebase/firestore';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 import toast from 'react-hot-toast';
 import { useSettings } from '../../context/SettingsContext';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -153,7 +154,7 @@ export function Orders({ initialMode }: OrdersProps) {
       const d = v?.toDate ? v.toDate() : new Date(v);
       return isNaN(d.getTime()) ? null : d;
     };
-    const unsubscribe = onSnapshot(collection(db, 'orders'), (snapshot) => {
+    const unsubscribe = subscribeShared('orders', (snapshot) => {
       const ordersData = snapshot.docs.map(doc => {
         const data = doc.data();
         const rawDate = toJsDate(data.date) || toJsDate(data.createdAt);

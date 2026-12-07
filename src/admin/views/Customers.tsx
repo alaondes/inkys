@@ -1,6 +1,7 @@
 import { convertGoogleDriveUrl } from '../../lib/urlUtils';
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, deleteDoc, getDocs, setDoc } from 'firebase/firestore';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 import { db } from '../../lib/firebase';
 import { formatPrice } from '../../data/products';
 import { Search, XCircle, FileText, Printer, CheckCircle, Trash2, Users, ShoppingBag, TrendingUp, Wallet, Download, Trophy, AlertTriangle, UserPlus, UserCheck } from 'lucide-react';
@@ -128,7 +129,7 @@ export function Customers() {
       setCustomers(Array.from(customerMap.values()).sort((a, b) => b.totalSpent - a.totalSpent));
     };
 
-    unsubOrders = onSnapshot(collection(db, 'orders'), (snapshot) => {
+    unsubOrders = subscribeShared('orders', (snapshot) => {
       ordersList = snapshot.docs.map(doc => {
         const order = doc.data();
         let formattedDate = 'Data Indisponível';
@@ -146,7 +147,7 @@ export function Customers() {
       updateCombined();
     }, (e) => { console.warn("Orders listener warning:", e); });
 
-    unsubCustomers = onSnapshot(collection(db, 'customers'), (snapshot) => {
+    unsubCustomers = subscribeShared('customers', (snapshot) => {
       customersList = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()

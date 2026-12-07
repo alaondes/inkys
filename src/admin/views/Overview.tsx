@@ -7,6 +7,7 @@ import {
   LayoutDashboard, BarChart3, PieChart
 } from 'lucide-react';
 import { collection, onSnapshot } from 'firebase/firestore';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 import { db } from '../../lib/firebase';
 import { formatPrice } from '../../data/products';
 import { getPaymentStatus, isPaidStatus } from '../utils/orderStatus';
@@ -38,7 +39,7 @@ export function Overview() {
 
   // Listen to Firestore Products & Orders
   useEffect(() => {
-    const productsUnsubscribe = onSnapshot(collection(db, 'products'), (snap) => {
+    const productsUnsubscribe = subscribeShared('products', (snap) => {
       setProductCount(snap.docs.length);
       let outOfStock = 0;
       let lowStock = 0;
@@ -53,7 +54,7 @@ export function Overview() {
       setLowStockCount(lowStock);
     }, () => {});
 
-    const ordersUnsubscribe = onSnapshot(collection(db, 'orders'), (snap) => {
+    const ordersUnsubscribe = subscribeShared('orders', (snap) => {
       const ordersList: RawOrder[] = snap.docs.map(doc => {
         const data = doc.data();
         let dateObj: Date | null = null;
