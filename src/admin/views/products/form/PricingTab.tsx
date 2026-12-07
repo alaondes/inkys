@@ -5,13 +5,16 @@ import { calculateSuggestedPriceFromProfitVal } from '../../../../lib/pricingUti
 import { computeRulesBasedPrice, formatBRL, maskBRLCurrency, maskedPrice, parseBRLCurrency } from '../utils';
 import { RealCostPanel, RealtimeDrePanel } from './PricingPanels';
 import { ProductFormTabProps, inputClass, labelClass } from './types';
+import { useCollection } from '../../../hooks/useCollection';
+import { materialUnitCost, usageCost, MaterialUsage } from '../../../utils/materialStock';
 
 /** "Precificação & Custos": raw materials, cost, packaging, profit, prices and DRE panels. */
 export function PricingTab({ formData, setFormData }: ProductFormTabProps) {
   const { settings } = useSettings();
   const rules = settings?.pricingRules;
   const defaultPkg = rules?.defaultPackagingCost !== undefined ? rules.defaultPackagingCost : 2.00;
-  const usesMaterials = (formData.selectedMaterialIds || []).length > 0;
+  const { items: stockMaterials } = useCollection<any>('materials');
+  const usesMaterials = (formData.selectedMaterialIds || []).length > 0 || (formData.materialUsage || []).length > 0;
 
   const isPrecedingFieldsFilled = !!(
     formData.name?.trim() &&
@@ -29,10 +32,10 @@ export function PricingTab({ formData, setFormData }: ProductFormTabProps) {
     const currentIds = [...(formData.selectedMaterialIds || [])];
     const newIds = isChecked ? currentIds.filter(id => id !== materialId) : [...currentIds, materialId];
 
-    // Total materials cost
+    // Total materials cost (insumos de Financeiro + materiais do Estoque)
     const newCostSum = settings.rawMaterials!
       .filter(m => newIds.includes(m.id))
-      .reduce((sum, m) => sum + m.cost, 0);
+      .reduce((sum, m) => sum + m.cost, 0) + usageCost(formData.materialUsage, stockMaterials);
 
     const pkg = formData.packagingCost || 0;
     const profit = formData.desiredProfit || 0;
@@ -42,6 +45,22 @@ export function PricingTab({ formData, setFormData }: ProductFormTabProps) {
       selectedMaterialIds: newIds,
       costPrice: newCostSum > 0 ? newCostSum : undefined,
       price: followSuggested(prev.price, newCostSum, pkg, profit)
+    }));
+  };
+
+  const setUsage = (materialId: string, rawQty: string) => {
+    const qty = rawQty === '' ? 0 : Math.max(0, Number(rawQty.replace(',', '.')) || 0);
+    const others = (formData.materialUsage || []).filter(u => u.materialId !== materialId);
+    const usage: MaterialUsage[] = qty > 0 ? [...others, { materialId, qty }] : others;
+    const raw = (settings.rawMaterials || []).filter(m => (formData.selectedMaterialIds || []).includes(m.id)).reduce((s, m) => s + m.cost, 0);
+    const total = raw + usageCost(usage, stockMaterials);
+    const pkg = formData.packagingCost !== undefined ? formData.packagingCost : defaultPkg;
+    const profit = formData.desiredProfit || 0;
+    setFormData(prev => ({
+      ...prev,
+      materialUsage: usage,
+      costPrice: total > 0 ? Math.round(total * 100) / 100 : undefined,
+      price: followSuggested(prev.price, total, pkg, profit)
     }));
   };
 
@@ -99,6 +118,41 @@ export function PricingTab({ formData, setFormData }: ProductFormTabProps) {
 
   return (
     <>
+      {/* Materiais do Estoque */}
+      {stockMaterials.length > 0 && (
+        <div className="col-span-2 bg-emerald-50/50 border border-emerald-100 rounded-2xl p-4 space-y-3 shadow-2xs">
+          <div className="flex items-center gap-1.5 text-emerald-950">
+            <Tags size={16} className="text-emerald-600" />
+            <span className="text-xs font-black uppercase tracking-wider">Materiais do Estoque</span>
+          </div>
+          <p className="text-[10px] text-emerald-800">
+            Informe quanto de cada material este produto usa. O custo é somado automaticamente e o estoque baixa quando o pedido é pago.
+          </p>
+          <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+            {stockMaterials.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(mat => {
+              const used = (formData.materialUsage || []).find(u => u.materialId === mat.id);
+              return (
+                <div key={mat.id} className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-bold ${used ? 'bg-emerald-100/70 border-emerald-300' : 'bg-white border-gray-200'}`}>
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate text-gray-900">{mat.name}</p>
+                    <p className="text-[10px] font-semibold text-gray-500">R$ {formatBRL(materialUnitCost(mat))} por {String(mat.useUnit || 'un').toLowerCase()} · estoque {Number(mat.stock) || 0}</p>
+                  </div>
+                  <input
+                    type="number" min={0} step="any" inputMode="decimal"
+                    value={used?.qty ?? ''}
+                    onChange={e => setUsage(mat.id, e.target.value)}
+                    placeholder="0"
+                    aria-label={`Quantidade de ${mat.name}`}
+                    className="w-20 bg-white border border-gray-200 rounded-lg p-2 text-sm outline-none text-right shrink-0"
+                  />
+                  <span className="text-[10px] text-gray-500 w-10 shrink-0">{String(mat.useUnit || 'un').toLowerCase()}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Insumos */}
       {settings?.rawMaterials && settings.rawMaterials.length > 0 && (
         <div className="col-span-2 bg-purple-50/50 border border-purple-100 rounded-2xl p-4 space-y-3 shadow-2xs">

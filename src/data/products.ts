@@ -24,6 +24,8 @@ export interface Product {
   observation?: string;
   desiredProfit?: number;
   selectedMaterialIds?: string[];
+  /** Materiais do Estoque usados por unidade do produto (qty na unidade de uso do material). */
+  materialUsage?: { materialId: string; qty: number }[];
   selectedPackagingId?: string;
 }
 

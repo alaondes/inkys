@@ -8,6 +8,8 @@ import toast from 'react-hot-toast';
 import { useSettings } from '../../context/SettingsContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { syncOrderToAccounting } from '../utils/accountingSync';
+import { moveOrderStock } from '../utils/materialStock';
+import { useProducts } from '../../context/ProductContext';
 import { KanbanBoard } from '../components/KanbanBoard';
 import {
   PaymentStatus, ProductionStage, PRODUCTION_STAGES, PRODUCTION_STAGE_LABELS,
@@ -41,6 +43,8 @@ interface Order {
   paidAt?: string;
   // Set when the order is "encerrado": it leaves the active list and the Kanban, but keeps counting as revenue.
   closedAt?: string;
+  /** Já deu baixa no estoque dos materiais. */
+  stockDeducted?: boolean;
   /** Data combinada de entrega (AAAA-MM-DD). */
   deliveryDate?: string;
   trackingCode?: string;
@@ -81,6 +85,7 @@ interface OrdersProps {
 }
 
 export function Orders({ initialMode }: OrdersProps) {
+  const { products: productsList } = useProducts() as any;
   const navigate = useNavigate();
   const location = useLocation();
   const [orders, setOrders] = useState<Order[]>([]);
@@ -169,6 +174,7 @@ export function Orders({ initialMode }: OrdersProps) {
           paidAt: data.paidAt,
           closedAt: data.closedAt || undefined,
           deliveryDate: data.deliveryDate || '',
+          stockDeducted: !!data.stockDeducted,
           trackingCode: data.trackingCode,
           items: data.items || [],
           shippingInfo: data.shippingInfo || null,
@@ -336,6 +342,13 @@ export function Orders({ initialMode }: OrdersProps) {
       }
 
       await updateDoc(orderRef, updateData);
+
+      // Estoque de materiais: baixa quando o pedido é pago; devolve se deixou de estar pago
+      if (nowPaid && !selectedOrder.stockDeducted) {
+        moveOrderStock(selectedOrder, productsList, -1).then(n => { if (n > 0) toast.success('Estoque de materiais atualizado.'); }).catch(err => console.warn('Stock warning:', err));
+      } else if (!nowPaid && selectedOrder.stockDeducted) {
+        moveOrderStock(selectedOrder, productsList, 1).then(n => { if (n > 0) toast.success('Materiais devolvidos ao estoque.'); }).catch(err => console.warn('Stock warning:', err));
+      }
 
       // Contabilidade: lança Receita + CPV quando o pedido está pago; retira se deixou de estar pago
       if (nowPaid) {
