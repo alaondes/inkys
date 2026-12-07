@@ -190,7 +190,7 @@ export function AdminApp() {
         <Shield size={40} className="text-slate-400 mb-4" />
         <h1 className="text-lg font-black text-slate-800 mb-2">Acesso não liberado</h1>
         <p className="text-sm text-slate-500 max-w-sm mb-6">
-          Este e-mail não está cadastrado como usuário do painel. Peça ao administrador da loja para liberar o seu acesso em Usuários.
+          {auth.currentUser?.email ? <>O e-mail <b className="text-slate-700">{auth.currentUser.email}</b> não está cadastrado como usuário do painel. Entre com outra conta (Sair) ou peça ao administrador da loja para liberar este e-mail em Usuários.</> : "Este e-mail não está cadastrado como usuário do painel. Peça ao administrador da loja para liberar o seu acesso em Usuários."}
         </p>
         <div className="flex gap-3">
           <Link to="/" className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-600 border border-slate-200 rounded-xl hover:bg-white">Voltar à loja</Link>
