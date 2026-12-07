@@ -3,7 +3,8 @@ import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, deleteDoc, getDocs, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { formatPrice } from '../../data/products';
-import { Search, XCircle, FileText, Printer, CheckCircle, Trash2 } from 'lucide-react';
+import { Search, XCircle, FileText, Printer, CheckCircle, Trash2, Users, ShoppingBag, TrendingUp, Wallet } from 'lucide-react';
+import { PageHeader, StatCard, StatGrid, EmptyState } from '../components/ui';
 import toast from 'react-hot-toast';
 import { useSettings } from '../../context/SettingsContext';
 
@@ -164,11 +165,20 @@ export function Customers() {
 
   const filtered = customers.filter(c => c.name?.toLowerCase().includes(search.toLowerCase()) || c.email?.includes(search.toLowerCase()) || c.phone?.includes(search));
 
+  const totalOrders = customers.reduce((n, c) => n + (c.orderCount || 0), 0);
+  const totalSold = customers.reduce((n, c) => n + (c.totalSpent || 0), 0);
+  const avgTicket = totalOrders > 0 ? totalSold / totalOrders : 0;
+
   return (
     <div className="space-y-4 lg:space-y-6">
-      <div className="hidden lg:flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h2 className="text-2xl font-bold uppercase tracking-widest">Clientes</h2>
-      </div>
+      <PageHeader icon={Users} title="Clientes" subtitle="Quem já comprou na sua loja e quanto cada cliente gastou." />
+
+      <StatGrid>
+        <StatCard icon={Users} tone="blue" label="Clientes" value={customers.length} />
+        <StatCard icon={ShoppingBag} tone="violet" label="Pedidos" value={totalOrders} />
+        <StatCard icon={TrendingUp} tone="amber" label="Ticket médio" value={formatPrice(avgTicket)} />
+        <StatCard icon={Wallet} tone="green" label="Total vendido" value={formatPrice(totalSold)} />
+      </StatGrid>
 
       <div className="bg-white border border-slate-200/80 px-3.5 py-3 lg:p-4 rounded-2xl flex items-center gap-2.5 lg:gap-3">
         <Search className="text-gray-400 shrink-0" size={18} />
@@ -215,16 +225,16 @@ export function Customers() {
           </button>
         ))}
         {filtered.length === 0 && (
-          <p className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center text-slate-400 text-sm">Nenhum cliente encontrado.</p>
+          <EmptyState icon={Users} title="Nenhum cliente encontrado" text={search ? "Tente buscar por outro nome, e-mail ou telefone." : "Os clientes aparecem aqui assim que fizerem o primeiro pedido."} />
         )}
       </div>
 
       {/* Computer: table */}
-      <div className="hidden lg:block bg-white rounded-2xl overflow-hidden border border-gray-200">
+      <div className="hidden lg:block bg-white rounded-3xl overflow-hidden border border-slate-200/70">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[700px]">
             <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-widest text-gray-500">
+              <tr className="border-b border-slate-200/70 bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500">
                 <th className="p-4 font-bold">Cliente</th>
                 <th className="p-4 font-bold">Contato</th>
                 <th className="p-4 font-bold text-center">Pedidos</th>

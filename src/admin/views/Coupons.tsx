@@ -2,7 +2,8 @@ import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
-import { Plus, Trash2, Edit2 } from 'lucide-react';
+import { Plus, Trash2, Edit2, Ticket, CheckCircle2, PauseCircle } from 'lucide-react';
+import { PageHeader, StatCard, StatGrid, EmptyState } from '../components/ui';
 import { formatPrice } from '../../data/products';
 import toast from 'react-hot-toast';
 
@@ -72,12 +73,22 @@ export function Coupons() {
 
   return (
     <div className="space-y-4 lg:space-y-6">
-      <div className="flex justify-between items-center gap-3">
-        <h2 className="hidden lg:block text-2xl font-bold uppercase tracking-widest">Cupons de Desconto</h2>
+      <PageHeader
+        icon={Ticket}
+        title="Cupons de Desconto"
+        subtitle="Crie códigos de desconto para seus clientes usarem na compra."
+        actions={
         <button onClick={() => { setEditingId(null); setFormData({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0 }); setIsModalOpen(true); }} className="w-full lg:w-auto justify-center bg-[var(--color-primary)] text-white px-4 py-3 lg:py-2 rounded-2xl lg:rounded-lg font-bold text-sm uppercase tracking-wider hover:brightness-110 flex items-center gap-2">
           <Plus size={18} /> Novo Cupom
         </button>
-      </div>
+        }
+      />
+
+      <StatGrid>
+        <StatCard icon={Ticket} tone="violet" label="Cupons" value={coupons.length} />
+        <StatCard icon={CheckCircle2} tone="green" label="Ativos" value={coupons.filter(c => c.active).length} />
+        <StatCard icon={PauseCircle} tone="slate" label="Inativos" value={coupons.filter(c => !c.active).length} />
+      </StatGrid>
 
       {/* Phone: one card per coupon */}
       <div className="lg:hidden space-y-2.5">
@@ -107,16 +118,16 @@ export function Coupons() {
           </div>
         ))}
         {coupons.length === 0 && (
-          <p className="bg-white rounded-3xl border border-slate-200/70 p-8 text-center text-slate-400 text-sm">Nenhum cupom cadastrado.</p>
+          <EmptyState icon={Ticket} title="Nenhum cupom cadastrado" text="Crie o primeiro cupom para oferecer descontos na loja." />
         )}
       </div>
 
       {/* Computer: table */}
-      <div className="hidden lg:block bg-white rounded-2xl overflow-hidden border border-gray-200">
+      <div className="hidden lg:block bg-white rounded-3xl overflow-hidden border border-slate-200/70">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[600px]">
             <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-widest text-gray-500">
+              <tr className="border-b border-slate-200/70 bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500">
                 <th className="p-4 font-bold">Código</th>
                 <th className="p-4 font-bold">Desconto</th>
                 <th className="p-4 font-bold">Min. Compra</th>
