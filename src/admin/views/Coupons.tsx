@@ -7,10 +7,18 @@ import { PageHeader, StatCard, StatGrid, EmptyState } from '../components/ui';
 import { formatPrice } from '../../data/products';
 import toast from 'react-hot-toast';
 
+const isExpired = (c: any) => !!c.expiresAt && new Date(c.expiresAt + 'T23:59:59') < new Date();
+const isExhausted = (c: any) => !!c.maxUses && (c.usedCount || 0) >= c.maxUses;
+const couponState = (c: any) => !c.active ? { label: 'Inativo', cls: 'bg-gray-100 text-gray-500' }
+  : isExpired(c) ? { label: 'Expirado', cls: 'bg-amber-100 text-amber-700' }
+  : isExhausted(c) ? { label: 'Esgotado', cls: 'bg-amber-100 text-amber-700' }
+  : { label: 'Ativo', cls: 'bg-green-100 text-green-700' };
+const usageText = (c: any) => `${c.usedCount || 0}${c.maxUses ? '/' + c.maxUses : ''} uso(s)${c.expiresAt ? ' · até ' + c.expiresAt.split('-').reverse().join('/') : ''}`;
+
 export function Coupons() {
   const [coupons, setCoupons] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [formData, setFormData] = useState({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0 });
+  const [formData, setFormData] = useState({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0, maxUses: 0, expiresAt: '' });
   const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,11 +36,25 @@ export function Coupons() {
         type: formData.type,
         value: formData.value,
         active: formData.active,
-        minPurchase: formData.minPurchase
+        minPurchase: formData.minPurchase,
+        maxUses: Math.max(0, Math.floor(formData.maxUses || 0)),
+        expiresAt: formData.expiresAt || ''
       };
 
       if (!dataToSave.code) {
         toast.error('O código do cupom é obrigatório.', { id: loadToast });
+        return;
+      }
+      if (!(dataToSave.value > 0)) {
+        toast.error('Informe um valor de desconto maior que zero.', { id: loadToast });
+        return;
+      }
+      if (dataToSave.type === 'percentage' && dataToSave.value > 100) {
+        toast.error('A porcentagem não pode passar de 100%.', { id: loadToast });
+        return;
+      }
+      if (!editingId && coupons.some(c => String(c.code).toUpperCase() === dataToSave.code)) {
+        toast.error('Já existe um cupom com esse código.', { id: loadToast });
         return;
       }
 
@@ -45,7 +67,7 @@ export function Coupons() {
       }
       setIsModalOpen(false);
       setEditingId(null);
-      setFormData({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0 });
+      setFormData({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0, maxUses: 0, expiresAt: '' });
     } catch (e: any) {
       console.error(e);
       toast.error('Erro ao salvar cupom: ' + (e.message || 'Erro desconhecido'), { id: loadToast });
@@ -53,7 +75,7 @@ export function Coupons() {
   };
 
   const handleEdit = (c: any) => {
-    setFormData({ code: c.code, type: c.type, value: c.value, active: c.active, minPurchase: c.minPurchase || 0 });
+    setFormData({ code: c.code, type: c.type, value: c.value, active: c.active, minPurchase: c.minPurchase || 0, maxUses: c.maxUses || 0, expiresAt: c.expiresAt || '' });
     setEditingId(c.id);
     setIsModalOpen(true);
   };
@@ -78,7 +100,7 @@ export function Coupons() {
         title="Cupons de Desconto"
         subtitle="Crie códigos de desconto para seus clientes usarem na compra."
         actions={
-        <button onClick={() => { setEditingId(null); setFormData({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0 }); setIsModalOpen(true); }} className="w-full lg:w-auto justify-center bg-[var(--color-primary)] text-white px-4 py-3 lg:py-2 rounded-2xl lg:rounded-lg font-bold text-sm uppercase tracking-wider hover:brightness-110 flex items-center gap-2">
+        <button onClick={() => { setEditingId(null); setFormData({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0, maxUses: 0, expiresAt: '' }); setIsModalOpen(true); }} className="w-full lg:w-auto justify-center bg-[var(--color-primary)] text-white px-4 py-3 lg:py-2 rounded-2xl lg:rounded-lg font-bold text-sm uppercase tracking-wider hover:brightness-110 flex items-center gap-2">
           <Plus size={18} /> Novo Cupom
         </button>
         }
@@ -102,9 +124,10 @@ export function Coupons() {
                   {' · '}
                   {c.minPurchase ? `mínimo ${formatPrice(c.minPurchase)}` : 'sem mínimo'}
                 </span>
+                <span className="block text-[11px] text-slate-400 font-medium">{usageText(c)}</span>
               </button>
-              <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold ${c.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                {c.active ? 'Ativo' : 'Inativo'}
+              <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold ${couponState(c).cls}`}>
+                {couponState(c).label}
               </span>
             </div>
             <div className="flex gap-2 mt-3">
@@ -131,6 +154,7 @@ export function Coupons() {
                 <th className="p-4 font-bold">Código</th>
                 <th className="p-4 font-bold">Desconto</th>
                 <th className="p-4 font-bold">Min. Compra</th>
+                <th className="p-4 font-bold">Usos / Validade</th>
                 <th className="p-4 font-bold">Status</th>
                 <th className="p-4 font-bold text-right">Ações</th>
               </tr>
@@ -141,9 +165,10 @@ export function Coupons() {
                   <td className="p-4 font-bold text-gray-900">{c.code}</td>
                   <td className="p-4 text-gray-500">{c.type === 'percentage' ? `${c.value}%` : formatPrice(c.value)}</td>
                   <td className="p-4 text-gray-500">{c.minPurchase ? formatPrice(c.minPurchase) : 'Sem mínimo'}</td>
+                  <td className="p-4 text-gray-500 text-sm">{usageText(c)}</td>
                   <td className="p-4">
-                    <span className={`px-2 py-1 rounded text-xs font-bold ${c.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                      {c.active ? 'Ativo' : 'Inativo'}
+                    <span className={`px-2 py-1 rounded text-xs font-bold ${couponState(c).cls}`}>
+                      {couponState(c).label}
                     </span>
                   </td>
                   <td className="p-4 text-right space-x-2">
@@ -153,7 +178,7 @@ export function Coupons() {
                 </tr>
               ))}
               {coupons.length === 0 && (
-                <tr><td colSpan={5} className="p-8 text-center text-gray-500">Nenhum cupom cadastrado.</td></tr>
+                <tr><td colSpan={6} className="p-8 text-center text-gray-500">Nenhum cupom cadastrado.</td></tr>
               )}
             </tbody>
           </table>
@@ -185,6 +210,16 @@ export function Coupons() {
               <div>
                 <label className="text-[10px] uppercase font-bold text-gray-500">Valor Mínimo de Compra (R$ 0 = Sem mínimo)</label>
                 <input type="number" min="0" value={formData.minPurchase || ''} onChange={e => setFormData({...formData, minPurchase: parseFloat(e.target.value) || 0})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" />
+              </div>
+              <div className="flex gap-4">
+                <div className="flex-1">
+                  <label className="text-[10px] uppercase font-bold text-gray-500">Limite de usos (0 = ilimitado)</label>
+                  <input type="number" min="0" step="1" value={formData.maxUses || ''} onChange={e => setFormData({...formData, maxUses: parseInt(e.target.value) || 0})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" />
+                </div>
+                <div className="flex-1">
+                  <label className="text-[10px] uppercase font-bold text-gray-500">Válido até (opcional)</label>
+                  <input type="date" value={formData.expiresAt} onChange={e => setFormData({...formData, expiresAt: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" />
+                </div>
               </div>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={formData.active} onChange={e => setFormData({...formData, active: e.target.checked})} className="accent-[var(--color-primary)] w-4 h-4" />

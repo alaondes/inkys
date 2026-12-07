@@ -11,6 +11,7 @@ export interface CheckoutData {
   phone: string;
   paymentMethod: string;
   coupon?: string;
+  couponId?: string;
   couponDiscount?: number;
   cep?: string;
   street?: string;

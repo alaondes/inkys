@@ -2,7 +2,7 @@ import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import React, { useState, useEffect } from 'react';
 import { Eye, Truck, CheckCircle, Clock, XCircle, Search, ExternalLink, FileText, Printer, User, Calendar, MapPin, Trash2, ClipboardList, MessageCircle, Download, Edit2, CreditCard, LayoutGrid, List, Archive, ArchiveRestore } from 'lucide-react';
 import { formatPrice } from '../../data/products';
-import { db } from '../../lib/firebase';
+import { db, auth } from '../../lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { useSettings } from '../../context/SettingsContext';
@@ -374,22 +374,16 @@ export function Orders({ initialMode }: OrdersProps) {
         const customerEmail = selectedOrder.email || selectedOrder.shippingInfo?.email || '';
         
         if (statusKey && customerEmail) {
-          fetch('/api/email/status-update', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              order: {
-                id: selectedOrder.id,
-                customer: selectedOrder.customer,
-                total: selectedOrder.total
-              },
-              customerEmail,
-              status: statusKey,
-              trackingCode: localTracking
-            }),
-          }).catch(err => console.error("Error triggering status update email:", err));
+          // The server checks the login token and sends to the e-mail saved on the order.
+          (async () => {
+            const token = await auth.currentUser?.getIdToken();
+            if (!token) return;
+            await fetch('/api/email/status-update', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+              body: JSON.stringify({ orderId: selectedOrder.id, status: statusKey, trackingCode: localTracking })
+            });
+          })().catch(err => console.error("Error triggering status update email:", err));
         }
       }
 

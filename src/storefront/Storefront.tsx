@@ -216,7 +216,7 @@ export function Storefront() {
     
     const toast = (await import('react-hot-toast')).default;
     const { db } = await import('../lib/firebase');
-    const { collection, addDoc, setDoc, doc, writeBatch, increment, serverTimestamp } = await import('firebase/firestore');
+    const { collection, addDoc, setDoc, updateDoc, doc, writeBatch, increment, serverTimestamp } = await import('firebase/firestore');
 
     try {
       const updatedCart = [...cart];
@@ -373,6 +373,11 @@ export function Storefront() {
         // Firestore will queue them and sync when online.
         setDoc(doc(db, 'orders', orderId), orderData).catch(e => console.error("Error saving order:", e));
         
+        if (data.couponId) {
+          updateDoc(doc(db, 'coupons', String(data.couponId)), { usedCount: increment(1) })
+            .catch(e => console.warn("Coupon use not counted:", e?.message));
+        }
+
         const identifier = data.email?.toLowerCase().trim() || data.phone?.trim() || data.name?.trim();
         if (identifier) {
           const cId = identifier.replace(/\//g, '_');
@@ -390,10 +395,7 @@ export function Storefront() {
         fetch('/api/email/order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            order: { ...orderData, date: new Date().toISOString(), id: orderId },
-            customerEmail: data.email
-          })
+          body: JSON.stringify({ orderId })
         }).catch(err => console.error("Error triggering email:", err));
         
       } catch (dbError: any) {

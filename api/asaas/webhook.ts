@@ -7,24 +7,11 @@
 //   FIREBASE_SERVICE_ACCOUNT (required) the service-account JSON from Firebase (or the same JSON in base64)
 //   ASAAS_WEBHOOK_TOKEN      (recommended) the "token de autenticação" typed in the Asaas webhook settings
 
-import { initializeApp, cert, getApps } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getDb } from '../_lib/admin';
+import { mailConfigured, sendStatusEmail } from '../_lib/mail';
 
-const PROJECT_ID = 'inkys-1ce80';
-const DATABASE_ID = 'ai-studio-inkyscatlogo-4cbfc1a5-15ef-4f8c-8f9d-c3d7b22d0d15';
 const PAID_EVENTS = ['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'];
 const PAID_STATUSES = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'];
-
-function getDb() {
-  if (getApps().length === 0) {
-    const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
-    if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT não configurada na Vercel');
-    const json = raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
-    const serviceAccount = JSON.parse(json);
-    initializeApp({ credential: cert(serviceAccount), projectId: serviceAccount.project_id || PROJECT_ID });
-  }
-  return getFirestore(getApps()[0], DATABASE_ID);
-}
 
 // Same estimate the admin panel uses (src/admin/utils/accountingSync.ts → calculateOrderCPV).
 function calculateOrderCPV(items: any[] = []) {
@@ -192,18 +179,9 @@ export default async function handler(req: any, res: any) {
     console.log(`Pedido ${orderId} marcado como Pago pelo Asaas (cobrança ${paymentId}).`);
 
     // 5. "Payment confirmed" e-mail to the customer (works once GMAIL_USER / GMAIL_PASS are set).
-    const customerEmail = order.email || order.shippingInfo?.email;
-    if (customerEmail && process.env.GMAIL_USER && process.env.GMAIL_PASS && req.headers.host) {
+    if ((order.email || order.shippingInfo?.email) && mailConfigured()) {
       try {
-        await fetch(`https://${req.headers.host}/api/email/status-update`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            order: { id: orderId, customer: order.customer, total },
-            customerEmail,
-            status: 'paid'
-          })
-        });
+        await sendStatusEmail({ ...order, total }, String(orderId), 'paid');
       } catch (e) {
         console.warn('E-mail de pagamento não enviado:', e);
       }

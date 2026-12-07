@@ -156,6 +156,16 @@ export function CheckoutPage({
         return;
       }
       
+      if (c.expiresAt && new Date(c.expiresAt + 'T23:59:59') < new Date()) {
+        toast.error('Este cupom expirou.');
+        return;
+      }
+
+      if (c.maxUses && (c.usedCount || 0) >= c.maxUses) {
+        toast.error('Este cupom já atingiu o limite de usos.');
+        return;
+      }
+
       if (c.minPurchase && cartTotal < c.minPurchase) {
         toast.error(`Este cupom exige compra mínima de R$ ${c.minPurchase.toFixed(2).replace('.', ',')}`);
         return;
@@ -189,7 +199,7 @@ export function CheckoutPage({
 
   const cartTotalWithDiscount = appliedCoupon 
     ? (appliedCoupon.type === 'percentage' 
-        ? cartTotal * (1 - appliedCoupon.value / 100) 
+        ? cartTotal * (1 - Math.min(100, Math.max(0, appliedCoupon.value)) / 100) 
         : Math.max(0, cartTotal - appliedCoupon.value))
     : cartTotal;
 
@@ -250,6 +260,7 @@ export function CheckoutPage({
         shippingOption: selectedShipping,
         shippingCost: selectedShipping?.price || 0,
         coupon: appliedCoupon ? appliedCoupon.code : undefined,
+        couponId: appliedCoupon ? appliedCoupon.id : undefined,
         couponDiscount: cartTotal - cartTotalWithDiscount
       });
     } catch (error) {

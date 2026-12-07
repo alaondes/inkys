@@ -78,6 +78,9 @@ service cloud.firestore {
     match /coupons/{couponId} {
       allow read: if true;
       allow write: if hasPermission('coupons');
+      // The shop may only count one more use (usedCount + 1), never change anything else.
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount']) &&
+        request.resource.data.usedCount == resource.data.get('usedCount', 0) + 1;
     }
 
     // Collection: config
