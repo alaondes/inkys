@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Edit2, Trash2, X, ChevronUp, ChevronDown, Tags, CheckCircle } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, ChevronUp, ChevronDown, Tags, CheckCircle, Check } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { confirmDialog } from '../../../lib/confirmDialog';
 import { useProducts } from '../../../context/ProductContext';
@@ -25,6 +25,9 @@ export function CategoriesModal({ onClose }: { onClose: () => void }) {
   const { settings, updateSettings } = useSettings();
   const groupInputRef = React.useRef<HTMLInputElement>(null);
   const categoryInputRef = React.useRef<HTMLInputElement>(null);
+
+  const [editingIdx, setEditingIdx] = React.useState<number | null>(null);
+  const [draftName, setDraftName] = React.useState('');
 
   const categories = settings.categories || [];
   const categoryGroups: CategoryGroups = settings.categoryGroups || {};
@@ -56,17 +59,26 @@ export function CategoriesModal({ onClose }: { onClose: () => void }) {
     updateSettings({ categories: cats });
   };
 
-  const renameCategory = (idx: number, cat: string) => {
-    const newName = prompt(`Editar categoria "${cat}":`, cat);
-    if (!newName || !newName.trim() || newName.trim() === cat) return;
+  const startRename = (idx: number, cat: string) => {
+    setEditingIdx(idx);
+    setDraftName(cat);
+  };
 
-    const newCat = newName.trim();
+  const cancelRename = () => setEditingIdx(null);
+
+  const renameCategory = (idx: number, cat: string) => {
+    const newCat = draftName.trim();
+    if (!newCat || newCat === cat) {
+      cancelRename();
+      return;
+    }
     if (settings.categories?.includes(newCat)) {
       toast.error('Esta categoria já existe!');
       return;
     }
     const cats = [...categories];
     cats[idx] = newCat;
+    cancelRename();
 
     // Update group reference if it exists
     const newGroups = { ...categoryGroups };
@@ -172,7 +184,20 @@ export function CategoriesModal({ onClose }: { onClose: () => void }) {
               return (
                 <div key={idx} className="flex flex-col bg-gray-50 p-3 rounded-lg border border-gray-100 gap-2 hover:border-gray-200 transition-all">
                   <div className="flex justify-between items-center gap-2">
-                    <span className="text-sm font-medium text-gray-900 flex-1 truncate">{cat}</span>
+                    {editingIdx === idx ? (
+                      <input
+                        autoFocus
+                        value={draftName}
+                        onChange={e => setDraftName(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') { e.preventDefault(); renameCategory(idx, cat); }
+                          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelRename(); }
+                        }}
+                        className="flex-1 min-w-0 bg-white border border-blue-300 rounded p-1 text-sm outline-none focus:border-blue-500"
+                      />
+                    ) : (
+                      <span className="text-sm font-medium text-gray-900 flex-1 truncate">{cat}</span>
+                    )}
 
                     <div className="flex items-center gap-1 shrink-0">
                       <button
@@ -195,14 +220,35 @@ export function CategoriesModal({ onClose }: { onClose: () => void }) {
                         <ChevronDown size={16} />
                       </button>
                       <div className="w-px h-4 bg-gray-200 mx-1"></div>
-                      <button
-                        type="button"
-                        onClick={() => renameCategory(idx, cat)}
-                        className="text-blue-500 hover:text-blue-700 hover:bg-blue-50 p-1.5 rounded-md transition-all cursor-pointer"
-                        title="Editar categoria"
-                      >
-                        <Edit2 size={16} />
-                      </button>
+                      {editingIdx === idx ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => renameCategory(idx, cat)}
+                            className="text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 p-1.5 rounded-md transition-all cursor-pointer"
+                            title="Salvar nome"
+                          >
+                            <Check size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelRename}
+                            className="text-gray-500 hover:text-gray-800 hover:bg-gray-100 p-1.5 rounded-md transition-all cursor-pointer"
+                            title="Cancelar"
+                          >
+                            <X size={16} />
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => startRename(idx, cat)}
+                          className="text-blue-500 hover:text-blue-700 hover:bg-blue-50 p-1.5 rounded-md transition-all cursor-pointer"
+                          title="Editar categoria"
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => deleteCategory(cat)}
