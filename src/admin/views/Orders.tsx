@@ -185,15 +185,13 @@ export function Orders({ initialMode }: OrdersProps) {
       ordersData.sort((a, b) => b._rawDate.getTime() - a._rawDate.getTime());
       setOrders(ordersData);
       
-      // Update selected order if it's currently open
-      if (selectedOrder) {
-        const updated = ordersData.find(o => o.id === selectedOrder.id);
-        if (updated) setSelectedOrder(updated);
-      }
+      // Refresh the open order with its latest data. The functional update reads the CURRENT selection,
+      // so a modal that was just closed (Encerrar, Salvar e Sair, X) is not reopened by a late snapshot.
+      setSelectedOrder(prev => (prev ? ordersData.find(o => o.id === prev.id) ?? prev : null));
     }, (e) => { console.warn("Firestore snapshot warning:", e.message); });
 
     return () => unsubscribe();
-  }, [selectedOrder?.id]);
+  }, []);
 
   const filteredOrders = orders.filter(o => {
     // Closed ("encerrados") orders only show in their own filter; everywhere else (list and Kanban) they are hidden.
