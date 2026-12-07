@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../lib/confirmDialog';
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
@@ -562,7 +563,7 @@ Agradecemos pela confiança e preferência!`);
   // Convert Quote into a Payment Receipt directly
   const handleConvertQuoteToReceipt = async (savedDoc: any, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!window.confirm(`Deseja converter o Orçamento de ${savedDoc.customerName} em um Recibo faturado?`)) {
+    if (!await confirmDialog(`Deseja converter o Orçamento de ${savedDoc.customerName} em um Recibo faturado?`)) {
       return;
     }
 
@@ -590,7 +591,7 @@ Agradecemos pela confiança e preferência!`);
   // Delete saved document from database
   const handleDeleteSavedDoc = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!window.confirm('Tem certeza que deseja remover este documento do histórico?')) {
+    if (!await confirmDialog('Tem certeza que deseja remover este documento do histórico?')) {
       return;
     }
 
@@ -684,7 +685,7 @@ Agradecemos pela confiança e preferência!`);
   const handleShare = async (platform: 'whatsapp' | 'email' | 'copy') => {
     let docId = selectedSavedDocId;
     if (!docId) {
-      const confirmSave = window.confirm('Deseja salvar o documento no histórico para gerar o link de visualização automática?');
+      const confirmSave = await confirmDialog('Deseja salvar o documento no histórico para gerar o link de visualização automática?');
       if (!confirmSave) return;
       
       const savedId = await handleSaveDocument();

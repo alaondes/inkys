@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -57,7 +58,7 @@ export function Coupons() {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Tem certeza de que deseja excluir este cupom?')) {
+    if (await confirmDialog('Tem certeza de que deseja excluir este cupom?')) {
       const loadToast = toast.loading('Excluindo cupom...');
       try {
         await deleteDoc(doc(db, 'coupons', id));

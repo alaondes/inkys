@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../lib/confirmDialog';
 import { useSettings } from '../../context/SettingsContext';
 import { AvulsoSkuManager } from "../components/AvulsoSkuManager";
 import React, { useState, useEffect } from 'react';
@@ -207,7 +208,7 @@ export function Avulsos() {
   };
 
   const handleDelete = async (id: string) => {
-    if (window.confirm('Tem certeza que deseja excluir este produto avulso?')) {
+    if (await confirmDialog('Tem certeza que deseja excluir este produto avulso?')) {
       try {
         await deleteDoc(doc(db, 'avulso_products', id));
         toast.success('Produto excluído com sucesso!');
@@ -821,8 +822,8 @@ export function Avulsos() {
                     <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl group">
                       <span className="font-bold text-sm text-slate-700">{cat}</span>
                       <button 
-                        onClick={() => {
-                          if (window.confirm(`Excluir categoria "${cat}"?`)) {
+                        onClick={async () => {
+                          if (await confirmDialog(`Excluir categoria "${cat}"?`)) {
                             const newCats = (settings.avulsosCategories || []).filter(c => c !== cat);
                             updateSettings({ avulsosCategories: newCats });
                           }

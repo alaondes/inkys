@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState } from 'react';
 import { X, Plus, Edit2, Trash2, CheckCircle, Barcode, Loader2, Play } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
@@ -78,7 +79,7 @@ export function SkuPatternManager({ onClose, products, onProductsUpdated }: SkuP
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Deseja excluir este padrão?')) return;
+    if (!await confirmDialog('Deseja excluir este padrão?')) return;
     const newPatterns = patterns.filter(p => p.id !== id);
     await updateSettings({ skuPatterns: newPatterns });
   };

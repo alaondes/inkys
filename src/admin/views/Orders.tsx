@@ -221,7 +221,7 @@ export function Orders({ initialMode }: OrdersProps) {
   });
 
   const handleExportCSV = () => {
-    if (filteredOrders.length === 0) return alert('Nenhum pedido para exportar.');
+    if (filteredOrders.length === 0) { toast.error('Nenhum pedido para exportar.'); return; }
     
     let csvContent = "data:text/csv;charset=utf-8,";
     csvContent += "ID,Cliente,Data,Status,Total,Rastreio\n";

@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState, useEffect } from 'react';
 import { 
   FileText, Search, Plus, CheckCircle2, XCircle, Clock, Copy, Printer, 
@@ -106,7 +107,7 @@ export function Quotes() {
 
   // 1-Click Convert Quote to Active Order
   const handleConvertToOrder = async (quote: Quote) => {
-    if (!window.confirm(`Deseja APROVAR o orçamento #${quote.id.slice(0, 8)} e enviá-lo direto para os PEDIDOS DE PRODUÇÃO?`)) {
+    if (!await confirmDialog(`Deseja APROVAR o orçamento #${quote.id.slice(0, 8)} e enviá-lo direto para os PEDIDOS DE PRODUÇÃO?`)) {
       return;
     }
 

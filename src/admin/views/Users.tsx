@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { sendPasswordResetEmail } from 'firebase/auth';
@@ -233,7 +234,7 @@ export function UsersView() {
   };
 
   const handleDelete = async (user: AdminUser) => {
-    if (window.confirm(`Tem certeza de que deseja excluir o usuário ${user.name}?`)) {
+    if (await confirmDialog(`Tem certeza de que deseja excluir o usuário ${user.name}?`)) {
       try {
         await deleteDoc(doc(db, 'admin_users', user.id));
         toast.success("Usuário excluído com sucesso!");

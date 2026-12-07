@@ -1002,7 +1002,7 @@ export function AdminSettings() {
                           if (!file) return;
                           
                           if (file.size > 200 * 1024) {
-                            alert('A imagem deve ter no máximo 200KB.');
+                            toast.error('A imagem deve ter no máximo 200KB.');
                             return;
                           }
                           

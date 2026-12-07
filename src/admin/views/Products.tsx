@@ -1,3 +1,4 @@
+import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState, useRef } from 'react';
 import { Plus, Search, Edit2, Trash2, X, PlusCircle, MinusCircle, ChevronUp, ChevronDown, Bold, Italic, AlignLeft, Tags, CheckCircle, Loader2, Barcode, Calculator, Sparkles, TrendingUp, DollarSign, Info, PieChart, Receipt, Package, Building2, LayoutGrid, List, Image as ImageIcon, RefreshCw, Lock } from 'lucide-react';
 import { doc, writeBatch } from 'firebase/firestore';
@@ -307,7 +308,7 @@ export function Products() {
   };
 
   const handleRecalculatePrices = async () => {
-    if (!window.confirm("Deseja realmente recalcular o preço de todos os produtos cadastrados? Os preços serão corrigidos com base nas regras financeiras atuais (sem a taxa de rateio de custos fixos, caso o faturamento mensal seja muito baixo). Isso atualizará todos os preços incorretos automaticamente.")) {
+    if (!await confirmDialog("Deseja realmente recalcular o preço de todos os produtos cadastrados? Os preços serão corrigidos com base nas regras financeiras atuais (sem a taxa de rateio de custos fixos, caso o faturamento mensal seja muito baixo). Isso atualizará todos os preços incorretos automaticamente.")) {
       return;
     }
     
@@ -800,8 +801,8 @@ export function Products() {
       return;
     }
 
-    const confirm = window.confirm(`Deseja recalcular e aplicar o preço de venda sugerido para todos os ${localProducts.length} produtos da loja com base nas regras ativas de precificação?`);
-    if (!confirm) return;
+    const ok = await confirmDialog(`Deseja recalcular e aplicar o preço de venda sugerido para todos os ${localProducts.length} produtos da loja com base nas regras ativas de precificação?`);
+    if (!ok) return;
 
     const loadToast = toast.loading('Recalculando preços com base na precificação fixa...');
     try {
@@ -2506,8 +2507,8 @@ export function Products() {
                           </button>
                           <button 
                             type="button"
-                            onClick={() => {
-                              if (confirm(`Tem certeza de que deseja excluir a categoria "${cat}"?`)) {
+                            onClick={async () => {
+                              if (await confirmDialog(`Tem certeza de que deseja excluir a categoria "${cat}"?`)) {
                                 const newGroups = { ...(settings.categoryGroups || {}) };
                                 Object.keys(newGroups).forEach(g => {
                                   newGroups[g] = newGroups[g].filter(c => c !== cat);
