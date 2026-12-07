@@ -1,9 +1,9 @@
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import React, { useState, useEffect } from 'react';
-import { Eye, Truck, CheckCircle, Clock, XCircle, Search, ExternalLink, FileText, Printer, User, Calendar, MapPin, Trash2, ClipboardList, MessageCircle, Download, Edit2, CreditCard, LayoutGrid, List } from 'lucide-react';
+import { Eye, Truck, CheckCircle, Clock, XCircle, Search, ExternalLink, FileText, Printer, User, Calendar, MapPin, Trash2, ClipboardList, MessageCircle, Download, Edit2, CreditCard, LayoutGrid, List, Archive, ArchiveRestore } from 'lucide-react';
 import { formatPrice } from '../../data/products';
 import { db } from '../../lib/firebase';
-import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc, deleteField } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { useSettings } from '../../context/SettingsContext';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -39,6 +39,8 @@ interface Order {
   status: OrderStatus;
   productionStage: ProductionStage;
   paidAt?: string;
+  // Set when the order is "encerrado": it leaves the active list and the Kanban, but keeps counting as revenue.
+  closedAt?: string;
   trackingCode?: string;
   items: OrderItem[];
   shippingInfo?: any;
@@ -103,7 +105,7 @@ export function Orders({ initialMode }: OrdersProps) {
     if (viewMode === 'kanban') setStatusFilter('Todos');
   }, [viewMode]);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'Todos'>('Todos');
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'Todos' | 'Encerrados'>('Todos');
   const [dateFilter, setDateFilter] = useState<'Todos' | 'Hoje' | 'EstaSemana' | 'EsteMes'>('Todos');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showReceiptPreview, setShowReceiptPreview] = useState(false);
@@ -161,6 +163,7 @@ export function Orders({ initialMode }: OrdersProps) {
           status: getPaymentStatus(data.status),
           productionStage: getProductionStage(data),
           paidAt: data.paidAt,
+          closedAt: data.closedAt || undefined,
           trackingCode: data.trackingCode,
           items: data.items || [],
           shippingInfo: data.shippingInfo || null,
@@ -193,6 +196,9 @@ export function Orders({ initialMode }: OrdersProps) {
   }, [selectedOrder?.id]);
 
   const filteredOrders = orders.filter(o => {
+    // Closed ("encerrados") orders only show in their own filter; everywhere else (list and Kanban) they are hidden.
+    if (statusFilter === 'Encerrados' ? !o.closedAt : !!o.closedAt) return false;
+
     // Separate Orçamentos (Quotes) from active Production Orders by default
     if (statusFilter === 'Todos' && o.status === 'Orçamento') {
       return false;
@@ -201,7 +207,7 @@ export function Orders({ initialMode }: OrdersProps) {
     const matchesSearch = o.id.toLowerCase().includes(search.toLowerCase()) || 
       o.customer.toLowerCase().includes(search.toLowerCase());
     
-    const matchesStatus = statusFilter === 'Todos' || o.status === statusFilter;
+    const matchesStatus = statusFilter === 'Todos' || statusFilter === 'Encerrados' || o.status === statusFilter;
 
     let matchesDate = true;
     if (dateFilter !== 'Todos') {
@@ -245,6 +251,29 @@ export function Orders({ initialMode }: OrdersProps) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  // A finished order can be closed so it leaves the active list and the Kanban.
+  // Only `closedAt` changes: payment and production stage stay as they are, so Resumo and Contabilidade keep counting it.
+  const canClose = (o: Order) =>
+    !o.closedAt && (o.status === 'Cancelado' || (isPaidStatus(o.status) && o.productionStage === 'Entregue'));
+
+  const handleSetClosed = async (closed: boolean) => {
+    if (!selectedOrder) return;
+    setIsSaving(true);
+    try {
+      await updateDoc(doc(db, 'orders', selectedOrder.id), {
+        closedAt: closed ? new Date().toISOString() : deleteField(),
+        updatedAt: new Date().toISOString()
+      });
+      toast.success(closed ? 'Pedido encerrado. Ele está no filtro "Encerrados".' : 'Pedido reaberto.');
+      if (closed) setSelectedOrder(null);
+    } catch (error) {
+      console.error('Error closing order:', error);
+      toast.error(closed ? 'Erro ao encerrar o pedido.' : 'Erro ao reabrir o pedido.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleDelete = async () => {
@@ -436,15 +465,20 @@ export function Orders({ initialMode }: OrdersProps) {
     'Cancelado': 'Cancelado',
     'Orçamento': 'Orçamento',
   };
-  const STATUS_CHIPS: { value: OrderStatus | 'Todos'; label: string }[] = [
+  const STATUS_CHIPS: { value: OrderStatus | 'Todos' | 'Encerrados'; label: string }[] = [
     { value: 'Todos', label: 'Todos' },
     { value: 'Pendente', label: 'A receber' },
     { value: 'Pago', label: 'Pagos' },
     { value: 'Enviado', label: 'Enviados' },
     { value: 'Orçamento', label: 'Orçamentos' },
     { value: 'Cancelado', label: 'Cancelados' },
+    { value: 'Encerrados', label: 'Encerrados' },
   ];
-  const countByStatus = (s: OrderStatus | 'Todos') => s === 'Todos' ? orders.length : orders.filter(o => o.status === s).length;
+  const countByStatus = (s: OrderStatus | 'Todos' | 'Encerrados') => {
+    if (s === 'Encerrados') return orders.filter(o => !!o.closedAt).length;
+    const open = orders.filter(o => !o.closedAt);
+    return s === 'Todos' ? open.length : open.filter(o => o.status === s).length;
+  };
 
   return (
     <div className="space-y-4 lg:space-y-6">
@@ -990,6 +1024,26 @@ export function Orders({ initialMode }: OrdersProps) {
                       <Trash2 size={16} /> Excluir Pedido
                     </button>
                   )
+                )}
+                {selectedOrder.closedAt ? (
+                  <button
+                    onClick={() => handleSetClosed(false)}
+                    disabled={isSaving}
+                    className="px-4 py-2 text-sm font-bold uppercase tracking-wider text-blue-600 hover:bg-blue-50 hover:text-blue-700 rounded-xl transition-colors flex items-center gap-2 disabled:opacity-50"
+                  >
+                    <ArchiveRestore size={16} /> Reabrir Pedido
+                  </button>
+                ) : selectedOrder.status !== 'Orçamento' && selectedOrder.status !== 'Pendente' && (
+                  <button
+                    onClick={() => handleSetClosed(true)}
+                    disabled={isSaving || !canClose(selectedOrder)}
+                    title={canClose(selectedOrder)
+                      ? 'Tira o pedido da lista de ativos e do Kanban. O faturamento continua contando.'
+                      : 'Para encerrar: o pedido precisa estar Pago ou Enviado e na etapa "Entregue" (salve antes), ou estar Cancelado.'}
+                    className="px-4 py-2 text-sm font-bold uppercase tracking-wider text-emerald-700 hover:bg-emerald-50 rounded-xl transition-colors flex items-center gap-2 disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <Archive size={16} /> Encerrar Pedido
+                  </button>
                 )}
                 {selectedOrder.status === 'Orçamento' && (
                   <button
