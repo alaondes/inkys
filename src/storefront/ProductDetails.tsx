@@ -1,4 +1,4 @@
-import { convertGoogleDriveUrl } from '../lib/urlUtils';
+import { convertGoogleDriveUrl, smallImageUrl } from '../lib/urlUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Product, formatPrice } from '../data/products';
@@ -307,7 +307,7 @@ export function ProductDetails({ product, onBack, onAddToCart }: ProductDetailsP
                     }`}
                   >
                     <img 
-                      src={convertGoogleDriveUrl(img)} 
+                      src={smallImageUrl(img)} 
                       alt={`Thumbnail ${idx + 1}`} 
                       className="w-full h-full object-cover mix-blend-multiply" 
                       referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop' }}

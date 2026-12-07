@@ -1,4 +1,4 @@
-import { convertGoogleDriveUrl } from '../lib/urlUtils';
+import { convertGoogleDriveUrl, smallImageUrl } from '../lib/urlUtils';
 import React, { useState, useEffect } from 'react';
 import { ShoppingCart, Search, Menu, MessageCircle, CreditCard, Truck, ShieldCheck, User, Star, Heart, Gift, X, Plus, Minus, ChevronDown, ChevronRight, Mail, Clock, FileText } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -512,7 +512,7 @@ export function Storefront() {
                 ) : (
                   cart.map(item => (
                     <div key={item.cartItemId} className="flex gap-4 border-b border-gray-50 pb-4">
-                      <img src={convertGoogleDriveUrl(item.image)} alt={item.name} className="w-20 h-20 object-cover rounded-md" referrerPolicy="no-referrer" />
+                      <img src={smallImageUrl(item.image)} alt={item.name} className="w-20 h-20 object-cover rounded-md" referrerPolicy="no-referrer" />
                       <div className="flex-1">
                         <h4 className="font-bold text-sm text-gray-800 line-clamp-2">{item.name}</h4>
                         {item.selectedColor && <p className="text-xs text-gray-500 mt-1">Cor: {item.selectedColor}</p>}

@@ -4,6 +4,7 @@ import { ShoppingCart, ChevronLeft, ChevronRight, Star, Share2 } from 'lucide-re
 import { motion, AnimatePresence } from 'motion/react';
 import { useSettings } from '../context/SettingsContext';
 import { toast } from 'react-hot-toast';
+import { smallImageUrl } from '../lib/urlUtils';
 
 interface ProductCardProps {
   key?: React.Key;
@@ -85,8 +86,11 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              src={images[currentImageIndex] || undefined} 
-              alt={product.name} 
+              src={smallImageUrl(images[currentImageIndex]) || undefined}
+              alt={product.name}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover mix-blend-multiply"
             />
           )}
