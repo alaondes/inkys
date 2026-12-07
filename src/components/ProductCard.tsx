@@ -73,9 +73,9 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
   };
 
   return (
-    <div className="flex flex-col items-center group bg-white border border-gray-100 rounded-2xl p-4 sm:p-5 hover:shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:-translate-y-1 transition-all duration-300 h-full w-full overflow-hidden">
+    <div className="flex flex-col items-center group bg-white border border-amber-100 rounded-3xl p-4 sm:p-5 shadow-[0_1px_8px_rgba(15,23,42,0.04)] hover:shadow-[0_10px_30px_rgba(250,204,21,0.18)] hover:-translate-y-1 transition-all duration-300 h-full w-full overflow-hidden">
       <div 
-        className="aspect-square bg-gray-50 mb-3 sm:mb-4 relative w-full overflow-hidden cursor-pointer group/image rounded-xl shrink-0"
+        className="aspect-square bg-gray-50 mb-3 sm:mb-4 relative w-full overflow-hidden cursor-pointer group/image rounded-2xl shrink-0"
         onClick={() => onAddToCart(product, selectedColor)}
       >
         <AnimatePresence mode="wait">
@@ -96,7 +96,7 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
           )}
         </AnimatePresence>
         
-        {product.compareAtPrice && product.compareAtPrice > product.price && (
+        {!!product.compareAtPrice && product.compareAtPrice > product.price && (
           <div className="absolute left-2 top-2 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-md z-20 uppercase tracking-wider flex items-center gap-1">
             <span>🔥</span>
             <span>{Math.round((1 - product.price / product.compareAtPrice) * 100)}% OFF</span>
@@ -155,7 +155,7 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
           </div>
           
           <div className="mb-3 w-full text-center flex flex-col items-center">
-            {product.compareAtPrice && product.compareAtPrice > product.price && (
+            {!!product.compareAtPrice && product.compareAtPrice > product.price && (
               <div className="flex items-center justify-center gap-1.5 mb-1">
                 <span className="text-[11px] sm:text-xs font-medium text-gray-400 line-through decoration-gray-300">
                   De {formatPrice(product.compareAtPrice)}
@@ -185,7 +185,7 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
             <button 
               onClick={() => product.stock !== undefined && product.stock <= 0 ? null : onAddToCart(product, selectedColor)}
               disabled={product.stock !== undefined && product.stock <= 0}
-              className={`w-full text-white py-2 sm:py-2.5 rounded-lg font-semibold text-xs sm:text-[13px] transition-all shadow-sm ${product.stock !== undefined && product.stock <= 0 ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-90 hover:shadow'}`}
+              className={`w-full text-white py-2.5 sm:py-3 rounded-full font-bold text-xs sm:text-[13px] transition-all shadow-sm ${product.stock !== undefined && product.stock <= 0 ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-90 hover:shadow'}`}
               style={{ backgroundColor: product.stock !== undefined && product.stock <= 0 ? '#9CA3AF' : settings.buyButtonColor }}
             >
               {product.stock !== undefined && product.stock <= 0 ? 'Esgotado' : 'Comprar agora'}

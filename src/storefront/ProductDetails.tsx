@@ -395,7 +395,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
             </div>
 
             <div className="mb-6">
-              {product.compareAtPrice && product.compareAtPrice > product.price && (
+              {!!product.compareAtPrice && product.compareAtPrice > product.price && (
                 <div className="flex items-center gap-2 mb-1.5">
                   <span className="text-sm sm:text-base font-medium text-gray-400 line-through decoration-gray-400">
                     De {formatPrice(product.compareAtPrice)}
