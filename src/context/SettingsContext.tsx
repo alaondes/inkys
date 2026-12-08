@@ -221,6 +221,8 @@ interface SettingsContextType {
   settings: AppSettings;
   updateSettings: (newSettings: Partial<AppSettings>) => void;
   isLoading: boolean;
+  /** O painel liga isto para ler as configurações ao vivo (a loja usa o cache). */
+  enableLiveSettings: () => void;
 }
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
@@ -252,6 +254,10 @@ const getInitialSettings = (): AppSettings => {
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(getInitialSettings);
   const [isLoading, setIsLoading] = useState(true);
+  const [live, setLive] = useState(() => {
+    try { return window.location.pathname.startsWith('/admin'); } catch { return false; }
+  });
+  const enableLiveSettings = React.useCallback(() => setLive(true), []);
 
   useEffect(() => {
     const settingsRef = doc(db, 'config', 'settings');
@@ -261,8 +267,12 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }, 10000);
 
     let hasAttemptedInit = false;
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
 
-    const unsubscribe = onSnapshot(settingsRef, (docSnap) => {
+    const attachLive = () => {
+    if (cancelled) return;
+    unsubscribe = onSnapshot(settingsRef, (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data() as AppSettings;
         let needsCleanup = false;
@@ -334,12 +344,40 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       // Already fell back to local storage defaults.
       setIsLoading(false);
     });
+    };
+
+    if (live) {
+      attachLive();
+    } else {
+      // Loja pública: lê as configurações do cache da Vercel (quase nenhuma leitura no Firestore).
+      (async () => {
+        try {
+          const r = await fetch('/api/catalog');
+          if (!r.ok) throw new Error('catalog ' + r.status);
+          const data = await r.json();
+          if (!data.settings || typeof data.settings !== 'object') throw new Error('sem configurações');
+          if (cancelled) return;
+          const merged = {
+            ...defaultSettings,
+            ...data.settings,
+            pricingRules: { ...defaultPricingRules, ...(data.settings.pricingRules || {}) }
+          } as AppSettings;
+          setSettings(merged);
+          try { localStorage.setItem('inkys-settings', JSON.stringify(merged)); } catch { /* ignore */ }
+          clearTimeout(timeoutId);
+          setIsLoading(false);
+        } catch {
+          attachLive();
+        }
+      })();
+    }
 
     return () => {
+      cancelled = true;
       clearTimeout(timeoutId);
-      unsubscribe();
+      unsubscribe?.();
     };
-  }, []);
+  }, [live]);
 
   const updateSettings = async (newSettings: Partial<AppSettings>) => {
     // Optimistic local update
@@ -366,7 +404,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <SettingsContext.Provider value={{ settings, updateSettings, isLoading }}>
+    <SettingsContext.Provider value={{ settings, updateSettings, isLoading, enableLiveSettings }}>
       {children}
     </SettingsContext.Provider>
   );

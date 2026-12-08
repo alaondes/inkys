@@ -80,6 +80,8 @@ export function AdminApp() {
   // The store uses a cached catalog; inside the panel products must update live.
   const { enableLiveProducts } = useProducts();
   useEffect(() => { enableLiveProducts(); }, [enableLiveProducts]);
+  const { enableLiveSettings } = useSettings();
+  useEffect(() => { enableLiveSettings(); }, [enableLiveSettings]);
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => { setFlyout(null); }, [location.pathname, location.search]);

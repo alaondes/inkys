@@ -11,7 +11,7 @@
 
 const PROJECT_ID = 'inkys-1ce80';
 const DATABASE_ID = 'ai-studio-inkyscatlogo-4cbfc1a5-15ef-4f8c-8f9d-c3d7b22d0d15';
-const CACHE_SECONDS = 600;
+const CACHE_SECONDS = 300;
 const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents`;
 
 // Firestore REST returns typed values ({ stringValue: 'x' }); turn them back into plain JSON.
@@ -60,10 +60,17 @@ export default async function handler(req: any, res: any) {
       return String(a.id).localeCompare(String(b.id));
     });
 
+    // Configurações da loja (banners, cores, menu…): também em cache, para visitantes não lerem o Firestore.
+    let settings: any = null;
+    try {
+      const sr = await fetch(`${BASE}/config/settings`);
+      if (sr.ok) { const sd: any = await sr.json(); settings = decodeFields(sd.fields || {}); }
+    } catch { /* sem configurações: a loja usa o que já tem guardado */ }
+
     // s-maxage: Vercel's edge serves the same answer for CACHE_SECONDS.
     // stale-while-revalidate: after that it still answers instantly while fetching a fresh copy.
     res.setHeader('Cache-Control', `public, max-age=60, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=86400`);
-    res.status(200).json({ products, generatedAt: new Date().toISOString() });
+    res.status(200).json({ products, settings, generatedAt: new Date().toISOString() });
   } catch (err: any) {
     console.error('catalog error', err);
     // Short cache on errors so a quota problem doesn't get stuck at the edge for long.
