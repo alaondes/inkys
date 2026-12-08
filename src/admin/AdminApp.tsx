@@ -46,12 +46,15 @@ import { CalculationWizardModal } from './components/CalculationWizardModal';
 import { QuickExpenseModal } from './components/QuickExpenseModal';
 import { FloatingActionButton } from './components/FloatingActionButton';
 import { AlertsBell } from './components/AlertsBell';
+import { unlockAlertSound, playNewOrderSound, showUnseenBadge } from './utils/newOrderAlert';
+import toast from 'react-hot-toast';
 
 export function AdminApp() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [userRole, setUserRole] = useState<'admin' | 'vendedor' | null>(null);
+  const [unseenOrders, setUnseenOrders] = useState(0);
   const [userPermissions, setUserPermissions] = useState<Record<string, boolean> | null>(null);
   const [loadingPermissions, setLoadingPermissions] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
@@ -170,11 +173,39 @@ export function AdminApp() {
   useEffect(() => {
     if (!isAuthenticated || !userPermissions?.orders) return;
     const q = query(collection(db, 'orders'), where('status', 'in', ['Pendente', 'Pago']));
+    let known: Set<string> | null = null;
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setPendingCount(snapshot.docs.length);
+      // Compra nova: depois da primeira leitura, qualquer pedido que ainda não existia na lista.
+      if (known === null) {
+        known = new Set(snapshot.docs.map(d => d.id));
+        return;
+      }
+      const fresh = snapshot.docChanges().filter(c => c.type === 'added' && !known!.has(c.doc.id) && !c.doc.metadata.hasPendingWrites);
+      snapshot.docs.forEach(d => known!.add(d.id));
+      if (fresh.length > 0) {
+        playNewOrderSound();
+        fresh.forEach(c => {
+          const o: any = c.doc.data();
+          const total = Number(o.total) || 0;
+          toast(`🛒 Nova compra! ${o.customer || 'Cliente'} · R$ ${total.toFixed(2).replace('.', ',')}`, { duration: 10000, position: 'top-center' });
+        });
+        setUnseenOrders(n => n + fresh.length);
+      }
     }, (e) => { console.warn("Firestore snapshot warning:", e.message); });
     return () => unsubscribe();
   }, [isAuthenticated, userPermissions]);
+
+  // Libera o som no primeiro toque; zera o contador quando a pessoa volta ao painel ou abre Pedidos.
+  useEffect(() => {
+    const unlock = () => unlockAlertSound();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    const seen = () => { if (document.visibilityState === 'visible') setUnseenOrders(0); };
+    document.addEventListener('visibilitychange', seen);
+    return () => { window.removeEventListener('pointerdown', unlock); document.removeEventListener('visibilitychange', seen); };
+  }, []);
+  useEffect(() => { if (location.pathname.startsWith('/admin/orders')) setUnseenOrders(0); }, [location.pathname]);
+  useEffect(() => { showUnseenBadge(unseenOrders); }, [unseenOrders]);
 
   const handleLogout = async () => {
     await signOut(auth);
