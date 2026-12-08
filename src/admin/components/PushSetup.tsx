@@ -19,8 +19,9 @@ async function authHeaders() {
 
 async function getPublicKey(): Promise<string | null> {
   try {
-    const j = await (await fetch('/api/push/subscribe')).json();
-    return j?.enabled ? j.publicKey : null;
+    const j = await (await fetch('/api/push/subscribe', { cache: 'no-store' })).json();
+    // Remove o nome da variável/aspas/espaços caso tenham sido colados junto com a chave.
+    return j?.enabled ? String(j.publicKey || '').trim().replace(/^[A-Z_]+s*=s*/, '').replace(/^["']|["']$/g, '').trim() : null;
   } catch { return null; }
 }
 
