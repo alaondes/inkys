@@ -674,14 +674,6 @@ export function Storefront() {
                           ))}
                         </div>
                       ))}
-                      {themesOfType('Outros').length > 0 && (
-                        <div className="flex flex-col gap-2 mt-2">
-                          <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Outros</span>
-                          {themesOfType('Outros').map(({ theme }) => (
-                            <button key={theme} onClick={() => { setSearchParams({ category: theme }); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-600 pl-2 border-l-2 border-gray-200">{theme}</button>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   </div>
                   {/* Atalhos */}
@@ -876,16 +868,6 @@ export function Storefront() {
                   );
                 })}
 
-                {themesOfType('Outros').map(({ theme }) => (
-                  <button
-                    key={theme}
-                    onClick={() => setSearchParams({ category: theme })}
-                    className={`hover:opacity-100 transition-all uppercase py-1 border-b-2 shrink-0 ${!typeParam && categoryParam === theme ? 'opacity-100 font-extrabold' : 'opacity-70 border-transparent'}`}
-                    style={{ color: settings.navBarTextColor || 'inherit', borderColor: !typeParam && categoryParam === theme ? (settings.navBarTextColor || 'currentColor') : 'transparent' }}
-                  >
-                    {theme}
-                  </button>
-                ))}
                             </nav>
             </div>
           </div>
