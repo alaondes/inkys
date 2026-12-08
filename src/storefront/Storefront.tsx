@@ -424,6 +424,19 @@ export function Storefront() {
           }, { merge: true }).catch(e => console.error("Error saving customer:", e));
         }
         
+        // Aviso de nova compra no Telegram (não faz nada se não estiver configurado)
+        fetch('/api/notify/order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId,
+            customer: data.name,
+            total: finalTotal || 0,
+            payment: data.paymentMethod || '',
+            items: cleanItems.map((i: any) => ({ name: i.name, quantity: i.quantity }))
+          })
+        }).catch(() => {});
+
         // Trigger automatic email
         fetch('/api/email/order', {
           method: 'POST',
