@@ -949,7 +949,7 @@ export function Orders({ initialMode }: OrdersProps) {
                             <span className="text-gray-400 mt-0.5">💬</span>
                             <div>
                               <span className="text-gray-500 font-medium">Texto/Nome:</span>
-                              <p className="text-gray-800 font-semibold">{item.customText}</p>
+                              <p className="text-gray-800 font-semibold whitespace-pre-line break-words">{item.customText}</p>
                             </div>
                           </div>
                         )}

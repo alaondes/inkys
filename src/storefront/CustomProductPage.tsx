@@ -1,7 +1,7 @@
 import { convertGoogleDriveUrl, smallImageUrl } from '../lib/urlUtils';
 import React, { useState, useRef } from 'react';
 import { useSettings } from '../context/SettingsContext';
-import { Send, Image as ImageIcon, Paintbrush, ArrowLeft, Upload, X, Loader2, Download, FileText, ChevronRight, ChevronLeft, ShoppingCart, Share2 } from 'lucide-react';
+import { Image as ImageIcon, Paintbrush, ArrowLeft, Upload, X, Loader2, Download, FileText, ChevronRight, ShoppingCart, Share2, Music, Quote, Palette, Type, Check } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
 const getProductPlaceholderIcon = (name: string) => {
@@ -92,67 +92,114 @@ const getProductPlaceholderIcon = (name: string) => {
   );
 };
 
+const COLOR_CHIPS: { name: string; hex: string }[] = [
+  { name: 'Preto', hex: '#111827' }, { name: 'Branco', hex: '#ffffff' }, { name: 'Vermelho', hex: '#dc2626' },
+  { name: 'Rosa', hex: '#ec4899' }, { name: 'Azul', hex: '#2563eb' }, { name: 'Verde', hex: '#16a34a' },
+  { name: 'Amarelo', hex: '#facc15' }, { name: 'Roxo', hex: '#7c3aed' }, { name: 'Laranja', hex: '#f97316' }, { name: 'Dourado', hex: '#ca8a04' }
+];
+
+/** Miniatura do produto: se a imagem quebrar, mostra o ícone em vez do texto de erro. */
+function ProductThumb({ name, image, className }: { name: string; image?: string; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!image || failed) return <div className={`flex items-center justify-center ${className || ''}`}>{getProductPlaceholderIcon(name)}</div>;
+  return (
+    <img
+      src={convertGoogleDriveUrl(smallImageUrl(image) || image)}
+      alt={name}
+      className={`object-cover ${className || ''}`}
+      referrerPolicy="no-referrer"
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+const MAX_PHOTO_MB = 10;
+
 export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void, onAddToCart?: (product: any, color?: string, customData?: any, quantity?: number) => void }) {
   const { settings } = useSettings();
-  const customProducts = settings.customProducts && settings.customProducts.length > 0 
-    ? settings.customProducts 
+  const customProducts = settings.customProducts && settings.customProducts.length > 0
+    ? settings.customProducts
     : [{ name: 'Caneca', image: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&q=80&w=400' }];
-  
+
   const [productType, setProductType] = useState(customProducts[0].name);
+  const [phrase, setPhrase] = useState('');
+  const [personName, setPersonName] = useState('');
+  const [music, setMusic] = useState('');
+  const [colors, setColors] = useState<string[]>([]);
   const [description, setDescription] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [formError, setFormError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [formErrors, setFormErrors] = useState<{[key: string]: boolean}>({});
-
   const selectedProduct = customProducts.find(p => p.name === productType) || customProducts[0];
-  const guideText = selectedProduct.guideText || settings.customPageGuideText;
+  const guideText = (selectedProduct.guideText || settings.customPageGuideText || '').replace(/\n{3,}/g, '\n\n').trim();
   const guideImage = selectedProduct.guideImage || settings.customPageGuideImage;
   const unitPrice = selectedProduct.price || 0;
   const totalPrice = unitPrice * quantity;
   const pixDiscount = settings.pixDiscount || 0;
   const discountAmount = totalPrice * pixDiscount;
   const totalPixPrice = totalPrice - discountAmount;
+  const money = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+  const isMug = /caneca|copo|xícara/i.test(productType);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setImageFile(e.target.files[0]);
-    }
+  const filledCount = [imageFile, phrase.trim(), personName.trim(), music.trim(), colors.length, description.trim()].filter(Boolean).length;
+
+  const pickPhoto = (file?: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast.error('Envie uma imagem (JPG, PNG ou WebP). Para PDF ou AI, mande pelo WhatsApp.'); return; }
+    if (file.size > MAX_PHOTO_MB * 1024 * 1024) { toast.error(`A foto passa de ${MAX_PHOTO_MB} MB. Envie uma menor.`); return; }
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setImageFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
+    setFormError('');
   };
 
-  const handleAddToCart = async () => {
-    const errors: {[key: string]: boolean} = {};
-    if (!description.trim()) errors.description = true;
+  const removePhoto = () => {
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setImageFile(null);
+    setPhotoPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      toast.error('Por favor, descreva como imagina seu produto.');
-      
-      // Scroll to first error
-      setTimeout(() => {
-        const firstErrorEl = document.querySelector('.border-red-500');
-        if (firstErrorEl) {
-          firstErrorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 100);
+  const toggleColor = (name: string) => setColors(prev => prev.includes(name) ? prev.filter(c => c !== name) : [...prev, name].slice(0, 4));
+
+  const handleAddToCart = async () => {
+    if (filledCount === 0) {
+      setFormError('Conte pelo menos uma coisa: envie uma foto, escreva uma frase, cole uma música ou descreva a ideia.');
+      toast.error('Falta contar a sua ideia.');
+      document.getElementById('personalizar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
-
+    if (music.trim() && !/^https?:\/\//i.test(music.trim())) {
+      setFormError('O link da música precisa começar com http:// ou https:// (copie do Spotify ou do YouTube).');
+      document.getElementById('campo-musica')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    setFormError('');
     setIsUploading(true);
     let imageUrl = '';
-    
     if (imageFile) {
       try {
         const { resizeImage } = await import('../utils/image');
-        imageUrl = await resizeImage(imageFile, 800, 800);
+        imageUrl = await resizeImage(imageFile, 1000, 1000);
       } catch (error) {
-        console.error("Error uploading image:", error);
+        console.error('Error processing image:', error);
+        setIsUploading(false);
+        toast.error('Não consegui ler essa foto. Tente outra ou envie pelo WhatsApp.');
+        return;
       }
     }
-    
     setIsUploading(false);
+
+    const lines: string[] = [];
+    if (phrase.trim()) lines.push(`Frase: ${phrase.trim()}`);
+    if (personName.trim()) lines.push(`Nome/data: ${personName.trim()}`);
+    if (colors.length) lines.push(`Cores: ${colors.join(', ')}`);
+    if (description.trim()) lines.push(`Ideia/observações: ${description.trim()}`);
 
     if (onAddToCart) {
       const customProductObj = {
@@ -164,32 +211,27 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
         category: 'Personalizados',
         stock: 9999
       };
-      
-      onAddToCart(customProductObj, undefined, { text: description, image: imageUrl || undefined }, quantity);
-      toast.success(`${quantity}x ${productType} adicionado(s) ao carrinho com sucesso!`);
-      
-      // Reset form to allow adding another different product
-      setDescription('');
-      setImageFile(null);
-      setQuantity(1);
+      onAddToCart(customProductObj, undefined, {
+        text: lines.join('\n') || undefined,
+        music: music.trim() || undefined,
+        image: imageUrl || undefined
+      }, quantity);
+      toast.success(`${quantity}x ${productType} personalizado adicionado ao carrinho!`);
+      setPhrase(''); setPersonName(''); setMusic(''); setColors([]); setDescription(''); setQuantity(1);
+      removePhoto();
     }
   };
 
   const handleShare = async () => {
     const shareUrl = window.location.href;
     const shareText = `Olha o que eu achei na loja Inkys: ${productType}! Crie o seu item personalizado.`;
-    
     if (navigator.share) {
       try {
-        await navigator.share({
-          title: 'Inkys - Personalizados',
-          text: shareText,
-          url: shareUrl
-        });
+        await navigator.share({ title: 'Inkys - Personalizados', text: shareText, url: shareUrl });
       } catch (err) {
         if (err instanceof Error && err.name !== 'AbortError') {
-           navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
-           toast.success('Link copiado para a área de transferência!');
+          navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+          toast.success('Link copiado para a área de transferência!');
         }
       }
     } else {
@@ -198,359 +240,262 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
     }
   };
 
+  const inputCls = 'w-full bg-white border border-gray-200 focus:border-amber-400 focus:ring-4 focus:ring-amber-100 rounded-2xl px-4 py-3 text-sm text-gray-800 outline-none transition-all placeholder:text-gray-400';
+  const labelCls = 'flex items-center gap-1.5 text-xs font-extrabold text-gray-700 mb-1.5';
+  const hintCls = 'text-[11px] text-gray-400 mt-1.5';
+
   return (
-    <div className="min-h-screen bg-[#FDFDFD] font-sans pb-24" id="configurator-top">
-      {/* Header Minimalista */}
-      <div className="bg-white border-b border-gray-100 sticky top-0 z-40 shadow-sm/50">
-        <div className="max-w-[1200px] mx-auto px-4 py-4 flex items-center justify-between gap-4">
-          <button 
-            onClick={onBack}
-            className="flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors bg-gray-50 hover:bg-gray-100 px-4 py-2 rounded-full cursor-pointer"
-          >
+    <div className="min-h-screen bg-[#FDFDFD] font-sans pb-32 lg:pb-24" id="configurator-top">
+      <div className="bg-white border-b border-gray-100 sticky top-0 z-40">
+        <div className="max-w-[1200px] mx-auto px-4 py-3 flex items-center justify-between gap-4">
+          <button onClick={onBack} className="flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors bg-gray-50 hover:bg-gray-100 px-4 py-2 rounded-full cursor-pointer">
             <ArrowLeft size={16} /> Voltar para a loja
           </button>
-          
-          <button 
-            onClick={handleShare}
-            className="flex items-center gap-2 text-sm font-bold text-[var(--color-primary)] hover:text-purple-700 transition-colors bg-purple-50 hover:bg-purple-100 px-4 py-2 rounded-full cursor-pointer"
-          >
+          <button onClick={handleShare} className="flex items-center gap-2 text-sm font-bold text-amber-800 hover:text-amber-900 transition-colors bg-amber-50 hover:bg-amber-100 px-4 py-2 rounded-full cursor-pointer">
             <Share2 size={16} /> Compartilhar
           </button>
         </div>
       </div>
 
-      {/* Banner / Header Title Area */}
-      <div 
-        className="relative w-full max-w-[1200px] mx-auto mt-6 rounded-3xl overflow-hidden px-8 py-16 md:py-24 text-center shadow-sm"
-        style={{
-          background: `linear-gradient(135deg, ${settings.topBarColor || '#f6d365'} 0%, ${settings.buyButtonColor || '#fda085'} 100%)`
-        }}
-      >
-        <div className="relative z-10 text-white max-w-2xl mx-auto space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center mx-auto mb-6 shadow-inner border border-white/30">
-            <Paintbrush className="text-white" size={24} />
+      {/* Topo na cor da marca */}
+      <div className="relative w-full max-w-[1200px] mx-auto mt-4 md:mt-6 rounded-3xl overflow-hidden px-6 py-8 md:py-14 text-center bg-gradient-to-br from-yellow-300 via-amber-300 to-yellow-200 shadow-sm">
+        <div className="relative z-10 max-w-2xl mx-auto space-y-3">
+          <div className="w-11 h-11 rounded-2xl bg-white/60 backdrop-blur flex items-center justify-center mx-auto border border-white/70">
+            <Paintbrush className="text-amber-900" size={22} />
           </div>
-          <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-tight drop-shadow-sm">
-            Seu Produto, do Seu Jeito!
+          <h1 className="text-2xl md:text-5xl font-black tracking-tight leading-tight text-slate-900">
+            {settings.customPageTitle || 'Seu produto, do seu jeito!'}
           </h1>
-          <p className="text-white/90 text-sm md:text-base font-medium max-w-lg mx-auto leading-relaxed">
-            Faça um orçamento de canecas, azulejos, camisetas e muito mais com a sua cara, logo da sua empresa ou para presentear alguém especial.
+          <p className="text-slate-800/90 text-sm md:text-base font-medium max-w-xl mx-auto leading-relaxed">
+            {settings.customPageDescription && !/Faça um orçamento/i.test(settings.customPageDescription)
+              ? settings.customPageDescription
+              : 'Escolha o produto, conte a sua ideia e envie foto, frase ou música. A nossa equipe cria a arte e você aprova antes de imprimir.'}
           </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-[11px] md:text-xs font-bold text-slate-900">
+            {['1. Escolha', '2. Personalize', '3. Aprove a arte'].map(s => (
+              <span key={s} className="bg-white/70 border border-white px-3 py-1.5 rounded-full">{s}</span>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="max-w-[1200px] mx-auto px-4 mt-8">
-        <div className="flex flex-col lg:flex-row gap-8">
-          
-          {/* Left Column: Form Steps */}
-          <div className="flex-1 max-w-3xl">
+      <div className="max-w-[1200px] mx-auto px-4 mt-6 md:mt-8">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
+          <div className="flex-1 max-w-3xl space-y-5">
 
-            <div className="space-y-6">
-              {/* Step 1: Product Selection */}
-              <div className="bg-white border border-gray-100 rounded-3xl p-6 space-y-5 shadow-sm">
-                <div className="flex items-center justify-between border-b border-gray-50 pb-3">
-                  <h3 className="text-sm font-black text-gray-800 uppercase tracking-wider flex items-center gap-2.5">
-                    <span className="w-5 h-5 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] text-[10px] flex items-center justify-center font-black">1</span>
-                    Selecione o Produto para Personalizar
-                  </h3>
-                  <span className="text-[10px] font-bold text-gray-400 uppercase">Obrigatório</span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                  {customProducts.map((p) => (
-                    <div 
+            {/* 1. Produto */}
+            <section className="bg-white border border-gray-100 rounded-3xl p-5 md:p-6 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-gray-50 pb-3">
+                <h2 className="text-sm font-black text-gray-800 uppercase tracking-wider flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-[11px] flex items-center justify-center font-black">1</span>
+                  Escolha o produto
+                </h2>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {customProducts.map((p) => {
+                  const active = productType === p.name;
+                  return (
+                    <button
+                      type="button"
                       key={p.name}
                       onClick={() => setProductType(p.name)}
-                      className={`relative flex flex-col items-center justify-between p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                        productType === p.name 
-                          ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/5 shadow-md shadow-purple-100 scale-[1.02]' 
-                          : 'border-gray-100 hover:border-gray-300 hover:bg-gray-50'
-                      }`}
+                      aria-pressed={active}
+                      className={`relative flex flex-col items-center justify-between p-3 md:p-4 rounded-2xl border-2 transition-all text-center ${active ? 'border-amber-400 bg-amber-50/60 shadow-md' : 'border-gray-100 hover:border-gray-300 hover:bg-gray-50'}`}
                     >
-                      {productType === p.name && (
-                        <div className="absolute top-2 right-2 w-4 h-4 rounded-full bg-[var(--color-primary)] text-white flex items-center justify-center shadow-sm">
-                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                        </div>
+                      {active && (
+                        <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-amber-400 text-slate-900 flex items-center justify-center shadow-sm"><Check size={12} strokeWidth={3.5} /></span>
                       )}
-                      {p.image ? (
-                        <div className="w-20 h-20 rounded-xl overflow-hidden mb-3 shadow-inner border border-gray-100 bg-white">
-                          <img src={smallImageUrl(p.image)} alt={p.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                        </div>
-                      ) : (
-                        getProductPlaceholderIcon(p.name)
+                      <ProductThumb name={p.name} image={p.image} className="w-20 h-20 rounded-xl mb-2 border border-gray-100 bg-white overflow-hidden" />
+                      <span className={`font-bold text-sm ${active ? 'text-gray-900' : 'text-gray-600'}`}>{p.name}</span>
+                      {p.price !== undefined && p.price > 0 && (
+                        <span className="text-[11px] text-gray-500 mt-0.5 font-medium">a partir de {money(p.price)}</span>
                       )}
-                      <span className={`font-bold text-center text-sm ${productType === p.name ? 'text-gray-900' : 'text-gray-600'}`}>{p.name}</span>
-                      {p.price !== undefined && (
-                        <span className="text-[10px] text-gray-400 mt-1 font-medium">A partir de R$ {p.price.toFixed(2).replace('.', ',')}</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 2. Personalização */}
+            <section id="personalizar" className="bg-white border border-gray-100 rounded-3xl p-5 md:p-6 space-y-6 shadow-sm scroll-mt-20">
+              <div className="flex items-center justify-between border-b border-gray-50 pb-3">
+                <h2 className="text-sm font-black text-gray-800 uppercase tracking-wider flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-[11px] flex items-center justify-center font-black">2</span>
+                  Personalize
+                </h2>
+                <span className="text-[11px] font-bold text-gray-400">Preencha o que quiser</span>
               </div>
 
-              {/* Step 2: Idea Description & Files */}
-              <div className="bg-white border border-gray-100 rounded-3xl p-6 space-y-6 shadow-sm relative overflow-hidden">
-                <div className="flex items-center justify-between border-b border-gray-50 pb-3 relative z-10">
-                  <h3 className="text-sm font-black text-gray-800 uppercase tracking-wider flex items-center gap-2.5">
-                    <span className="w-5 h-5 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] text-[10px] flex items-center justify-center font-black">2</span>
-                    Como imagina o seu produto?
-                  </h3>
-                  <span className="text-[10px] font-bold text-gray-400 uppercase">Obrigatório</span>
-                </div>
-                
-                <div className="space-y-4 relative z-10">
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider ml-1">Descreva a sua ideia *</label>
-                    <textarea 
-                      required
-                      placeholder="Descreva detalhadamente a cor, tema, nome, frase ou logo que deseja estampar. Nossa equipe usará esta descrição para criar a arte perfeita."
-                      rows={4}
-                      value={description}
-                      onChange={(e) => {
-                        setDescription(e.target.value);
-                        if (formErrors.description) setFormErrors(prev => ({...prev, description: false}));
-                      }}
-                      className={`w-full bg-gray-50/50 border ${formErrors.description ? 'border-red-500 focus:ring-red-100' : 'border-gray-200 focus:border-[var(--color-primary)] focus:ring-purple-100'} rounded-2xl p-4 text-sm outline-none transition-all resize-none focus:bg-white focus:ring-4 shadow-sm`}
-                    />
-                    {formErrors.description && <p className="text-xs text-red-500 font-medium ml-1">Por favor, descreva sua ideia</p>}
-                  </div>
-
-                  {/* Informational Guidelines / Templates for the specific product */}
-                  {(guideText || guideImage || selectedProduct.templateFile) && (
-                    <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-5 space-y-4">
-                      
-                      {selectedProduct.templateFile && (
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 rounded-xl shadow-xs border border-blue-100">
-                          <div className="flex gap-3">
-                            <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-                              <FileText size={20} />
-                            </div>
-                            <div>
-                              <h4 className="font-bold text-sm text-gray-800 flex items-center gap-2">MOLDES / GABARITOS DE ARTE <span className="text-[9px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-black uppercase">MOLDES DISPONÍVEIS</span></h4>
-                              <p className="text-xs text-gray-500 mt-0.5 max-w-sm">
-                                Se você prefere criar sua própria arte, baixe os nossos moldes oficiais com as dimensões ideais de impressão.
-                              </p>
-                            </div>
-                          </div>
-                          
-                          <a 
-                            href={selectedProduct.templateFile} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="bg-[var(--color-primary)] text-white hover:brightness-110 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-2 whitespace-nowrap"
-                          >
-                            <Download size={16} /> BAIXAR
-                          </a>
-                        </div>
-                      )}
-
-                      <div className="flex gap-3 items-start">
-                        <div className="w-8 h-8 rounded-full bg-white text-blue-500 flex items-center justify-center shrink-0 shadow-sm border border-blue-100">
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>
-                        </div>
-                        <div>
-                          <h4 className="font-bold text-sm text-gray-800 mb-1">DICAS DE ENVIO DE ARQUIVOS</h4>
-                          {guideText && (
-                            <p className="text-xs text-blue-800 whitespace-pre-line leading-relaxed font-medium">
-                              {guideText}
-                            </p>
-                          )}
-                          {guideImage && (
-                            <img 
-                              src={convertGoogleDriveUrl(guideImage)} 
-                              alt="Guia de Medidas" 
-                              className="w-full max-h-48 object-contain rounded-xl mt-3 border border-blue-100/50 bg-white"
-                            referrerPolicy="no-referrer" />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  <input 
-                    type="file"
-                    ref={fileInputRef}
-                    className="hidden"
-                    accept="image/*"
-                    onChange={handleFileChange}
-                  />
-                  
-                  <div className="space-y-1.5 mt-6">
-                    <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider ml-1">Anexar Arte / Imagem (Opcional)</label>
-                    {!imageFile ? (
-                      <div 
-                        onClick={() => fileInputRef.current?.click()}
-                        className="w-full flex flex-col items-center justify-center gap-2 border-2 border-dashed border-gray-200 hover:border-[var(--color-primary)] rounded-2xl p-6 text-gray-500 hover:text-[var(--color-primary)] hover:bg-purple-50/10 transition-all cursor-pointer bg-gray-50/40 group"
-                      >
-                        <Upload size={22} className="text-gray-400 group-hover:text-[var(--color-primary)] transition-colors" />
-                        <span className="font-bold text-xs text-gray-700">Possui alguma arte, foto ou logotipo pronto?</span>
-                        <span className="text-[11px] text-gray-400">Clique aqui para anexar seu arquivo</span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between bg-purple-50/20 border border-purple-100 rounded-2xl p-4">
-                        <div className="flex items-center gap-3 overflow-hidden">
-                          <div className="w-10 h-10 rounded-xl bg-white border border-purple-100 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
-                            <ImageIcon className="text-[var(--color-primary)]" size={20} />
-                          </div>
-                          <div className="flex flex-col overflow-hidden text-left">
-                            <span className="text-sm font-bold text-gray-800 truncate">{imageFile.name}</span>
-                            <span className="text-xs text-gray-400">{(imageFile.size / 1024 / 1024).toFixed(2)} MB</span>
-                          </div>
-                        </div>
-                        <button 
-                          type="button"
-                          onClick={() => setImageFile(null)}
-                          className="text-gray-400 hover:text-red-500 p-2 hover:bg-red-50 rounded-xl transition-all"
-                        >
-                          <X size={18} />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-
-          {/* Right Column: Sticky Resumo / Preview Receipt */}
-          <div className="w-full lg:w-[320px] xl:w-[360px] flex-shrink-0">
-            <div className="lg:sticky lg:top-8 space-y-6">
-              
-              {/* Card de Visualização do Modelo */}
-              <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 flex flex-col items-center text-center">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-primary)] bg-purple-50 px-3 py-1 rounded-full mb-4">
-                  Visualização do Modelo
-                </span>
-                <div className="w-full aspect-square max-w-[200px] rounded-2xl overflow-hidden shadow-inner border border-gray-100 relative bg-gray-50 flex items-center justify-center mb-4 group">
-                  {(() => {
-                    const imgUrl = customProducts.find(p => p.name === productType)?.image || customProducts[0]?.image;
-                    if (!imgUrl) return <ImageIcon className="text-gray-300" size={48} />;
-                    return (
-                      <img 
-                        src={convertGoogleDriveUrl(imgUrl)} 
-                        alt={`Exemplo de ${productType}`} 
-                        className="w-full h-full object-cover transition-all duration-500 group-hover:scale-105"
-                        referrerPolicy="no-referrer"
-                      />
-                    );
-                  })()}
-                </div>
-                <h4 className="font-extrabold text-gray-800 text-lg leading-tight">{productType} Personalizado</h4>
-                <p className="text-[10px] text-gray-400 mt-1.5 uppercase tracking-wider font-bold">Imagem Ilustrativa</p>
-              </div>
-
-              {/* Recibo Didático de Orçamento */}
-              <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden relative">
-                {/* Paper fringe top decoration effect with small circles */}
-                <div className="absolute top-0 left-0 right-0 flex justify-between px-4 -translate-y-1/2">
-                  {[...Array(12)].map((_, i) => (
-                    <div key={i} className="w-2.5 h-2.5 bg-gray-50 rounded-full border-b border-gray-100"></div>
-                  ))}
-                </div>
-                
-                <div className="p-6 pt-8 space-y-5">
-                  <div className="text-center border-b border-dashed border-gray-150 pb-4">
-                    <h3 className="font-extrabold text-gray-800 text-sm uppercase tracking-wider">Resumo da Configuração</h3>
-                  </div>
-
-                  {/* Detalhes listados no recibo */}
-                  <div className="space-y-3 font-mono text-xs text-gray-600">
-                    <div className="flex justify-between">
-                      <span>Produto:</span>
-                      <span className="font-bold text-gray-900">{productType}</span>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5 mt-2">
-                       <label className="font-sans font-bold text-[10px] uppercase text-gray-400">Quantidade</label>
-                       <div className="flex border border-gray-200 rounded-lg overflow-hidden bg-white h-8 shadow-sm w-32">
-                         <button 
-                           type="button"
-                           onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                           className="w-10 flex items-center justify-center text-gray-500 hover:bg-gray-100 transition-colors"
-                         >
-                           -
-                         </button>
-                         <input 
-                           type="number"
-                           min="1"
-                           value={quantity}
-                           onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                           className="w-full bg-transparent text-center font-bold text-gray-800 outline-none appearance-none border-x border-gray-100"
-                         />
-                         <button 
-                           type="button"
-                           onClick={() => setQuantity(quantity + 1)}
-                           className="w-10 flex items-center justify-center text-gray-500 hover:bg-gray-100 transition-colors"
-                         >
-                           +
-                         </button>
-                       </div>
-                    </div>
-
-                    {unitPrice > 0 ? (
-                      <>
-                        <div className="flex justify-between mt-3">
-                          <span>Preço Unitário:</span>
-                          <span>R$ {unitPrice.toFixed(2).replace('.', ',')}</span>
-                        </div>
-                        <div className="border-t border-dashed border-gray-100 my-2"></div>
-                        <div className="flex justify-between text-sm">
-                          <span className="font-bold text-gray-800">Subtotal:</span>
-                          <span className="font-bold text-gray-900">R$ {totalPrice.toFixed(2).replace('.', ',')}</span>
-                        </div>
-                        {pixDiscount > 0 && (
-                          <div className="flex justify-between text-green-600">
-                            <span>Desconto PIX ({(pixDiscount * 100).toFixed(0)}%):</span>
-                            <span>- R$ {discountAmount.toFixed(2).replace('.', ',')}</span>
-                          </div>
-                        )}
-                        <div className="border-t-2 border-dashed border-gray-200 my-2"></div>
-                        <div className="flex flex-col items-end pt-1">
-                          <span className="text-[10px] text-gray-400 uppercase font-sans font-bold mb-1">Total Estimado</span>
-                          <span className="text-2xl font-black text-gray-900 tracking-tight">
-                            R$ {totalPrice.toFixed(2).replace('.', ',')}
-                          </span>
-                          {pixDiscount > 0 && (
-                            <span className="text-xs text-green-600 font-bold mt-1 font-sans">
-                              ou R$ {totalPixPrice.toFixed(2).replace('.', ',')} no PIX
-                            </span>
-                          )}
-                        </div>
-                      </>
-                    ) : (
-                      <div className="text-center py-4 bg-gray-50 rounded-xl text-gray-400 font-sans italic text-xs">
-                        Preço a combinar no WhatsApp
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-5 border-t border-gray-100">
-                  <button 
-                    onClick={handleAddToCart}
-                    disabled={isUploading}
-                    className="w-full bg-[var(--color-primary)] text-white rounded-xl p-4 font-bold text-base hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 shadow-md shadow-purple-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              {/* Foto */}
+              <div>
+                <span className={labelCls}><ImageIcon size={14} className="text-amber-600" /> Foto ou logo</span>
+                <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} />
+                {!imageFile ? (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => { e.preventDefault(); pickPhoto(e.dataTransfer.files?.[0]); }}
+                    className="w-full flex flex-col items-center justify-center gap-1.5 border-2 border-dashed border-gray-200 hover:border-amber-400 hover:bg-amber-50/40 rounded-2xl p-6 text-gray-500 transition-all"
                   >
-                    {isUploading ? (
-                      <>
-                        <Loader2 className="animate-spin" size={20} /> Adicionando...
-                      </>
-                    ) : (
-                      <>
-                        <ShoppingCart size={20} /> Adicionar ao Carrinho
-                      </>
-                    )}
+                    <Upload size={24} className="text-amber-500" />
+                    <span className="font-bold text-sm text-gray-700">Toque para enviar a sua foto</span>
+                    <span className="text-[11px] text-gray-400">JPG, PNG ou WebP até {MAX_PHOTO_MB} MB. Quanto maior a qualidade, melhor a impressão.</span>
                   </button>
-                  <p className="text-[10px] text-center text-gray-400 mt-3 px-2 font-medium leading-relaxed">
-                    Você poderá continuar comprando e concluir todos os pedidos de uma vez no carrinho.
-                  </p>
+                ) : (
+                  <div className="flex items-center gap-3 bg-amber-50/50 border border-amber-100 rounded-2xl p-3">
+                    {photoPreview && <img src={photoPreview} alt="Sua foto" className="w-20 h-20 rounded-xl object-cover border border-amber-100 bg-white shrink-0" />}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-bold text-gray-800 truncate">{imageFile.name}</p>
+                      <p className="text-xs text-gray-400">{(imageFile.size / 1024 / 1024).toFixed(2)} MB</p>
+                      <button type="button" onClick={() => fileInputRef.current?.click()} className="text-xs font-bold text-amber-700 hover:underline mt-1">Trocar foto</button>
+                    </div>
+                    <button type="button" onClick={removePhoto} aria-label="Remover foto" className="text-gray-400 hover:text-red-500 p-2 hover:bg-red-50 rounded-xl transition-all"><X size={18} /></button>
+                  </div>
+                )}
+              </div>
+
+              {/* Frase */}
+              <div>
+                <label htmlFor="campo-frase" className={labelCls}><Quote size={14} className="text-amber-600" /> Frase ou texto</label>
+                <textarea
+                  id="campo-frase" rows={2} maxLength={140} value={phrase} onChange={(e) => setPhrase(e.target.value)}
+                  placeholder="Ex.: Pai, você é o meu herói!"
+                  className={`${inputCls} resize-none`}
+                />
+                <p className={`${hintCls} text-right`}>{phrase.length}/140</p>
+              </div>
+
+              {/* Nome */}
+              <div>
+                <label htmlFor="campo-nome" className={labelCls}><Type size={14} className="text-amber-600" /> Nome ou data</label>
+                <input id="campo-nome" type="text" maxLength={60} value={personName} onChange={(e) => setPersonName(e.target.value)} placeholder="Ex.: João · 12/08/2026" className={inputCls} />
+              </div>
+
+              {/* Música */}
+              <div id="campo-musica">
+                <label htmlFor="campo-musica-input" className={labelCls}><Music size={14} className="text-amber-600" /> Música <span className="font-medium text-gray-400">(opcional)</span></label>
+                <input id="campo-musica-input" type="url" inputMode="url" value={music} onChange={(e) => setMusic(e.target.value)} placeholder="Cole o link do Spotify ou do YouTube" className={inputCls} />
+                <p className={hintCls}>{isMug ? 'Podemos gerar um código que toca a música ao ser escaneado com o celular.' : 'Usamos o link para criar a arte com a sua música.'}</p>
+              </div>
+
+              {/* Cores */}
+              <div>
+                <span className={labelCls}><Palette size={14} className="text-amber-600" /> Cores e tema <span className="font-medium text-gray-400">(até 4)</span></span>
+                <div className="flex flex-wrap gap-2">
+                  {COLOR_CHIPS.map(c => {
+                    const on = colors.includes(c.name);
+                    return (
+                      <button type="button" key={c.name} onClick={() => toggleColor(c.name)} aria-pressed={on}
+                        className={`flex items-center gap-1.5 pl-2 pr-3 py-1.5 rounded-full border text-xs font-bold transition-all ${on ? 'border-amber-400 bg-amber-50 text-gray-900' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
+                        <span className="w-4 h-4 rounded-full border border-gray-300" style={{ background: c.hex }} />
+                        {c.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Ideia livre */}
+              <div>
+                <label htmlFor="campo-ideia" className={labelCls}>Conte a sua ideia <span className="font-medium text-gray-400">(opcional)</span></label>
+                <textarea
+                  id="campo-ideia" rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Ex.: Quero a foto no centro, com moldura dourada e a frase embaixo. Presente de Dia dos Pais."
+                  className={`${inputCls} resize-y`}
+                />
+              </div>
+
+              {formError && <p role="alert" className="text-sm text-red-600 font-semibold bg-red-50 border border-red-100 rounded-xl px-4 py-3">{formError}</p>}
+
+              {(guideText || guideImage || selectedProduct.templateFile) && (
+                <details className="group bg-amber-50/50 border border-amber-100 rounded-2xl">
+                  <summary className="cursor-pointer list-none flex items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-gray-800">
+                    <span className="flex items-center gap-2"><FileText size={16} className="text-amber-600" /> Dicas, medidas e moldes</span>
+                    <ChevronRight size={16} className="text-gray-400 transition-transform group-open:rotate-90" />
+                  </summary>
+                  <div className="px-4 pb-4 space-y-3">
+                    {selectedProduct.templateFile && (
+                      <a href={selectedProduct.templateFile} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 bg-slate-900 text-white hover:bg-slate-800 px-4 py-2.5 rounded-xl text-xs font-bold transition-all">
+                        <Download size={16} /> Baixar molde de arte
+                      </a>
+                    )}
+                    {guideText && <p className="text-xs text-gray-700 whitespace-pre-line leading-relaxed">{guideText}</p>}
+                    {guideImage && <img src={convertGoogleDriveUrl(guideImage)} alt="Guia de medidas" className="w-full max-h-56 object-contain rounded-xl border border-amber-100 bg-white" referrerPolicy="no-referrer" />}
+                  </div>
+                </details>
+              )}
+            </section>
+          </div>
+
+          {/* Resumo */}
+          <aside className="w-full lg:w-[330px] xl:w-[360px] flex-shrink-0">
+            <div className="lg:sticky lg:top-24 space-y-5">
+              <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 flex flex-col items-center text-center">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-3 py-1 rounded-full mb-4">Seu pedido</span>
+                <div className="relative w-full aspect-square max-w-[180px] rounded-2xl overflow-hidden border border-gray-100 bg-gray-50 mb-3">
+                  <ProductThumb name={productType} image={selectedProduct.image} className="w-full h-full" />
+                  {photoPreview && <img src={photoPreview} alt="" className="absolute bottom-2 right-2 w-14 h-14 rounded-xl object-cover border-2 border-white shadow-md" />}
+                </div>
+                <h3 className="font-extrabold text-gray-800 text-lg leading-tight">{productType} personalizado</h3>
+                <ul className="mt-3 w-full text-left text-xs text-gray-600 space-y-1.5">
+                  {[
+                    [!!imageFile, 'Foto enviada'], [!!phrase.trim(), 'Frase escrita'], [!!personName.trim(), 'Nome ou data'],
+                    [!!music.trim(), 'Música escolhida'], [colors.length > 0, `Cores: ${colors.join(', ')}`], [!!description.trim(), 'Ideia descrita']
+                  ].filter(([on]) => on).map(([, label], i) => (
+                    <li key={i} className="flex items-center gap-2"><Check size={13} className="text-emerald-500 shrink-0" strokeWidth={3} /> <span className="truncate">{label as string}</span></li>
+                  ))}
+                  {filledCount === 0 && <li className="text-gray-400 italic">Nada preenchido ainda</li>}
+                </ul>
+              </div>
+
+              <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+                <div className="p-5 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Quantidade</span>
+                    <div className="flex border border-gray-200 rounded-xl overflow-hidden bg-white h-9 shadow-sm w-32">
+                      <button type="button" aria-label="Diminuir" onClick={() => setQuantity(Math.max(1, quantity - 1))} className="w-10 text-gray-500 hover:bg-gray-100">-</button>
+                      <input type="number" min={1} value={quantity} onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))} className="w-full bg-transparent text-center font-bold text-gray-800 outline-none appearance-none border-x border-gray-100" />
+                      <button type="button" aria-label="Aumentar" onClick={() => setQuantity(quantity + 1)} className="w-10 text-gray-500 hover:bg-gray-100">+</button>
+                    </div>
+                  </div>
+                  {unitPrice > 0 ? (
+                    <div className="space-y-1.5 text-sm">
+                      <div className="flex justify-between text-gray-600"><span>Preço unitário</span><span>{money(unitPrice)}</span></div>
+                      {pixDiscount > 0 && <div className="flex justify-between text-emerald-600"><span>Desconto PIX ({(pixDiscount * 100).toFixed(0)}%)</span><span>- {money(discountAmount)}</span></div>}
+                      <div className="flex justify-between items-end pt-2 border-t border-dashed border-gray-200">
+                        <span className="font-bold text-gray-800">Total</span>
+                        <span className="text-right">
+                          <span className="block text-2xl font-black text-gray-900 leading-none">{money(totalPrice)}</span>
+                          {pixDiscount > 0 && <span className="block text-xs text-emerald-600 font-bold mt-1">ou {money(totalPixPrice)} no PIX</span>}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-3 bg-gray-50 rounded-xl text-gray-500 text-xs font-medium">Preço combinado depois da arte pronta</div>
+                  )}
+                </div>
+                <div className="hidden lg:block p-5 pt-0">
+                  <button onClick={handleAddToCart} disabled={isUploading} className="w-full bg-slate-900 text-white rounded-2xl p-4 font-bold text-base hover:bg-slate-800 active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 shadow-md disabled:opacity-60">
+                    {isUploading ? <><Loader2 className="animate-spin" size={20} /> Adicionando...</> : <><ShoppingCart size={20} /> Adicionar ao carrinho</>}
+                  </button>
+                  <p className="text-[11px] text-center text-gray-400 mt-3 leading-relaxed">Você aprova a arte antes da produção. Pode continuar comprando e fechar tudo de uma vez no carrinho.</p>
                 </div>
               </div>
             </div>
-          </div>
-
+          </aside>
         </div>
+      </div>
+
+      {/* Barra fixa no celular */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-gray-200 px-4 py-3 flex items-center gap-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+        <div className="min-w-0">
+          <span className="block text-[11px] text-gray-500 font-bold">{quantity}x {productType}</span>
+          <span className="block text-lg font-black text-gray-900 leading-tight">{unitPrice > 0 ? money(totalPrice) : 'A combinar'}</span>
+        </div>
+        <button onClick={handleAddToCart} disabled={isUploading} className="ml-auto bg-slate-900 text-white rounded-2xl px-5 py-3.5 font-bold text-sm flex items-center gap-2 active:scale-[0.98] disabled:opacity-60">
+          {isUploading ? <Loader2 className="animate-spin" size={18} /> : <ShoppingCart size={18} />} Adicionar ao carrinho
+        </button>
       </div>
     </div>
   );

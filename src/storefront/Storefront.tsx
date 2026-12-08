@@ -159,7 +159,9 @@ export function Storefront() {
 
   const addToCart = (product: any, selectedColor?: string, selectedSize?: string, customData?: { text?: string, music?: string, image?: string }, initialQuantity: number = 1) => {
     // Generate unique ID based on customization to separate items
-    const customHash = customData ? btoa(JSON.stringify(customData)).slice(0, 10) : 'default';
+    // Identificador do item: pedidos personalizados diferentes do mesmo produto não podem se juntar (e btoa quebra com emoji).
+    const hashStr = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+    const customHash = customData ? hashStr(JSON.stringify(customData)) : 'default';
     const cartItemId = `${product.id}-${selectedColor || 'default'}-${selectedSize || 'default'}-${customHash}`;
     
     setCart(prev => {
@@ -587,7 +589,7 @@ export function Storefront() {
                       <div className="flex-1">
                         <h4 className="font-bold text-sm text-gray-800 line-clamp-2">{item.name}</h4>
                         {item.selectedColor && <p className="text-xs text-gray-500 mt-1">Cor: {item.selectedColor}</p>}
-                        {item.customText && <p className="text-xs text-gray-500 mt-1 italic line-clamp-1">Texto: "{item.customText}"</p>}
+                        {item.customText && <p className="text-xs text-gray-500 mt-1 whitespace-pre-line line-clamp-4 break-words">{item.customText}</p>}
                         {item.customMusic && <p className="text-xs text-blue-500 mt-1 line-clamp-1 truncate hover:underline"><a href={item.customMusic} target="_blank" rel="noreferrer">Música (Link)</a></p>}
                         {item.customImage && (
                           <div className="mt-2 flex items-center gap-2 border border-gray-100 p-1 rounded-md w-fit bg-gray-50">
