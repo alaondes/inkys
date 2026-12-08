@@ -115,6 +115,27 @@ function ProductThumb({ name, image, className }: { name: string; image?: string
 }
 
 const MAX_PHOTO_MB = 10;
+const MAX_READY_ART_MB = 25;
+
+/** Lê "204 x 97 mm" (ou 20,4 x 9,7 cm) e devolve a medida em milímetros. */
+function parseArtSize(text?: string): { w: number; h: number } | null {
+  if (!text) return null;
+  const m = text.replace(',', '.').match(/(d+(?:.d+)?)s*[x×]s*(d+(?:.d+)?)s*(mm|cm)?/i);
+  if (!m) return null;
+  const k = (m[3] || 'mm').toLowerCase() === 'cm' ? 10 : 1;
+  const w = parseFloat(m[1]) * k, h = parseFloat(m[2]) * k;
+  return w > 0 && h > 0 ? { w, h } : null;
+}
+
+/** Reduz a arte pronta mantendo qualidade alta e abaixo de ~700 KB (limite do banco de dados). */
+async function prepareReadyArt(file: File): Promise<string> {
+  const { resizeImage } = await import('../utils/image');
+  for (const [max, q] of [[2400, 0.88], [2000, 0.82], [1600, 0.78], [1200, 0.72]] as [number, number][]) {
+    const out = await resizeImage(file, max, max, q);
+    if (out.length <= 700_000) return out;
+  }
+  return resizeImage(file, 1000, 1000, 0.65);
+}
 
 export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void, onAddToCart?: (product: any, color?: string, customData?: any, quantity?: number) => void }) {
   const { settings } = useSettings();
@@ -133,25 +154,58 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [formError, setFormError] = useState('');
+  const [mode, setMode] = useState<'create' | 'ready'>('create');
+  const [artWarning, setArtWarning] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const selectedProduct = customProducts.find(p => p.name === productType) || customProducts[0];
   const guideText = (selectedProduct.guideText || settings.customPageGuideText || '').replace(/\n{3,}/g, '\n\n').trim();
   const guideImage = selectedProduct.guideImage || settings.customPageGuideImage;
+  const allowReady = selectedProduct.allowReadyArt !== false;
+  const readyMode = allowReady && mode === 'ready';
+  const artSizeMm = parseArtSize(selectedProduct.artSize);
   const unitPrice = selectedProduct.price || 0;
-  const totalPrice = unitPrice * quantity;
+  const artFee = readyMode ? 0 : Math.max(0, settings.customArtFee ?? 10);
+  const totalPrice = unitPrice * quantity + artFee;
   const pixDiscount = settings.pixDiscount || 0;
   const discountAmount = totalPrice * pixDiscount;
   const totalPixPrice = totalPrice - discountAmount;
   const money = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
   const isMug = /caneca|copo|xícara/i.test(productType);
 
-  const filledCount = [imageFile, phrase.trim(), personName.trim(), music.trim(), colors.length, description.trim()].filter(Boolean).length;
+  const filledCount = readyMode
+    ? [imageFile].filter(Boolean).length
+    : [imageFile, phrase.trim(), personName.trim(), music.trim(), colors.length, description.trim()].filter(Boolean).length;
+
+  /** Compara a imagem enviada com a medida pedida no painel e avisa (sem bloquear). */
+  const checkArt = (file: File) => {
+    setArtWarning('');
+    if (!artSizeMm) return;
+    const url = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const ratioImg = img.width / img.height, ratioArt = artSizeMm.w / artSizeMm.h;
+      const msgs: string[] = [];
+      if (Math.abs(ratioImg - ratioArt) / ratioArt > 0.08) {
+        msgs.push(`A proporção da imagem (${img.width}x${img.height} px) é diferente da medida pedida (${selectedProduct.artSize}). Ela pode ser cortada ou esticada.`);
+      }
+      const neededPx = Math.round((artSizeMm.w / 25.4) * 150);
+      if (img.width < neededPx * 0.7) {
+        msgs.push(`A imagem tem pouca resolução para esse tamanho (ideal: cerca de ${neededPx} px de largura). A impressão pode ficar sem nitidez.`);
+      }
+      setArtWarning(msgs.join(' '));
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  };
 
   const pickPhoto = (file?: File | null) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) { toast.error('Envie uma imagem (JPG, PNG ou WebP). Para PDF ou AI, mande pelo WhatsApp.'); return; }
-    if (file.size > MAX_PHOTO_MB * 1024 * 1024) { toast.error(`A foto passa de ${MAX_PHOTO_MB} MB. Envie uma menor.`); return; }
+    const limitMb = readyMode ? MAX_READY_ART_MB : MAX_PHOTO_MB;
+    if (file.size > limitMb * 1024 * 1024) { toast.error(`O arquivo passa de ${limitMb} MB. Envie um menor.`); return; }
+    if (readyMode) checkArt(file); else setArtWarning('');
     if (photoPreview) URL.revokeObjectURL(photoPreview);
     setImageFile(file);
     setPhotoPreview(URL.createObjectURL(file));
@@ -161,6 +215,7 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
   const removePhoto = () => {
     if (photoPreview) URL.revokeObjectURL(photoPreview);
     setImageFile(null);
+    setArtWarning('');
     setPhotoPreview(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -168,13 +223,19 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
   const toggleColor = (name: string) => setColors(prev => prev.includes(name) ? prev.filter(c => c !== name) : [...prev, name].slice(0, 4));
 
   const handleAddToCart = async () => {
+    if (readyMode && !imageFile) {
+      setFormError('Envie o arquivo da sua arte pronta para continuar.');
+      toast.error('Falta enviar a arte pronta.');
+      document.getElementById('personalizar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     if (filledCount === 0) {
       setFormError('Conte pelo menos uma coisa: envie uma foto, escreva uma frase, cole uma música ou descreva a ideia.');
       toast.error('Falta contar a sua ideia.');
       document.getElementById('personalizar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
-    if (music.trim() && !/^https?:\/\//i.test(music.trim())) {
+    if (!readyMode && music.trim() && !/^https?:\/\//i.test(music.trim())) {
       setFormError('O link da música precisa começar com http:// ou https:// (copie do Spotify ou do YouTube).');
       document.getElementById('campo-musica')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -185,7 +246,7 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
     if (imageFile) {
       try {
         const { resizeImage } = await import('../utils/image');
-        imageUrl = await resizeImage(imageFile, 1000, 1000);
+        imageUrl = readyMode ? await prepareReadyArt(imageFile) : await resizeImage(imageFile, 1000, 1000);
       } catch (error) {
         console.error('Error processing image:', error);
         setIsUploading(false);
@@ -196,10 +257,16 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
     setIsUploading(false);
 
     const lines: string[] = [];
-    if (phrase.trim()) lines.push(`Frase: ${phrase.trim()}`);
-    if (personName.trim()) lines.push(`Nome/data: ${personName.trim()}`);
-    if (colors.length) lines.push(`Cores: ${colors.join(', ')}`);
-    if (description.trim()) lines.push(`Ideia/observações: ${description.trim()}`);
+    if (readyMode) {
+      lines.push('ARTE PRONTA enviada pelo cliente' + (selectedProduct.artSize ? ` (medida pedida: ${selectedProduct.artSize})` : ''));
+      if (artWarning) lines.push(`Atenção: ${artWarning}`);
+      if (description.trim()) lines.push(`Observações: ${description.trim()}`);
+    } else {
+      if (phrase.trim()) lines.push(`Frase: ${phrase.trim()}`);
+      if (personName.trim()) lines.push(`Nome/data: ${personName.trim()}`);
+      if (colors.length) lines.push(`Cores: ${colors.join(', ')}`);
+      if (description.trim()) lines.push(`Ideia/observações: ${description.trim()}`);
+    }
 
     if (onAddToCart) {
       const customProductObj = {
@@ -213,11 +280,23 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
       };
       onAddToCart(customProductObj, undefined, {
         text: lines.join('\n') || undefined,
-        music: music.trim() || undefined,
+        music: readyMode ? undefined : (music.trim() || undefined),
         image: imageUrl || undefined
       }, quantity);
+      if (artFee > 0) {
+        // Taxa cobrada uma vez por arte, em linha separada do carrinho.
+        onAddToCart({
+          id: 'custom-art-fee',
+          name: 'Criação de arte pela equipe Inkys',
+          price: artFee,
+          image: selectedProduct.image,
+          description: 'Taxa de criação da arte',
+          category: 'Personalizados',
+          stock: 9999
+        }, undefined, { text: `Arte para: ${productType} personalizado` }, 1);
+      }
       toast.success(`${quantity}x ${productType} personalizado adicionado ao carrinho!`);
-      setPhrase(''); setPersonName(''); setMusic(''); setColors([]); setDescription(''); setQuantity(1);
+      setPhrase(''); setPersonName(''); setMusic(''); setColors([]); setDescription(''); setQuantity(1); setMode('create');
       removePhoto();
     }
   };
@@ -326,9 +405,36 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
                 <span className="text-[11px] font-bold text-gray-400">Preencha o que quiser</span>
               </div>
 
+              {allowReady && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {([
+                    ['create', 'Quero que vocês criem a arte', `Envie foto, frase e ideia — nossa equipe monta e você aprova. ${(settings.customArtFee ?? 10) > 0 ? `Criação: ${money(settings.customArtFee ?? 10)} por arte.` : ''}`],
+                    ['ready', 'Já tenho a arte pronta', 'Envie o arquivo final e nós só imprimimos no produto. Sem taxa de criação.']
+                  ] as const).map(([key, title, sub]) => (
+                    <button type="button" key={key} onClick={() => { setMode(key); setFormError(''); setArtWarning(''); if (imageFile) removePhoto(); }}
+                      aria-pressed={mode === key}
+                      className={`text-left p-4 rounded-2xl border-2 transition-all ${mode === key ? 'border-amber-400 bg-amber-50/60 shadow-md' : 'border-gray-100 hover:border-gray-300'}`}>
+                      <span className="block font-extrabold text-sm text-gray-900">{title}</span>
+                      <span className="block text-[11px] text-gray-500 mt-0.5">{sub}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {readyMode && (selectedProduct.artSize || selectedProduct.artFormat) && (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm">
+                  <p className="font-extrabold text-emerald-900 mb-1">Como enviar a sua arte para {productType}</p>
+                  <ul className="text-xs text-emerald-900/90 space-y-1">
+                    {selectedProduct.artSize && <li>📐 <b>Medida:</b> {selectedProduct.artSize}</li>}
+                    {selectedProduct.artFormat && <li>📄 <b>Formato:</b> {selectedProduct.artFormat}</li>}
+                  </ul>
+                  <p className="text-[11px] text-emerald-800/80 mt-2">Arquivos PDF, AI, CDR ou PSD? Finalize o pedido e envie para a gente pelo WhatsApp.</p>
+                </div>
+              )}
+
               {/* Foto */}
               <div>
-                <span className={labelCls}><ImageIcon size={14} className="text-amber-600" /> Foto ou logo</span>
+                <span className={labelCls}><ImageIcon size={14} className="text-amber-600" /> {readyMode ? 'Arquivo da arte pronta' : 'Foto ou logo'}</span>
                 <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} />
                 {!imageFile ? (
                   <button
@@ -339,8 +445,8 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
                     className="w-full flex flex-col items-center justify-center gap-1.5 border-2 border-dashed border-gray-200 hover:border-amber-400 hover:bg-amber-50/40 rounded-2xl p-6 text-gray-500 transition-all"
                   >
                     <Upload size={24} className="text-amber-500" />
-                    <span className="font-bold text-sm text-gray-700">Toque para enviar a sua foto</span>
-                    <span className="text-[11px] text-gray-400">JPG, PNG ou WebP até {MAX_PHOTO_MB} MB. Quanto maior a qualidade, melhor a impressão.</span>
+                    <span className="font-bold text-sm text-gray-700">{readyMode ? 'Toque para enviar a sua arte' : 'Toque para enviar a sua foto'}</span>
+                    <span className="text-[11px] text-gray-400">JPG, PNG ou WebP até {readyMode ? MAX_READY_ART_MB : MAX_PHOTO_MB} MB. Quanto maior a qualidade, melhor a impressão.</span>
                   </button>
                 ) : (
                   <div className="flex items-center gap-3 bg-amber-50/50 border border-amber-100 rounded-2xl p-3">
@@ -355,6 +461,11 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
                 )}
               </div>
 
+              {readyMode && artWarning && (
+                <p role="alert" className="text-xs text-amber-900 font-semibold bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">⚠️ {artWarning} Você pode continuar mesmo assim, mas confira antes.</p>
+              )}
+
+              {!readyMode && <>
               {/* Frase */}
               <div>
                 <label htmlFor="campo-frase" className={labelCls}><Quote size={14} className="text-amber-600" /> Frase ou texto</label>
@@ -396,9 +507,11 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
                 </div>
               </div>
 
+              </>}
+
               {/* Ideia livre */}
               <div>
-                <label htmlFor="campo-ideia" className={labelCls}>Conte a sua ideia <span className="font-medium text-gray-400">(opcional)</span></label>
+                <label htmlFor="campo-ideia" className={labelCls}>{readyMode ? 'Observações' : 'Conte a sua ideia'} <span className="font-medium text-gray-400">(opcional)</span></label>
                 <textarea
                   id="campo-ideia" rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
                   placeholder="Ex.: Quero a foto no centro, com moldura dourada e a frase embaixo. Presente de Dia dos Pais."
@@ -440,8 +553,8 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
                 <h3 className="font-extrabold text-gray-800 text-lg leading-tight">{productType} personalizado</h3>
                 <ul className="mt-3 w-full text-left text-xs text-gray-600 space-y-1.5">
                   {[
-                    [!!imageFile, 'Foto enviada'], [!!phrase.trim(), 'Frase escrita'], [!!personName.trim(), 'Nome ou data'],
-                    [!!music.trim(), 'Música escolhida'], [colors.length > 0, `Cores: ${colors.join(', ')}`], [!!description.trim(), 'Ideia descrita']
+                    [!!imageFile, readyMode ? 'Arte pronta enviada' : 'Foto enviada'], [!readyMode && !!phrase.trim(), 'Frase escrita'], [!readyMode && !!personName.trim(), 'Nome ou data'],
+                    [!readyMode && !!music.trim(), 'Música escolhida'], [!readyMode && colors.length > 0, `Cores: ${colors.join(', ')}`], [!!description.trim(), readyMode ? 'Observações' : 'Ideia descrita']
                   ].filter(([on]) => on).map(([, label], i) => (
                     <li key={i} className="flex items-center gap-2"><Check size={13} className="text-emerald-500 shrink-0" strokeWidth={3} /> <span className="truncate">{label as string}</span></li>
                   ))}
@@ -462,6 +575,8 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
                   {unitPrice > 0 ? (
                     <div className="space-y-1.5 text-sm">
                       <div className="flex justify-between text-gray-600"><span>Preço unitário</span><span>{money(unitPrice)}</span></div>
+                      {artFee > 0 && <div className="flex justify-between text-gray-600"><span>Criação da arte (1x)</span><span>{money(artFee)}</span></div>}
+                      {readyMode && <div className="flex justify-between text-emerald-600"><span>Criação da arte</span><span>Grátis</span></div>}
                       {pixDiscount > 0 && <div className="flex justify-between text-emerald-600"><span>Desconto PIX ({(pixDiscount * 100).toFixed(0)}%)</span><span>- {money(discountAmount)}</span></div>}
                       <div className="flex justify-between items-end pt-2 border-t border-dashed border-gray-200">
                         <span className="font-bold text-gray-800">Total</span>

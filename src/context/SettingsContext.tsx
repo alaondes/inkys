@@ -92,6 +92,8 @@ export interface AppSettings {
   fixedShippingRates?: Record<string, number>;
   customPageTitle?: string;
   customPageDescription?: string;
+  /** Valor cobrado por arte quando a equipe cria (padrão R$ 10). */
+  customArtFee?: number;
   customPageGuideText?: string;
   customPageGuideImage?: string;
   globalTemplateFile?: string;
@@ -100,7 +102,13 @@ export interface AppSettings {
     name: string; 
     image: string; 
     guideText?: string; 
-    guideImage?: string; 
+    guideImage?: string;
+    /** Aceita que o cliente envie a arte já pronta (padrão: sim). */
+    allowReadyArt?: boolean;
+    /** Medida da arte pronta, ex.: "204 x 97 mm". */
+    artSize?: string;
+    /** Formato/arquivo exigido, ex.: "PNG com fundo transparente, 300 DPI". */
+    artFormat?: string;
     price?: number;
     templateFile?: string;
     templateFileName?: string;

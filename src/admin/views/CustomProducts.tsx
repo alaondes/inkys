@@ -28,6 +28,7 @@ export function CustomProductsAdmin() {
   const [customPageTitle, setCustomPageTitle] = useState(settings.customPageTitle || '');
   const [customPageDescription, setCustomPageDescription] = useState(settings.customPageDescription || '');
   const [customProducts, setCustomProducts] = useState(settings.customProducts || []);
+  const [customArtFee, setCustomArtFee] = useState<number>(settings.customArtFee ?? 10);
 
   const [toastMessage, setToastMessage] = useState<{message: string, type: 'success' | 'error'} | null>(null);
 
@@ -40,12 +41,14 @@ export function CustomProductsAdmin() {
     setCustomPageTitle(settings.customPageTitle || '');
     setCustomPageDescription(settings.customPageDescription || '');
     setCustomProducts(settings.customProducts || []);
+    setCustomArtFee(settings.customArtFee ?? 10);
   }, [settings]);
 
   const handleSave = () => {
     updateSettings({
       customPageTitle,
       customPageDescription,
+      customArtFee: Number.isFinite(customArtFee) && customArtFee >= 0 ? customArtFee : 10,
       customProducts,
     });
     showToast('Alterações salvas com sucesso!');
@@ -106,6 +109,18 @@ export function CustomProductsAdmin() {
               className="w-full bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 focus:bg-white outline-none transition-all font-bold text-slate-900 resize-y"
               placeholder="Descreva as vantagens de solicitar um produto personalizado..."
             />
+          </div>
+          <div className="space-y-1.5 max-w-xs">
+            <label className="text-[10px] uppercase tracking-wider font-black text-slate-500 ml-1">Valor da criação da arte pela equipe (R$ por arte)</label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={customArtFee}
+              onChange={(e) => setCustomArtFee(e.target.value === '' ? 0 : parseFloat(e.target.value))}
+              className="w-full bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 focus:bg-white outline-none transition-all font-bold text-slate-900 font-mono"
+            />
+            <p className="text-[10px] text-slate-500 font-medium ml-1">Cobrado uma vez por arte quando o cliente escolhe "Quero que vocês criem a arte". Com a arte pronta não há cobrança. Use 0 para não cobrar.</p>
           </div>
         </div>
       </div>
@@ -217,6 +232,61 @@ export function CustomProductsAdmin() {
                           className="w-full bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-2.5 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 focus:bg-white outline-none transition-all font-bold text-slate-900 font-mono"
                         />
                       </div>
+                    </div>
+
+                    {/* Arte pronta enviada pelo cliente */}
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+                      <label className="flex items-center justify-between gap-3 cursor-pointer">
+                        <span>
+                          <span className="block text-[11px] font-black text-slate-900">Cliente pode enviar a arte pronta</span>
+                          <span className="block text-[10px] text-slate-500 font-medium">Mostra a opção "Já tenho a arte pronta" na página Personalizados</span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={cp.allowReadyArt !== false}
+                          onChange={(e) => {
+                            const newProds = [...customProducts];
+                            newProds[idx].allowReadyArt = e.target.checked;
+                            setCustomProducts(newProds);
+                          }}
+                          className="w-5 h-5 accent-amber-500"
+                        />
+                      </label>
+                      {cp.allowReadyArt !== false && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <label className="text-[10px] uppercase tracking-wider font-black text-slate-500 ml-1">Medida da arte</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: 204 x 97 mm"
+                              value={cp.artSize || ''}
+                              onChange={(e) => {
+                                const newProds = [...customProducts];
+                                newProds[idx].artSize = e.target.value;
+                                setCustomProducts(newProds);
+                              }}
+                              className="w-full bg-white border border-slate-200/80 rounded-2xl px-4 py-2.5 text-xs outline-none font-bold text-slate-900"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="text-[10px] uppercase tracking-wider font-black text-slate-500 ml-1">Formato do arquivo</label>
+                            <input
+                              type="text"
+                              placeholder="Ex: PNG fundo transparente, 300 DPI"
+                              value={cp.artFormat || ''}
+                              onChange={(e) => {
+                                const newProds = [...customProducts];
+                                newProds[idx].artFormat = e.target.value;
+                                setCustomProducts(newProds);
+                              }}
+                              className="w-full bg-white border border-slate-200/80 rounded-2xl px-4 py-2.5 text-xs outline-none font-bold text-slate-900"
+                            />
+                          </div>
+                          <p className="sm:col-span-2 text-[10px] text-slate-500 font-medium">
+                            O cliente vê esses dados ao enviar a arte e recebe um aviso se a imagem tiver proporção diferente da medida. Use o formato "largura x altura mm".
+                          </p>
+                        </div>
+                      )}
                     </div>
 
                     <div className="space-y-1.5">

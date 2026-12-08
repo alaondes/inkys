@@ -970,7 +970,7 @@ export function Orders({ initialMode }: OrdersProps) {
                             <div>
                               <span className="text-gray-500 font-medium">Foto Personalizada:</span>
                               <div className="mt-1">
-                                <a href={item.customImage} target="_blank" rel="noopener noreferrer">
+                                <a href={item.customImage} download={`arte-${(selectedOrder as any)?.orderNumber || "pedido"}.webp`} target="_blank" rel="noopener noreferrer" title="Clique para baixar a arte">
                                   <img src={smallImageUrl(item.customImage)} alt="Foto Personalizada" className="h-16 rounded border border-gray-200 hover:opacity-80 transition-opacity" referrerPolicy="no-referrer" />
                                 </a>
                               </div>

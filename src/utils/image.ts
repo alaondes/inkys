@@ -1,4 +1,4 @@
-export const resizeImage = (file: File, maxWidth: number, maxHeight: number): Promise<string> => {
+export const resizeImage = (file: File, maxWidth: number, maxHeight: number, quality = 0.7): Promise<string> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -26,7 +26,7 @@ export const resizeImage = (file: File, maxWidth: number, maxHeight: number): Pr
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(outputType)) {
           outputType = 'image/png';
         }
-        const dataUrl = canvas.toDataURL('image/webp', 0.7);
+        const dataUrl = canvas.toDataURL('image/webp', quality);
         resolve(dataUrl);
       };
       img.onerror = () => reject(new Error('Failed to load image'));
