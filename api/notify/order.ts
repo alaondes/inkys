@@ -1,7 +1,7 @@
 // Vercel function: avisa quando entra uma compra no site — por push (celulares inscritos no painel) e/ou Telegram.
 // Push: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY e Redis (KV_REST_API_URL/TOKEN). Telegram: TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID.
 // O que não estiver configurado é ignorado (responde ok).
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 // O navegador envia só dados de resumo; o texto é limpo e limitado para não virar spam ou injeção.
 
 const clean = (v: any, max: number) =>
