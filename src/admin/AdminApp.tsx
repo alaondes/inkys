@@ -6,7 +6,7 @@ import {
   Users, History, Ticket, FileText, X, Sparkles, Calculator, Layers, Shield, DollarSign, 
   UserCheck, BookOpen, Search, Command, Plus, ChevronDown, ChevronRight, TrendingUp,
   Store, Truck, ArrowUpRight, CalendarDays, Building2, Boxes, HelpCircle, Lightbulb
-, LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid } from 'lucide-react';
+, LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { collection, onSnapshot, query, where, doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
@@ -62,6 +62,11 @@ export function AdminApp() {
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
 
+  // Barra lateral do computador: compacta (só ícones, com menu flutuante) ou expandida. Lembra a escolha.
+  const [railExpanded, setRailExpanded] = useState<boolean>(() => { try { return localStorage.getItem('inkys-sidebar-expanded') === '1'; } catch { return false; } });
+  const [flyout, setFlyout] = useState<string | null>(null);
+  const toggleRail = () => setRailExpanded(v => { const n = !v; try { localStorage.setItem('inkys-sidebar-expanded', n ? '1' : '0'); } catch {} return n; });
+
   // Accordion active state for desktop sidebar
   const [activePillar, setActivePillar] = useState<string>('vendas');
 
@@ -73,6 +78,7 @@ export function AdminApp() {
   useEffect(() => { enableLiveProducts(); }, [enableLiveProducts]);
   const location = useLocation();
   const navigate = useNavigate();
+  useEffect(() => { setFlyout(null); }, [location.pathname, location.search]);
 
   // Listen to custom command palette shortcut event
   useEffect(() => {
@@ -375,13 +381,22 @@ export function AdminApp() {
 
   const userInitial = (auth.currentUser?.email || '?').charAt(0).toUpperCase();
 
+  // Grupos da barra compacta: um ícone por área; Ajuda e Configurações ficam juntas em "Mais".
+  const SHORT_LABEL: Record<string, string> = { vendas: 'Vendas', producao: 'Produção', gestao: 'Gestão', financeiro: 'Finanças' };
+  const railGroups: { id: string; label: string; icon: any; sections: { title: string; items: any[] }[] }[] = [
+    ...visiblePillars.filter(p => !['ajuda', 'configuracoes'].includes(p.id)).map(p => ({ id: p.id, label: SHORT_LABEL[p.id] || p.title, icon: p.icon, sections: [{ title: p.title, items: p.items as any[] }] })),
+    ...(visiblePillars.some(p => ['ajuda', 'configuracoes'].includes(p.id))
+      ? [{ id: 'mais', label: 'Mais', icon: Settings, sections: visiblePillars.filter(p => ['ajuda', 'configuracoes'].includes(p.id)).map(p => ({ title: p.title, items: p.items as any[] })) }]
+      : [])
+  ];
+
   return (
     <div className="admin-theme flex flex-col h-[100dvh] bg-[#F4F5F9] text-slate-900 overflow-hidden" style={buttonColor ? ({ ['--color-primary' as any]: buttonColor } as React.CSSProperties) : undefined}>
 
       {/* Top bar in the store color */}
       <header className="h-14 lg:h-16 flex items-center justify-between px-4 lg:px-6 shrink-0 z-40" style={{ backgroundColor: brandBg, color: brandText }}>
         <div className="flex items-center gap-3 min-w-0">
-          <Link to="/admin" className="flex items-center gap-2 shrink-0 lg:w-[232px]">
+          <Link to="/admin" className={`flex items-center gap-2 shrink-0 ${railExpanded ? 'lg:w-[232px]' : 'lg:w-auto lg:pr-3'}`}>
             {logoUrl ? (
               <img src={convertGoogleDriveUrl(logoUrl)} alt={settings?.storeName || 'Logo'} className="h-8 w-auto max-w-[110px] object-contain" referrerPolicy="no-referrer" />
             ) : (
@@ -390,10 +405,15 @@ export function AdminApp() {
               </span>
             )}
           </Link>
-          <h1 className="lg:hidden text-base font-black truncate">{currentTitle}</h1>
+          <h1 className="text-base lg:text-lg font-black truncate">{currentTitle}</h1>
         </div>
 
         <div className="flex items-center gap-1.5">
+          {userPermissions?.pos && (
+            <Link to="/admin/pos" className="hidden lg:inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-full px-4 py-2 text-sm font-bold transition-colors mr-1">
+              <Plus size={16} /> Novo pedido
+            </Link>
+          )}
           <button
             onClick={() => setIsCommandPaletteOpen(true)}
             className="hidden lg:flex items-center gap-2 bg-black/10 hover:bg-black/15 rounded-xl px-3 py-2 text-sm font-semibold w-72 transition-colors"
@@ -416,7 +436,59 @@ export function AdminApp() {
 
       <div className="flex flex-1 overflow-hidden relative">
 
-        {/* Side menu (computer) */}
+        {/* Barra lateral compacta (computador): ícones e menu flutuante, como um aplicativo */}
+        {!railExpanded && (
+        <aside className="hidden lg:flex w-[76px] border-r border-slate-200 bg-white flex-col items-center shrink-0 relative z-30" onMouseLeave={() => setFlyout(null)}>
+          <nav className="flex-1 w-full flex flex-col items-center gap-1 py-3 overflow-y-auto custom-scrollbar" aria-label="Menu principal">
+            {userPermissions?.overview && (
+              <Link to="/admin" onMouseEnter={() => setFlyout(null)} className={`w-[64px] flex flex-col items-center gap-0.5 py-2 rounded-2xl text-[10.5px] font-bold transition-colors ${isTabActive('/admin') ? '' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`} style={isTabActive('/admin') ? { backgroundColor: brandBg, color: brandText } : undefined}>
+                <Home size={21} /> <span>Início</span>
+              </Link>
+            )}
+            {railGroups.map(g => {
+              const GIcon = g.icon;
+              const active = g.sections.some(sec => sec.items.some(i => isItemActive(i.path)));
+              const count = g.sections.reduce((n, sec) => n + sec.items.reduce((m, i) => m + (i.badgeCount || 0), 0), 0);
+              return (
+                <button key={g.id} onMouseEnter={() => setFlyout(g.id)} onClick={() => setFlyout(f => f === g.id ? null : g.id)} aria-haspopup="menu" aria-expanded={flyout === g.id}
+                  className={`relative w-[64px] flex flex-col items-center gap-0.5 py-2 rounded-2xl text-[10.5px] font-bold transition-colors ${active ? '' : flyout === g.id ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}`}
+                  style={active ? { backgroundColor: brandBg, color: brandText } : undefined}>
+                  <GIcon size={21} /> <span>{g.label}</span>
+                  {count > 0 && <span className="absolute top-1 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">{count}</span>}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="w-full flex flex-col items-center gap-1 py-3 border-t border-slate-200/80 shrink-0">
+            <button onClick={toggleRail} title="Expandir o menu" aria-label="Expandir o menu" className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-900"><ChevronsRight size={18} /></button>
+            <button onClick={handleLogout} title="Sair" aria-label="Sair" className="w-10 h-10 rounded-xl flex items-center justify-center text-rose-600 hover:bg-rose-50"><LogOut size={18} /></button>
+          </div>
+          {flyout && railGroups.find(g => g.id === flyout) && (
+            <div role="menu" className="absolute left-full top-2 ml-1 w-64 max-h-[calc(100vh-6rem)] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl p-2 z-50">
+              {railGroups.find(g => g.id === flyout)!.sections.map(sec => (
+                <div key={sec.title} className="mb-1.5 last:mb-0">
+                  <p className="px-3 pt-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">{sec.title}</p>
+                  {sec.items.map(item => {
+                    const ItemIcon = item.icon;
+                    const active = isItemActive(item.path);
+                    return (
+                      <Link key={item.path} to={item.path} role="menuitem" onClick={() => setFlyout(null)}
+                        className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${active ? '' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+                        style={active ? { backgroundColor: brandBg, color: brandText } : undefined}>
+                        <span className="flex items-center gap-3 min-w-0"><ItemIcon size={17} className="shrink-0" /><span className="truncate">{item.label}</span></span>
+                        {item.badgeCount > 0 ? <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">{item.badgeCount}</span> : null}
+                      </Link>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+        </aside>
+        )}
+
+        {/* Side menu (computador, expandido) */}
+        {railExpanded && (
         <aside className="hidden lg:flex w-64 border-r border-slate-200 bg-white flex-col shrink-0">
           <nav className="flex-1 p-3 overflow-y-auto custom-scrollbar">
             {userPermissions?.overview && (
@@ -459,15 +531,19 @@ export function AdminApp() {
             ))}
           </nav>
           <div className="p-3 border-t border-slate-200/80 shrink-0">
+            <button onClick={toggleRail} className="flex items-center gap-3 px-3 py-2.5 w-full rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-50 transition-colors">
+              <ChevronsLeft size={17} /> Recolher menu
+            </button>
             <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 w-full rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50 transition-colors">
               <LogOut size={17} /> Sair
             </button>
           </div>
         </aside>
+        )}
 
         {/* Screen content */}
         <main className="flex-1 flex flex-col h-full overflow-hidden bg-[#F4F5F9] relative">
-          <div className="flex-1 overflow-y-auto px-4 pt-4 sm:px-8 sm:pt-8 pb-28 lg:pb-12 max-w-7xl w-full mx-auto">
+          <div className="flex-1 overflow-y-auto px-4 pt-4 sm:px-8 sm:pt-8 pb-28 lg:pb-12 max-w-[1480px] w-full mx-auto">
             <Suspense fallback={<div className="p-10 text-center text-sm font-semibold text-slate-400">Carregando...</div>}>
             <Routes>
               <Route path="/" element={userPermissions?.overview ? <HomeView permissions={userPermissions} onOpenExpense={() => setIsExpenseModalOpen(true)} /> : <Navigate to={getFirstAvailablePath()} replace />} />

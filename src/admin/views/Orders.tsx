@@ -1,6 +1,6 @@
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import React, { useState, useEffect } from 'react';
-import { Eye, Truck, CheckCircle, Clock, XCircle, Search, ExternalLink, FileText, Printer, User, Calendar, MapPin, Trash2, ClipboardList, MessageCircle, Download, Edit2, CreditCard, LayoutGrid, List, Archive, ArchiveRestore } from 'lucide-react';
+import { Eye, Truck, CheckCircle, Clock, XCircle, Search, ExternalLink, FileText, Printer, User, Calendar, MapPin, Trash2, ClipboardList, MessageCircle, Download, Edit2, CreditCard, LayoutGrid, List, Archive, ArchiveRestore, MoreHorizontal } from 'lucide-react';
 import { formatPrice } from '../../data/products';
 import { db, auth } from '../../lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, setDoc, deleteDoc, deleteField } from 'firebase/firestore';
@@ -117,6 +117,7 @@ export function Orders({ initialMode }: OrdersProps) {
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'Todos' | 'Encerrados'>('Todos');
   const [dateFilter, setDateFilter] = useState<'Todos' | 'Hoje' | 'EstaSemana' | 'EsteMes'>('Todos');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [showReceiptPreview, setShowReceiptPreview] = useState(false);
   const { settings } = useSettings();
 
@@ -565,8 +566,33 @@ export function Orders({ initialMode }: OrdersProps) {
     return s === 'Todos' ? open.length : open.filter(o => o.status === s).length;
   };
 
+  const openOrders = orders.filter(o => !o.closedAt);
+  const sumTotal = (list: Order[]) => list.reduce((n, o) => n + (Number(o.total) || 0), 0);
+  const todayStr = new Date().toDateString();
+  const kpiReceber = openOrders.filter(o => o.status === 'Pendente');
+  const kpiProducao = openOrders.filter(o => o.status === 'Pago' && ['Aguardando Arte', 'Em Produção', 'Acabamento'].includes(o.productionStage as string));
+  const kpiProntos = openOrders.filter(o => o.status === 'Pago' && o.productionStage === 'Pronto');
+  const kpiHoje = orders.filter(o => (o.status === 'Pago' || o.status === 'Enviado') && o.paidAt && new Date(o.paidAt).toDateString() === todayStr);
+  const kpis = [
+    { label: 'A receber', value: formatPrice(sumTotal(kpiReceber)), sub: kpiReceber.length + ' pedido(s)', tone: 'bg-amber-50 text-amber-800', filter: 'Pendente' as const },
+    { label: 'Em produção', value: String(kpiProducao.length), sub: 'pagos, na fila', tone: 'bg-sky-50 text-sky-800', filter: 'Pago' as const },
+    { label: 'Prontos p/ enviar', value: String(kpiProntos.length), sub: 'aguardando envio', tone: 'bg-violet-50 text-violet-800', filter: 'Pago' as const },
+    { label: 'Recebido hoje', value: formatPrice(sumTotal(kpiHoje)), sub: kpiHoje.length + ' pedido(s)', tone: 'bg-emerald-50 text-emerald-800', filter: 'Pago' as const },
+  ];
+  const stageIdx = (o: Order) => Math.max(0, PRODUCTION_STAGES.indexOf(o.productionStage as any));
+  const menuItem = 'w-full text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-amber-50 disabled:opacity-50';
+
   return (
     <div className="space-y-4 lg:space-y-6">
+      <div className="hidden lg:grid grid-cols-4 gap-3">
+        {kpis.map(k => (
+          <button key={k.label} onClick={() => { setViewMode('table'); setStatusFilter(k.filter); }} className="text-left bg-white border border-slate-200/80 rounded-2xl p-4 hover:shadow-md hover:-translate-y-0.5 transition-all">
+            <span className={`inline-block text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${k.tone}`}>{k.label}</span>
+            <span className="block text-2xl font-black text-slate-900 mt-2">{k.value}</span>
+            <span className="block text-xs text-slate-500 font-medium">{k.sub}</span>
+          </button>
+        ))}
+      </div>
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 lg:gap-4">
         <div className="hidden lg:block">
           <h2 className="text-2xl font-black uppercase tracking-tight text-slate-900">
@@ -600,6 +626,7 @@ export function Orders({ initialMode }: OrdersProps) {
             </button>
           </div>
 
+          <div className="contents lg:hidden">
           <button onClick={() => navigate('/admin/quotes')} className="text-xs font-black uppercase tracking-wider bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/80 px-4 py-2.5 rounded-2xl transition-colors shadow-xs flex items-center gap-1.5">
             <FileText size={15} /> Ver Orçamentos
           </button>
@@ -620,6 +647,24 @@ export function Orders({ initialMode }: OrdersProps) {
           <button onClick={handleBatchShip} disabled={isBatchShipping} className="text-xs font-black uppercase tracking-wider bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl transition-colors shadow-xs disabled:opacity-50">
             {isBatchShipping ? 'Enviando...' : 'Pagos → Enviados'}
           </button>
+          </div>
+
+          <div className="hidden lg:block relative">
+            <button onClick={() => setMoreOpen(v => !v)} className="text-xs font-black uppercase tracking-wider bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl transition-colors shadow-xs flex items-center gap-1.5">
+              <MoreHorizontal size={16} /> Mais ações
+            </button>
+            {moreOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setMoreOpen(false)} />
+                <div className="absolute right-0 top-full mt-2 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl z-40 py-1.5 overflow-hidden">
+                  <button className={menuItem} onClick={() => { setMoreOpen(false); navigate('/admin/quotes'); }}>Ver orçamentos</button>
+                  <button className={menuItem} disabled={isSyncingAccounting} onClick={() => { setMoreOpen(false); handleSyncPaidOrders(); }}>Pagos → Contabilidade</button>
+                  <button className={menuItem} onClick={() => { setMoreOpen(false); handlePrintPicking(); }}>Romaneio (imprimir)</button>
+                  <button className={menuItem} disabled={isBatchShipping} onClick={() => { setMoreOpen(false); handleBatchShip(); }}>Pagos → Enviados</button>
+                </div>
+              </>
+            )}
+          </div>
 
           <button onClick={handleExportCSV} className="text-xs font-black uppercase tracking-wider bg-amber-400 hover:bg-amber-300 text-slate-900 px-4 py-2.5 rounded-2xl transition-colors shadow-sm">
             Exportar CSV
@@ -740,70 +785,54 @@ export function Orders({ initialMode }: OrdersProps) {
         )}
       </div>
 
-      {/* Computer: table */}
-      <div className="hidden lg:block bg-white rounded-2xl overflow-hidden border border-gray-200">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[800px]">
-            <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-widest text-gray-500">
-                <th className="p-4 font-bold">Pedido</th>
-                <th className="p-4 font-bold">Cliente</th>
-                <th className="p-4 font-bold">Data</th>
-                <th className="p-4 font-bold">Status</th>
-                <th className="p-4 font-bold">Total</th>
-                <th className="p-4 font-bold text-right">Detalhes</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {filteredOrders.map(order => {
-                const StatusIcon = statusConfig[order.status].icon;
-                return (
-                  <tr key={order.id} className="hover:bg-gray-50 transition-colors group">
-                    <td className="p-4 font-mono text-sm text-[var(--color-primary)]">{order.id}</td>
-                    <td className="p-4 text-sm text-gray-900">{order.customer}</td>
-                    <td className="p-4 text-sm text-gray-500">{order.date}</td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${statusConfig[order.status].bg} ${statusConfig[order.status].color}`}>
-                          <StatusIcon size={12} /> {order.status}
-                        </span>
-                        {(order.receipt || order.status === 'Pago' || order.status === 'Enviado') && (
-                          <span className="text-green-600 bg-green-50 px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center gap-0.5" title="Recibo disponível">
-                            <FileText size={10} /> Recibo
-                          </span>
-                        )}
-                        {order.status !== 'Cancelado' && order.status !== 'Orçamento' && (
-                          <span className="text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center gap-0.5" title="Etapa na Fila de Produção">
-                            <Printer size={10} /> {order.productionStage}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="p-4 text-sm font-bold text-gray-900">{formatPrice(order.total)}</td>
-                    <td className="p-4 text-right">
-                      <button onClick={() => setSelectedOrder(order)} className="text-gray-400 hover:text-cyan-600 p-2 transition-colors inline-block" title="Ver Detalhes">
-                        <Eye size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-              {filteredOrders.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="p-8 text-center text-gray-400 text-sm">Nenhum pedido encontrado.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+      {/* Computer: cards */}
+      <div className="hidden lg:block space-y-2">
+        {filteredOrders.map(order => {
+          const StatusIcon = statusConfig[order.status].icon;
+          const active = selectedOrder?.id === order.id;
+          const showProg = order.status !== 'Cancelado' && order.status !== 'Orçamento';
+          return (
+            <button key={order.id} onClick={() => setSelectedOrder(order)} className={`w-full grid grid-cols-[48px_1.4fr_1fr_1.2fr_120px] items-center gap-4 bg-white rounded-2xl border p-3.5 text-left hover:shadow-md transition-all ${active ? 'border-amber-400 ring-2 ring-amber-200' : 'border-slate-200/80'}`}>
+              <span className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-lg font-black">{(order.customer || '?').trim().charAt(0).toUpperCase() || '?'}</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-slate-900 truncate">{order.customer || 'Cliente'}</span>
+                <span className="block text-xs text-slate-500 font-mono truncate">{order.id.length > 14 ? order.id.slice(0, 10) + '…' : order.id} · {order.date}</span>
+              </span>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${statusConfig[order.status].bg} ${statusConfig[order.status].color}`}>
+                  <StatusIcon size={12} /> {order.status}
+                </span>
+                {(order.receipt || order.status === 'Pago' || order.status === 'Enviado') && (
+                  <span className="text-green-700 bg-green-50 px-1.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-0.5"><FileText size={10} /> Recibo</span>
+                )}
+              </span>
+              <span>
+                {showProg ? (
+                  <>
+                    <span className="flex gap-1">
+                      {PRODUCTION_STAGES.map((st, i) => (
+                        <span key={st} className={`h-1.5 flex-1 rounded-full ${i <= stageIdx(order) ? 'bg-amber-400' : 'bg-slate-200'}`} />
+                      ))}
+                    </span>
+                    <span className="block text-[11px] text-slate-500 font-semibold mt-1">{PRODUCTION_STAGE_LABELS[order.productionStage] || order.productionStage}</span>
+                  </>
+                ) : <span className="text-xs text-slate-400">—</span>}
+              </span>
+              <span className="text-right text-base font-black text-slate-900">{formatPrice(order.total)}</span>
+            </button>
+          );
+        })}
+        {filteredOrders.length === 0 && (
+          <p className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-slate-400 text-sm">Nenhum pedido encontrado.</p>
+        )}
       </div>
       </>
       )}
 
       {/* Detail Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4">
-          <div className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 relative border border-gray-200 shadow-xl flex flex-col max-h-[92dvh] sm:max-h-[90vh]">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4 lg:items-stretch lg:justify-end lg:p-0" onClick={(e) => { if (e.target === e.currentTarget) setSelectedOrder(null); }}>
+          <div className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 relative border border-gray-200 shadow-xl flex flex-col max-h-[92dvh] sm:max-h-[90vh] lg:max-w-xl lg:max-h-none lg:h-full lg:rounded-none lg:rounded-l-3xl">
             <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-100 shrink-0">
               <h3 className="text-lg font-bold uppercase tracking-wider flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 text-gray-800">
                 PEDIDO 
@@ -814,6 +843,16 @@ export function Orders({ initialMode }: OrdersProps) {
               <button onClick={() => setSelectedOrder(null)} className="text-gray-400 hover:text-gray-900"><XCircle size={24} /></button>
             </div>
             
+            {selectedOrder.status !== 'Cancelado' && selectedOrder.status !== 'Orçamento' && (
+              <div className="mb-5 shrink-0">
+                <div className="flex gap-1.5">
+                  {PRODUCTION_STAGES.map((st, i) => (
+                    <span key={st} className={`h-2 flex-1 rounded-full transition-colors ${i <= Math.max(0, PRODUCTION_STAGES.indexOf(localStage as any)) ? 'bg-amber-400' : 'bg-slate-200'}`} />
+                  ))}
+                </div>
+                <p className="text-xs font-bold text-slate-600 mt-1.5">{PRODUCTION_STAGE_LABELS[localStage] || localStage} · {selectedOrder.status}</p>
+              </div>
+            )}
             <div className="flex-1 overflow-y-auto space-y-6 pr-2 text-gray-900">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
