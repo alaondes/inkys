@@ -12,6 +12,7 @@ import { ProductFormModal } from './products/form/ProductFormModal';
 import { CategoriesModal } from './products/CategoriesModal';
 import { ProfitBreakdownModal } from './products/ProfitBreakdownModal';
 import { computeRulesBasedPrice, formatBRL, withErrorDetails } from './products/utils';
+import { getProductType } from '../../utils/productType';
 
 export function Products() {
   const { products, setProducts, updateProduct, deleteProduct } = useProducts();
@@ -22,6 +23,7 @@ export function Products() {
   const [showBanners, setShowBanners] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('Todos');
+  const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('Todos');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -66,8 +68,15 @@ export function Products() {
       (p.category || '').toLowerCase().includes(term) ||
       (p.sku || '').toLowerCase().includes(term);
     const matchesCategory = selectedCategoryFilter === 'Todos' || (p.category || 'Sem Categoria') === selectedCategoryFilter;
-    return matchesSearch && matchesCategory;
+    const matchesType = selectedTypeFilter === 'Todos' || getProductType(p) === selectedTypeFilter;
+    return matchesSearch && matchesCategory && matchesType;
   });
+
+  const typesWithCounts = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    localProducts.forEach(p => { const t = getProductType(p); counts[t] = (counts[t] || 0) + 1; });
+    return counts;
+  }, [localProducts]);
 
   const categoriesWithCounts = React.useMemo(() => {
     const counts: Record<string, number> = {};
@@ -138,6 +147,18 @@ export function Products() {
 
       {showBanners && <ProductBannersPanel {...banners} />}
 
+      <div>
+        <p className="text-[10px] uppercase tracking-wider font-black text-slate-400 mb-1.5 ml-1">Por tipo de produto</p>
+        <CategoryFilterPills
+          totalCount={localProducts.length}
+          categories={Object.keys(typesWithCounts).sort()}
+          counts={typesWithCounts}
+          selected={selectedTypeFilter}
+          onSelect={setSelectedTypeFilter}
+        />
+      </div>
+
+      <p className="text-[10px] uppercase tracking-wider font-black text-slate-400 -mb-2 ml-1">Por tema</p>
       <CategoryFilterPills
         totalCount={localProducts.length}
         categories={Object.keys(categoriesWithCounts).sort()}

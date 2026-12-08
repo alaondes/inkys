@@ -2,6 +2,8 @@ export interface Product {
   id: string;
   name: string;
   category: string;
+  /** Tipo do produto (Canecas, Camisetas…). Se vazio, o site descobre pelo nome. */
+  productType?: string;
   description: string;
   price: number;
   costPrice?: number;

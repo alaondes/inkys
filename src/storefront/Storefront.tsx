@@ -656,6 +656,14 @@ export function Storefront() {
                       <button onClick={() => { setSearchParams({ view: 'custom' }); setIsMobileMenuOpen(false); }} className="text-left font-bold text-[#713f12]">Personalizados ✨</button>
                       <button onClick={() => { goHome(); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-800">Início</button>
                       <button onClick={() => { setSearchParams({ category: 'all' }); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-800">Todos os Produtos</button>
+                      {productTypes.length > 0 && (
+                        <div className="flex flex-col gap-2 mt-2">
+                          <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Por produto</span>
+                          {productTypes.map(({ type }) => (
+                            <button key={type} onClick={() => { setSearchParams({ type }); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-600 pl-2 border-l-2 border-amber-300">{type}</button>
+                          ))}
+                        </div>
+                      )}
                       
                       {Object.entries(groupedCategories).map(([groupName, groupCats]) => {
                         if (groupCats.length === 0) return null;
@@ -806,10 +814,10 @@ export function Storefront() {
                 </button>
                 <button 
                   onClick={goHome}
-                  className={`hover:opacity-100 transition-all uppercase py-1 border-b-2 shrink-0 ${!categoryParam ? 'opacity-100 font-extrabold' : 'opacity-70 border-transparent'}`}
+                  className={`hover:opacity-100 transition-all uppercase py-1 border-b-2 shrink-0 ${!categoryParam && !typeParam ? 'opacity-100 font-extrabold' : 'opacity-70 border-transparent'}`}
                   style={{ 
                     color: settings.navBarTextColor || 'inherit',
-                    borderColor: !categoryParam ? (settings.navBarTextColor || 'currentColor') : 'transparent'
+                    borderColor: !categoryParam && !typeParam ? (settings.navBarTextColor || 'currentColor') : 'transparent'
                   }}
                 >
                   Início
@@ -824,6 +832,20 @@ export function Storefront() {
                 >
                   Todos os Produtos
                 </button>
+
+                {productTypes.slice(0, 6).map(({ type }) => (
+                  <button
+                    key={type}
+                    onClick={() => setSearchParams({ type })}
+                    className={`hover:opacity-100 transition-all uppercase py-1 border-b-2 shrink-0 ${typeParam === type ? 'opacity-100 font-extrabold' : 'opacity-70 border-transparent'}`}
+                    style={{
+                      color: settings.navBarTextColor || 'inherit',
+                      borderColor: typeParam === type ? (settings.navBarTextColor || 'currentColor') : 'transparent'
+                    }}
+                  >
+                    {type}
+                  </button>
+                ))}
                 
                 {Object.entries(groupedCategories).map(([groupName, groupCats]) => {
                   if (groupCats.length === 0) return null;
@@ -1199,7 +1221,7 @@ export function Storefront() {
                     <HomeIcon size={22} strokeWidth={1.8} /><span>Início</span>
                   </button>
                   <button onClick={() => setIsMobileMenuOpen(true)} className="flex flex-col items-center gap-0.5 min-w-[64px] py-1 text-slate-500 text-[11px] font-semibold">
-                    <LayoutGrid size={22} strokeWidth={1.8} /><span>Temas</span>
+                    <LayoutGrid size={22} strokeWidth={1.8} /><span>Produtos</span>
                   </button>
                   <button onClick={() => { setSearchParams({ view: 'custom' }); window.scrollTo(0, 0); }} className="flex flex-col items-center gap-0.5 min-w-[64px] -mt-5 text-slate-900 text-[11px] font-extrabold">
                     <span className="w-12 h-12 rounded-full bg-amber-400 shadow-lg shadow-amber-500/30 flex items-center justify-center"><Palette size={24} strokeWidth={1.8} /></span><span>Criar</span>
@@ -1334,23 +1356,28 @@ export function Storefront() {
                 </section>
 
                 {/* Compre por tema */}
-                {productTypes.length > 1 && (
+                {productTypes.length > 0 && (
                   <section aria-label="Compre por produto" className="mb-6 md:mb-10 px-4 md:px-0">
                     <h2 className="text-lg md:text-2xl font-bold text-slate-800 mb-3 md:mb-5 text-center">Compre por produto</h2>
-                    <div className="flex gap-3 md:gap-4 overflow-x-auto md:flex-wrap md:justify-center hide-scrollbar pb-2">
-                      {productTypes.map(({ type, count }) => (
-                        <button key={type} onClick={() => { setSearchParams({ type }); window.scrollTo(0, 0); }}
-                          className="shrink-0 flex items-center gap-2 bg-white border-2 border-amber-300 hover:bg-amber-400 hover:border-amber-400 text-slate-900 rounded-full px-5 py-2.5 text-sm font-extrabold transition-colors">
-                          {type} <span className="text-[11px] font-bold text-gray-400">{count}</span>
-                        </button>
-                      ))}
+                    <div className="flex gap-4 md:gap-6 overflow-x-auto md:flex-wrap md:justify-center hide-scrollbar pb-2">
+                      {productTypes.map(({ type }) => {
+                        const sample = visibleProducts.find(p => getProductType(p) === type && p.image);
+                        return (
+                          <button key={type} onClick={() => { setSearchParams({ type }); window.scrollTo(0, 0); }} className="flex flex-col items-center gap-1.5 shrink-0 w-[80px] md:w-[110px] group">
+                            <span className="w-[72px] h-[72px] md:w-24 md:h-24 rounded-full bg-amber-50 border-2 border-amber-300 group-hover:border-amber-500 overflow-hidden transition-colors">
+                              {sample && <img src={smallImageUrl(sample.image, 200) || undefined} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover mix-blend-multiply" />}
+                            </span>
+                            <span className="text-xs md:text-sm font-extrabold text-slate-800 text-center leading-tight">{type}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </section>
                 )}
 
                 {categories.length > 1 && (
                   <section aria-label="Compre por tema" className="mb-6 md:mb-10 px-4 md:px-0">
-                    <h2 className="text-lg md:text-2xl font-bold text-slate-800 mb-3 md:mb-5 text-center">Compre por tema</h2>
+                    <h2 className="text-base md:text-xl font-bold text-slate-600 mb-3 md:mb-4 text-center">Ou escolha por tema</h2>
                     <div className="flex gap-4 md:gap-6 overflow-x-auto md:flex-wrap md:justify-center hide-scrollbar pb-2">
                       {categories.slice(0, 12).map(cat => {
                         const sample = getProductsByCategory(cat).find(p => p.image);

@@ -3,6 +3,7 @@ import { Trash2, PlusCircle, MinusCircle, Bold, Italic, AlignLeft } from 'lucide
 import type { Product } from '../../../../data/products';
 import { useSettings } from '../../../../context/SettingsContext';
 import { generateNextSku } from '../utils';
+import { getProductType, PRODUCT_TYPE_OPTIONS } from '../../../../utils/productType';
 import { ProductFormTabProps, inputClass, labelClass } from './types';
 
 interface GeneralTabProps extends ProductFormTabProps {
@@ -92,6 +93,14 @@ export function GeneralTab({ formData, setFormData, products }: GeneralTabProps)
           {settings.categories?.map((cat, idx) => (
             <option key={idx} value={cat}>{cat}</option>
           ))}
+        </select>
+      </div>
+
+      <div className="space-y-1 col-span-2 md:col-span-1">
+        <label className={labelClass}>Tipo de produto</label>
+        <select value={formData.productType || ""} onChange={e => setFormData({ ...formData, productType: e.target.value || undefined })} className={inputClass}>
+          <option value="">Automático (pelo nome: {getProductType({ name: formData.name || '', category: formData.category || '' })})</option>
+          {PRODUCT_TYPE_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
       </div>
 

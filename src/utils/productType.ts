@@ -14,6 +14,9 @@ const TYPES: [RegExp, string][] = [
   [/chaveiro/i, 'Chaveiros'],
 ];
 
+/** Tipos que o lojista pode escolher no cadastro do produto. */
+export const PRODUCT_TYPE_OPTIONS: string[] = TYPES.map(([, label]) => label);
+
 /** Descobre o tipo do produto pelo nome (ou pela categoria, se o nome não disser). */
 export function getProductType(p: Pick<Product, 'name' | 'category'> & { productType?: string }): string {
   if (p.productType) return p.productType;
