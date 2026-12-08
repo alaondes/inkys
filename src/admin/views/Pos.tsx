@@ -11,15 +11,15 @@ import { maskCEP } from '../../utils/validation';
 import { generateSequentialId } from '../../lib/firestoreUtils';
 import { useLocation } from 'react-router-dom';
 import { useCollection } from '../hooks/useCollection';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 
 export function Pos() {
   const { products } = useProducts();
   const location = useLocation();
   
   React.useEffect(() => {
-    const q = query(collection(db, 'avulso_products'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const unsubscribe = subscribeShared('avulso_products', (snapshot) => {
+      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a: any, b: any) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
       setAvulsos(data);
     });
     return () => unsubscribe();
@@ -46,9 +46,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
 
   React.useEffect(() => {
-    const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const orders = snapshot.docs.map(doc => doc.data());
+    const unsubscribe = subscribeShared('orders', (snapshot) => {
+      const orders = [...snapshot.docs].sort((a: any, b: any) => (b.data().createdAt?.toMillis?.() || 0) - (a.data().createdAt?.toMillis?.() || 0)).map(doc => doc.data());
       const customerMap = new Map();
       orders.forEach(order => {
         const email = order.email?.toLowerCase().trim();

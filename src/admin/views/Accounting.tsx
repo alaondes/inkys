@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, setDoc as updateDoc } from 'firebase/firestore';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 import { db } from '../../lib/firebase';
 import {
   BookOpen,
@@ -263,7 +264,7 @@ export function AccountingView() {
   // Load Firestore data with localStorage seed control
   useEffect(() => {
     // 1. Entries
-    const unsubEntries = onSnapshot(collection(db, 'accounting_entries'), async (snapshot) => {
+    const unsubEntries = subscribeShared('accounting_entries', async (snapshot) => {
       const hasSeeded = localStorage.getItem('accounting_entries_seeded_v1');
       if (snapshot.empty && !hasSeeded) {
         localStorage.setItem('accounting_entries_seeded_v1', 'true');
@@ -279,7 +280,7 @@ export function AccountingView() {
     });
 
     // 2. Chart of Accounts
-    const unsubChart = onSnapshot(collection(db, 'accounting_chart_accounts'), async (snapshot) => {
+    const unsubChart = subscribeShared('accounting_chart_accounts', async (snapshot) => {
       const hasSeeded = localStorage.getItem('accounting_chart_seeded_v1');
       if (snapshot.empty && !hasSeeded) {
         localStorage.setItem('accounting_chart_seeded_v1', 'true');
@@ -302,13 +303,13 @@ export function AccountingView() {
     });
 
     // 4. Invoices
-    const unsubInvoices = onSnapshot(collection(db, 'accounting_invoices'), (snapshot) => {
+    const unsubInvoices = subscribeShared('accounting_invoices', (snapshot) => {
       const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as InvoiceDoc[];
       setInvoices(list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
     });
 
     // 5. XML Vault
-    const unsubXml = onSnapshot(collection(db, 'accounting_xml_vault'), (snapshot) => {
+    const unsubXml = subscribeShared('accounting_xml_vault', (snapshot) => {
       const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as XmlVaultItem[];
       setXmlVault(list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
       setLoading(false);

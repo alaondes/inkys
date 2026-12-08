@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, PlusCircle, Search, Edit2, Trash2, X, Image as ImageIcon, CheckCircle, Tags, Barcode } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 import { formatPrice } from '../../data/products';
 import toast from 'react-hot-toast';
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
@@ -82,12 +83,11 @@ export function Avulsos() {
   });
 
   useEffect(() => {
-    const q = query(collection(db, 'avulso_products'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = subscribeShared('avulso_products', (snapshot) => {
       const data = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
-      })) as Avulso[];
+      })).sort((a: any, b: any) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)) as Avulso[];
       setAvulsos(data);
     });
     return () => unsubscribe();

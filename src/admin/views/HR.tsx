@@ -3,6 +3,7 @@ import {
   collection, onSnapshot, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, query, where, getDocs 
 } from 'firebase/firestore';
 import { db, auth } from '../../lib/firebase';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 
 enum OperationType {
   CREATE = 'create',
@@ -357,7 +358,7 @@ export function HRView() {
   // Realtime Listeners
   useEffect(() => {
     // 1. Employees
-    const unsubEmployees = onSnapshot(collection(db, 'hr_employees'), async (snapshot) => {
+    const unsubEmployees = subscribeShared('hr_employees', async (snapshot) => {
       const hasSeeded = localStorage.getItem('hr_employees_seeded_v1');
       if (snapshot.empty && !hasSeeded) {
         localStorage.setItem('hr_employees_seeded_v1', 'true');
@@ -377,7 +378,7 @@ export function HRView() {
     });
 
     // 2. Payrolls
-    const unsubPayrolls = onSnapshot(collection(db, 'hr_payrolls'), async (snapshot) => {
+    const unsubPayrolls = subscribeShared('hr_payrolls', async (snapshot) => {
       const hasSeeded = localStorage.getItem('hr_payrolls_seeded_v1');
       if (snapshot.empty && !hasSeeded) {
         localStorage.setItem('hr_payrolls_seeded_v1', 'true');
@@ -395,7 +396,7 @@ export function HRView() {
     });
 
     // 3. Time Records
-    const unsubTime = onSnapshot(collection(db, 'hr_time_records'), (snapshot) => {
+    const unsubTime = subscribeShared('hr_time_records', (snapshot) => {
       const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as TimeRecord[];
       setTimeRecords(list);
     }, (error) => {
@@ -403,7 +404,7 @@ export function HRView() {
     });
 
     // 4. Vacations
-    const unsubVacations = onSnapshot(collection(db, 'hr_vacations'), async (snapshot) => {
+    const unsubVacations = subscribeShared('hr_vacations', async (snapshot) => {
       const hasSeeded = localStorage.getItem('hr_vacations_seeded_v1');
       if (snapshot.empty && !hasSeeded) {
         localStorage.setItem('hr_vacations_seeded_v1', 'true');

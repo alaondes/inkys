@@ -1,6 +1,7 @@
 import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 import { db } from '../../lib/firebase';
 import { Plus, Trash2, Edit2, Ticket, CheckCircle2, PauseCircle } from 'lucide-react';
 import { PageHeader, StatCard, StatGrid, EmptyState } from '../components/ui';
@@ -23,7 +24,7 @@ export function Coupons() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = onSnapshot(collection(db, 'coupons'), (snapshot) => {
+    const unsubscribe = subscribeShared('coupons', (snapshot) => {
       setCoupons(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     }, (e) => { console.warn("Firestore snapshot warning:", e.message); });
     return () => unsubscribe();

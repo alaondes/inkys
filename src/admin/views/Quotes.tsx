@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { useSettings } from '../../context/SettingsContext';
 import { syncOrderToAccounting } from '../utils/accountingSync';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 
 export interface QuoteItem {
   id?: string;
@@ -54,10 +55,9 @@ export function Quotes() {
   // Load quotes from Firestore
   useEffect(() => {
     // We listen to orders collection where status is 'Orçamento', 'Aprovado', 'Recusado', or 'Expirado'
-    const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = subscribeShared('orders', (snapshot) => {
       const docsData: Quote[] = [];
-      snapshot.docs.forEach((docSnap) => {
+      [...snapshot.docs].sort((a: any, b: any) => (b.data().createdAt?.toMillis?.() || 0) - (a.data().createdAt?.toMillis?.() || 0)).forEach((docSnap) => {
         const data = docSnap.data();
         // Check if it is a quote (status === 'Orçamento' or has isQuote flag)
         if (data.status === 'Orçamento' || data.status === 'Recusado' || data.status === 'Expirado' || data.isQuote) {

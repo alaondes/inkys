@@ -15,6 +15,7 @@ import { useSettings } from '../../context/SettingsContext';
 import { useProducts } from '../../context/ProductContext';
 import { db } from '../../lib/firebase';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 import toast from 'react-hot-toast';
 
 export interface RawOrder {
@@ -66,9 +67,8 @@ export function FinancialReports({ orders }: FinancialReportsProps) {
   const [costInputValue, setCostInputValue] = useState<string>('');
 
   React.useEffect(() => {
-    const q = query(collection(db, 'avulso_products'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const unsubscribe = subscribeShared('avulso_products', (snapshot) => {
+      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a: any, b: any) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
       setAvulsos(data);
     });
     return () => unsubscribe();

@@ -1,6 +1,7 @@
 import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { subscribeShared } from '../hooks/sharedSnapshot';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { db, auth } from '../../lib/firebase';
 import { Shield, Plus, Trash2, Edit2, Check, X, Mail, User, Info, AlertTriangle, Key } from 'lucide-react';
@@ -81,7 +82,7 @@ export function UsersView() {
   const [permissions, setPermissions] = useState<UserPermissions>({ ...defaultPermissions });
 
   useEffect(() => {
-    const unsubscribe = onSnapshot(collection(db, 'admin_users'), (snapshot) => {
+    const unsubscribe = subscribeShared('admin_users', (snapshot) => {
       const list = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
