@@ -532,6 +532,16 @@ export function Storefront() {
     return Object.entries(counts).filter(([t]) => t !== 'Outros').map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count);
   })();
 
+  // Temas (categorias) que existem dentro de cada tipo de produto.
+  const themesOfType = (type: string): { theme: string; count: number }[] => {
+    const counts: Record<string, number> = {};
+    visibleProducts.forEach(p => { if (getProductType(p) === type) { const c = p.category || 'Outros'; counts[c] = (counts[c] || 0) + 1; } });
+    return categories.filter(c => counts[c]).map(c => ({ theme: c, count: counts[c] }));
+  };
+  const listTitle = typeParam
+    ? (categoryParam && categoryParam !== 'all' ? `${typeParam} · ${categoryParam}` : typeParam)
+    : (categoryParam === 'all' ? 'Todos os Produtos' : categoryParam);
+
   const whatsappDigits = (settings.whatsappNumber || '').replace(/\D/g, '');
   const whatsappUrl = whatsappDigits
     ? `https://wa.me/${whatsappDigits.length <= 11 ? '55' + whatsappDigits : whatsappDigits}`
@@ -656,32 +666,19 @@ export function Storefront() {
                       <button onClick={() => { setSearchParams({ view: 'custom' }); setIsMobileMenuOpen(false); }} className="text-left font-bold text-[#713f12]">Personalizados ✨</button>
                       <button onClick={() => { goHome(); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-800">Início</button>
                       <button onClick={() => { setSearchParams({ category: 'all' }); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-800">Todos os Produtos</button>
-                      {productTypes.length > 0 && (
-                        <div className="flex flex-col gap-2 mt-2">
-                          <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Por produto</span>
-                          {productTypes.map(({ type }) => (
-                            <button key={type} onClick={() => { setSearchParams({ type }); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-600 pl-2 border-l-2 border-amber-300">{type}</button>
+                      {productTypes.map(({ type }) => (
+                        <div key={type} className="flex flex-col gap-2 mt-2">
+                          <button onClick={() => { setSearchParams({ type }); setIsMobileMenuOpen(false); }} className="text-left text-xs font-extrabold text-gray-900 uppercase tracking-wider">{type}</button>
+                          {themesOfType(type).map(({ theme }) => (
+                            <button key={theme} onClick={() => { setSearchParams({ type, category: theme }); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-600 pl-2 border-l-2 border-amber-300">{theme}</button>
                           ))}
                         </div>
-                      )}
-                      
-                      {Object.entries(groupedCategories).map(([groupName, groupCats]) => {
-                        if (groupCats.length === 0) return null;
-                        return (
-                          <div key={groupName} className="flex flex-col gap-2 mt-2">
-                            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">{groupName}</span>
-                            {groupCats.map(cat => (
-                              <button key={cat} onClick={() => { setSearchParams({ category: cat }); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-600 pl-2 border-l-2 border-gray-200">{cat}</button>
-                            ))}
-                          </div>
-                        );
-                      })}
-
-                      {ungroupedCategories.length > 0 && (
+                      ))}
+                      {themesOfType('Outros').length > 0 && (
                         <div className="flex flex-col gap-2 mt-2">
-                          <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Outros Temas</span>
-                          {ungroupedCategories.map(cat => (
-                            <button key={cat} onClick={() => { setSearchParams({ category: cat }); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-600 pl-2 border-l-2 border-gray-200">{cat}</button>
+                          <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Outros</span>
+                          {themesOfType('Outros').map(({ theme }) => (
+                            <button key={theme} onClick={() => { setSearchParams({ category: theme }); setIsMobileMenuOpen(false); }} className="text-left font-medium text-gray-600 pl-2 border-l-2 border-gray-200">{theme}</button>
                           ))}
                         </div>
                       )}
@@ -833,72 +830,63 @@ export function Storefront() {
                   Todos os Produtos
                 </button>
 
-                {productTypes.slice(0, 6).map(({ type }) => (
-                  <button
-                    key={type}
-                    onClick={() => setSearchParams({ type })}
-                    className={`hover:opacity-100 transition-all uppercase py-1 border-b-2 shrink-0 ${typeParam === type ? 'opacity-100 font-extrabold' : 'opacity-70 border-transparent'}`}
-                    style={{
-                      color: settings.navBarTextColor || 'inherit',
-                      borderColor: typeParam === type ? (settings.navBarTextColor || 'currentColor') : 'transparent'
-                    }}
-                  >
-                    {type}
-                  </button>
-                ))}
-                
-                {Object.entries(groupedCategories).map(([groupName, groupCats]) => {
-                  if (groupCats.length === 0) return null;
-                  const isActive = groupCats.includes(categoryParam || '');
-                  const isOpen = activeDropdown === groupName;
+                {productTypes.slice(0, 8).map(({ type }) => {
+                  const themes = themesOfType(type);
+                  const isActive = typeParam === type;
+                  const isOpen = activeDropdown === type;
                   return (
-                    <div 
-                      key={groupName} 
+                    <div
+                      key={type}
                       className="relative shrink-0 dropdown-container group"
-                      onMouseEnter={() => setActiveDropdown(groupName)}
+                      onMouseEnter={() => setActiveDropdown(type)}
                       onMouseLeave={() => setActiveDropdown(null)}
                     >
-                      <button 
-                        onClick={(e) => { e.preventDefault(); setActiveDropdown(isOpen ? null : groupName); }}
+                      <button
+                        onClick={() => { setSearchParams({ type }); setActiveDropdown(null); }}
                         className={`hover:opacity-100 transition-all uppercase py-1 border-b-2 flex items-center gap-1 ${isActive ? 'opacity-100 font-extrabold' : 'opacity-70 border-transparent'}`}
-                        style={{ 
+                        style={{
                           color: settings.navBarTextColor || 'inherit',
                           borderColor: isActive ? (settings.navBarTextColor || 'currentColor') : 'transparent'
                         }}
                       >
-                        {groupName} <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : 'group-hover:rotate-180'}`} />
+                        {type} {themes.length > 1 && <ChevronDown size={14} className={`transition-transform ${isOpen ? 'rotate-180' : 'group-hover:rotate-180'}`} />}
                       </button>
-                      <div className={`absolute top-[100%] left-0 pt-2 transition-all z-50 ${isOpen ? 'opacity-100 visible' : 'opacity-0 invisible pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto'}`}>
-                        <div className="bg-white shadow-xl rounded-xl py-2 min-w-[220px] border border-gray-100 flex flex-col overflow-hidden">
-                          {groupCats.map(cat => (
-                            <button 
-                              key={cat}
-                              onClick={() => { setSearchParams({ category: cat }); setActiveDropdown(null); }}
-                              className={`block w-full text-left px-4 py-2.5 hover:bg-gray-50 transition-colors ${categoryParam === cat ? 'text-[var(--color-primary)] font-bold bg-purple-50/50' : 'text-gray-700'}`}
+                      {themes.length > 1 && (
+                        <div className={`absolute top-[100%] left-0 pt-2 transition-all z-50 ${isOpen ? 'opacity-100 visible' : 'opacity-0 invisible pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto'}`}>
+                          <div className="bg-white shadow-xl rounded-xl py-2 min-w-[220px] border border-gray-100 flex flex-col overflow-hidden normal-case">
+                            <button
+                              onClick={() => { setSearchParams({ type }); setActiveDropdown(null); }}
+                              className="block w-full text-left px-4 py-2.5 hover:bg-gray-50 transition-colors font-extrabold text-gray-900"
                             >
-                              {cat}
+                              Todas as {type.toLowerCase()}
                             </button>
-                          ))}
+                            {themes.map(({ theme }) => (
+                              <button
+                                key={theme}
+                                onClick={() => { setSearchParams({ type, category: theme }); setActiveDropdown(null); }}
+                                className={`block w-full text-left px-4 py-2.5 hover:bg-gray-50 transition-colors ${isActive && categoryParam === theme ? 'text-[var(--color-primary)] font-bold bg-purple-50/50' : 'text-gray-700'}`}
+                              >
+                                {theme}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                   );
                 })}
 
-                {ungroupedCategories.map(category => (
-                  <button 
-                    key={category}
-                    onClick={() => setSearchParams({ category })}
-                    className={`hover:opacity-100 transition-all uppercase py-1 border-b-2 shrink-0 ${categoryParam === category ? 'opacity-100 font-extrabold' : 'opacity-70 border-transparent'}`}
-                    style={{ 
-                      color: settings.navBarTextColor || 'inherit',
-                      borderColor: categoryParam === category ? (settings.navBarTextColor || 'currentColor') : 'transparent'
-                    }}
+                {themesOfType('Outros').map(({ theme }) => (
+                  <button
+                    key={theme}
+                    onClick={() => setSearchParams({ category: theme })}
+                    className={`hover:opacity-100 transition-all uppercase py-1 border-b-2 shrink-0 ${!typeParam && categoryParam === theme ? 'opacity-100 font-extrabold' : 'opacity-70 border-transparent'}`}
+                    style={{ color: settings.navBarTextColor || 'inherit', borderColor: !typeParam && categoryParam === theme ? (settings.navBarTextColor || 'currentColor') : 'transparent' }}
                   >
-                    {category}
+                    {theme}
                   </button>
                 ))}
-              </nav>
+                            </nav>
             </div>
           </div>
         )}
@@ -1085,7 +1073,7 @@ export function Storefront() {
                   <button onClick={goHome} className="hover:text-gray-800 hover:underline cursor-pointer transition-all">Início</button>
                   <span className="text-gray-300">/</span>
                   <span className="text-gray-400">
-                    {searchQuery ? `Busca: ${searchQuery}` : (typeParam || (categoryParam === 'all' ? 'Todos os Produtos' : categoryParam))}
+                    {searchQuery ? `Busca: ${searchQuery}` : listTitle}
                   </span>
                 </div>
 
@@ -1093,7 +1081,7 @@ export function Storefront() {
                 <div className="border-b border-gray-100 pb-6 mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div>
                     <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight" style={{ color: settings.headerTextColor || '#111827' }}>
-                      {searchQuery ? 'Resultados da Busca' : (typeParam || (categoryParam === 'all' ? 'Todos os Produtos' : categoryParam))}
+                      {searchQuery ? 'Resultados da Busca' : listTitle}
                     </h1>
                     <p className="text-gray-500 text-sm mt-1">
                       {(() => {
@@ -1135,6 +1123,17 @@ export function Storefront() {
                     </button>
                   </div>
                 </div>
+
+                {typeParam && themesOfType(typeParam).length > 1 && (
+                  <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-3 mb-6 -mt-3">
+                    <button onClick={() => setSearchParams({ type: typeParam })} className={`shrink-0 px-4 py-2 rounded-full text-sm font-extrabold border-2 transition-colors ${!categoryParam || categoryParam === 'all' ? 'bg-amber-400 border-amber-400 text-slate-900' : 'bg-white border-amber-200 text-slate-700 hover:border-amber-400'}`}>Todos</button>
+                    {themesOfType(typeParam).map(({ theme, count }) => (
+                      <button key={theme} onClick={() => setSearchParams({ type: typeParam, category: theme })} className={`shrink-0 px-4 py-2 rounded-full text-sm font-extrabold border-2 transition-colors ${categoryParam === theme ? 'bg-amber-400 border-amber-400 text-slate-900' : 'bg-white border-amber-200 text-slate-700 hover:border-amber-400'}`}>
+                        {theme} <span className="text-xs font-bold text-gray-400">{count}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {isFilterOpen && (
                   <div className="bg-white border border-gray-100 rounded-xl p-4 mb-8 flex flex-col sm:flex-row gap-6 shadow-sm">
@@ -1375,25 +1374,6 @@ export function Storefront() {
                   </section>
                 )}
 
-                {categories.length > 1 && (
-                  <section aria-label="Compre por tema" className="mb-6 md:mb-10 px-4 md:px-0">
-                    <h2 className="text-base md:text-xl font-bold text-slate-600 mb-3 md:mb-4 text-center">Ou escolha por tema</h2>
-                    <div className="flex gap-4 md:gap-6 overflow-x-auto md:flex-wrap md:justify-center hide-scrollbar pb-2">
-                      {categories.slice(0, 12).map(cat => {
-                        const sample = getProductsByCategory(cat).find(p => p.image);
-                        return (
-                          <button key={cat} onClick={() => { setSearchParams({ category: cat }); window.scrollTo(0, 0); }} className="flex flex-col items-center gap-1.5 shrink-0 w-[72px] md:w-[96px] group">
-                            <span className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-amber-50 border-2 border-amber-200 group-hover:border-amber-400 overflow-hidden transition-colors">
-                              {sample && <img src={smallImageUrl(sample.image, 200) || undefined} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover mix-blend-multiply" />}
-                            </span>
-                            <span className="text-[11px] md:text-xs font-bold text-slate-700 text-center leading-tight line-clamp-2">{cat}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
-
                 {/* Features Row */}
                 {settings.storeFeatures && settings.storeFeatures.length > 0 && (
                   <section className="border-b border-gray-200 bg-white rounded-2xl mb-6 md:mb-12 mx-4 md:mx-0 shadow-xs">
@@ -1507,23 +1487,24 @@ export function Storefront() {
                     )}
                   </section>
 
-                  {categories.map(category => {
-                    const categoryProducts = getProductsByCategory(category);
-                    if (categoryProducts.length === 0) return null;
-                    // Não repete a faixa de Destaques quando a categoria só tem os mesmos produtos.
+                  {(() => {
                     const featuredIds = new Set(featuredProducts.map(p => String(p.id)));
-                    const shown = categoryProducts.filter(p => !featuredIds.has(String(p.id)));
-                    if (shown.length === 0) return null;
-                    return (
-                      <section key={category} id={`category-${category}`}>
-                        <div className="flex items-baseline justify-between px-4 md:px-0 mb-5 md:mb-8">
-                          <h2 className="text-[#111827] text-2xl md:text-3xl font-extrabold">{category}</h2>
-                          <button onClick={() => { setSearchParams({ category }); window.scrollTo(0, 0); }} className="text-sm font-bold text-amber-700 hover:underline">Ver todas →</button>
-                        </div>
-                        <ProductCarousel products={shown} onAddToCart={openProduct} />
-                      </section>
-                    );
-                  })}
+                    const typeList = [...productTypes.map(t => t.type), ...(themesOfType('Outros').length > 0 ? ['Outros'] : [])];
+                    return typeList.flatMap(type => themesOfType(type).map(({ theme }) => ({ type, theme }))).map(({ type, theme }) => {
+                      const shown = visibleProducts.filter(p => getProductType(p) === type && (p.category || 'Outros') === theme && !featuredIds.has(String(p.id)));
+                      if (shown.length === 0) return null;
+                      const label = type !== 'Outros' && productTypes.length > 1 ? `${type} · ${theme}` : theme;
+                      return (
+                        <section key={`${type}-${theme}`} id={`category-${type}-${theme}`}>
+                          <div className="flex items-baseline justify-between px-4 md:px-0 mb-5 md:mb-8">
+                            <h2 className="text-[#111827] text-2xl md:text-3xl font-extrabold">{label}</h2>
+                            <button onClick={() => { setSearchParams(type === 'Outros' ? { category: theme } : { type, category: theme }); window.scrollTo(0, 0); }} className="text-sm font-bold text-amber-700 hover:underline">Ver todas →</button>
+                          </div>
+                          <ProductCarousel products={shown} onAddToCart={openProduct} />
+                        </section>
+                      );
+                    });
+                  })()}
                 </div>
               </div>
             )}
