@@ -1301,6 +1301,27 @@ export function Storefront() {
                   );
                 })()}
 
+                {/* Chamada para o serviço de personalizados */}
+                <section aria-label="Crie o seu produto personalizado" className="mb-6 md:mb-10 px-4 md:px-0">
+                  <button
+                    type="button"
+                    onClick={() => { setSearchParams({ view: 'custom' }); window.scrollTo(0, 0); }}
+                    className="group w-full text-left rounded-3xl bg-gradient-to-br from-yellow-300 via-amber-300 to-yellow-200 shadow-sm hover:shadow-md transition-all px-5 py-5 md:px-8 md:py-6 flex flex-col sm:flex-row sm:items-center gap-4"
+                  >
+                    <span className="hidden sm:flex w-14 h-14 rounded-2xl bg-white/70 border border-white items-center justify-center text-amber-900 shrink-0">
+                      <Palette size={28} />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[10px] md:text-xs font-extrabold uppercase tracking-wider text-amber-900/80">Personalizados</span>
+                      <span className="block text-lg md:text-2xl font-black text-slate-900 leading-tight mt-0.5">Crie a sua caneca do seu jeito</span>
+                      <span className="block text-xs md:text-sm font-medium text-slate-800/90 mt-1">Envie foto, frase e música. Ou já tem a arte pronta? É só mandar.</span>
+                    </span>
+                    <span className="inline-flex items-center justify-center gap-2 bg-slate-900 text-white rounded-2xl px-6 py-3 text-sm font-black group-hover:bg-slate-800 transition-colors shrink-0">
+                      Personalizar agora <ChevronRight size={18} />
+                    </span>
+                  </button>
+                </section>
+
                 {/* Compre por tema */}
                 {categories.length > 1 && (
                   <section aria-label="Compre por tema" className="mb-6 md:mb-10 px-4 md:px-0">
