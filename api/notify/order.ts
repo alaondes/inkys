@@ -8,6 +8,9 @@ const clean = (v: any, max: number) =>
   String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/[<>&]/g, '').trim().slice(0, max);
 
 const HASH_KEY = 'inkys:push_subs';
+// Aceita o valor mesmo se vier com o nome da variável, aspas ou espaços colados (erro comum ao copiar a linha inteira).
+const envKey = (v?: string) => String(v || '').trim().replace(/^[A-Z_]+s*=s*/, '').replace(/^["']|["']$/g, '').trim();
+
 function redisUrl() { return process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL; }
 async function redis(cmd: any[]): Promise<any> {
   const url = String(redisUrl() || '').replace(/\/$/, '');
@@ -18,7 +21,7 @@ async function redis(cmd: any[]): Promise<any> {
 }
 
 async function sendPush(title: string, body: string) {
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:inkysbr@gmail.com', process.env.VAPID_PUBLIC_KEY as string, process.env.VAPID_PRIVATE_KEY as string);
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:inkysbr@gmail.com', envKey(process.env.VAPID_PUBLIC_KEY), envKey(process.env.VAPID_PRIVATE_KEY));
   const flat: string[] = (await redis(['HGETALL', HASH_KEY])) || [];
   const payload = JSON.stringify({ title, body, url: '/admin/orders' });
   const jobs: Promise<void>[] = [];

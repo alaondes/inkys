@@ -8,6 +8,9 @@ import { createHash } from 'node:crypto';
 
 const FIREBASE_WEB_KEY = 'AIzaSyB0zkgYZAg33H9AOXk2DT8GhPFLnoljXvo'; // chave pública do app web (a mesma do painel)
 const HASH_KEY = 'inkys:push_subs';
+// Aceita o valor mesmo se vier com o nome da variável, aspas ou espaços colados (erro comum ao copiar a linha inteira).
+const envKey = (v?: string) => String(v || '').trim().replace(/^[A-Z_]+s*=s*/, '').replace(/^["']|["']$/g, '').trim();
+
 
 function redisConf() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -40,7 +43,7 @@ async function panelEmail(req: any): Promise<string | null> {
 }
 
 export default async function handler(req: any, res: any) {
-  const publicKey = process.env.VAPID_PUBLIC_KEY;
+  const publicKey = envKey(process.env.VAPID_PUBLIC_KEY);
   if (req.method === 'GET') {
     if (!publicKey) return res.status(200).json({ enabled: false });
     return res.status(200).json({ enabled: true, publicKey });
