@@ -68,7 +68,6 @@ export default async function handler(req: any, res: any) {
       `Abrir painel: https://www.inkys.com.br/admin/orders`
     ].filter(Boolean).join('\n');
 
-    let pushInfo: any = null;
     const results = await Promise.allSettled([
       token && chatId
         ? fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -77,11 +76,10 @@ export default async function handler(req: any, res: any) {
             body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true })
           }).then(r => { if (!r.ok) throw new Error('telegram'); })
         : Promise.resolve(),
-      pushOn ? sendPush(`🛒 Nova compra! ${totalTxt}`, `${clean(b.customer, 60) || 'Cliente'} · ${orderId}`).then(r => { pushInfo = r; }) : Promise.resolve()
+      pushOn ? sendPush(`🛒 Nova compra! ${totalTxt}`, `${clean(b.customer, 60) || 'Cliente'} · ${orderId}`).then(() => {}) : Promise.resolve()
     ]);
     if (results.every(r => r.status === 'rejected')) return res.status(502).json({ error: 'Falha ao avisar' });
-    const pushErr = results[1].status === 'rejected' ? String((results[1] as any).reason?.message || 'erro').slice(0, 80) : undefined;
-    return res.status(200).json({ ok: true, push: pushInfo, pushErr });
+    return res.status(200).json({ ok: true });
   } catch {
     return res.status(500).json({ error: 'Erro ao avisar' });
   }
