@@ -1,7 +1,7 @@
 import { convertGoogleDriveUrl, smallImageUrl } from '../lib/urlUtils';
 import React, { useState, useEffect, useMemo } from 'react';
 import { isBannerVisible, todayInBrazil } from '../lib/bannerSchedule';
-import { ShoppingCart, Search, Menu, MessageCircle, CreditCard, Truck, ShieldCheck, User, Star, Heart, Gift, X, Plus, Minus, ChevronDown, ChevronRight, Mail, Clock, FileText } from 'lucide-react';
+import { Home as HomeIcon, LayoutGrid, Palette, ShoppingCart, Search, Menu, MessageCircle, CreditCard, Truck, ShieldCheck, User, Star, Heart, Gift, X, Plus, Minus, ChevronDown, ChevronRight, Mail, Clock, FileText } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { formatPrice, Product } from '../data/products';
 import { generateWhatsAppLink, CheckoutData } from '../utils/whatsapp';
@@ -1155,12 +1155,24 @@ export function Storefront() {
               </div>
             ) : (
               // Standard Homepage View
-              <div className="-mx-4 md:mx-0">
+              <div className="-mx-4 md:mx-0 pb-20 md:pb-0">
                 <h1 className="sr-only">{(settings.storeName || 'Inkys') + ' — canecas personalizadas com foto, nome e frase'}</h1>
-                {/* Botão fixo no celular: leva direto para personalizar */}
-                <button onClick={() => { setSearchParams({ view: 'custom' }); window.scrollTo(0, 0); }} className="md:hidden fixed bottom-4 inset-x-4 z-40 py-3.5 rounded-full bg-amber-400 text-slate-900 font-extrabold text-sm shadow-lg shadow-amber-500/30 active:scale-95 transition-transform">
-                  Personalizar a minha caneca ✨
-                </button>
+                {/* Menu fixo inferior no celular */}
+                <nav aria-label="Navegação principal" className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-amber-100 flex justify-around items-end pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+                  <button onClick={() => { setSearchParams({}); window.scrollTo(0, 0); }} className="flex flex-col items-center gap-0.5 min-w-[64px] py-1 text-slate-800 text-[11px] font-bold">
+                    <HomeIcon size={22} strokeWidth={1.8} /><span>Início</span>
+                  </button>
+                  <button onClick={() => setIsMobileMenuOpen(true)} className="flex flex-col items-center gap-0.5 min-w-[64px] py-1 text-slate-500 text-[11px] font-semibold">
+                    <LayoutGrid size={22} strokeWidth={1.8} /><span>Temas</span>
+                  </button>
+                  <button onClick={() => { setSearchParams({ view: 'custom' }); window.scrollTo(0, 0); }} className="flex flex-col items-center gap-0.5 min-w-[64px] -mt-5 text-slate-900 text-[11px] font-extrabold">
+                    <span className="w-12 h-12 rounded-full bg-amber-400 shadow-lg shadow-amber-500/30 flex items-center justify-center"><Palette size={24} strokeWidth={1.8} /></span><span>Criar</span>
+                  </button>
+                  <button onClick={() => setIsCartOpen(true)} className="relative flex flex-col items-center gap-0.5 min-w-[64px] py-1 text-slate-500 text-[11px] font-semibold">
+                    <ShoppingCart size={22} strokeWidth={1.8} /><span>Carrinho</span>
+                    {cartItemsCount > 0 && <span className="absolute top-0 right-3 bg-amber-400 text-slate-900 text-[10px] font-extrabold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center">{cartItemsCount}</span>}
+                  </button>
+                </nav>
                 {/* Hero Banner Carousel */}
                 {(() => {
                   const banners = activeBanners;
@@ -1264,11 +1276,31 @@ export function Storefront() {
                   );
                 })()}
 
+                {/* Compre por tema */}
+                {categories.length > 1 && (
+                  <section aria-label="Compre por tema" className="mb-6 md:mb-10 px-4 md:px-0">
+                    <h2 className="text-lg md:text-2xl font-bold text-slate-800 mb-3 md:mb-5 text-center">Compre por tema</h2>
+                    <div className="flex gap-4 md:gap-6 overflow-x-auto md:flex-wrap md:justify-center hide-scrollbar pb-2">
+                      {categories.slice(0, 12).map(cat => {
+                        const sample = getProductsByCategory(cat).find(p => p.image);
+                        return (
+                          <button key={cat} onClick={() => { setSearchParams({ category: cat }); window.scrollTo(0, 0); }} className="flex flex-col items-center gap-1.5 shrink-0 w-[72px] md:w-[96px] group">
+                            <span className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-amber-50 border-2 border-amber-200 group-hover:border-amber-400 overflow-hidden transition-colors">
+                              {sample && <img src={smallImageUrl(sample.image, 200) || undefined} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover mix-blend-multiply" />}
+                            </span>
+                            <span className="text-[11px] md:text-xs font-bold text-slate-700 text-center leading-tight line-clamp-2">{cat}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
                 {/* Features Row */}
                 {settings.storeFeatures && settings.storeFeatures.length > 0 && (
-                  <section className="border-b border-gray-200 bg-white rounded-2xl mb-12 shadow-xs">
-                    <div className="max-w-[1400px] mx-auto px-4 py-8">
-                      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${Math.min(settings.storeFeatures.filter(f => f.enabled).length, 4)} gap-6 sm:gap-4 lg:divide-x divide-gray-200`}>
+                  <section className="border-b border-gray-200 bg-white rounded-2xl mb-6 md:mb-12 mx-4 md:mx-0 shadow-xs">
+                    <div className="max-w-[1400px] mx-auto px-3 md:px-4 py-3 md:py-8">
+                      <div className={`grid grid-cols-2 gap-x-2 lg:grid-cols-${Math.min(settings.storeFeatures.filter(f => f.enabled).length, 4)} gap-y-3 sm:gap-4 lg:divide-x divide-gray-200`}>
                         {settings.storeFeatures.filter(f => f.enabled).map((feature, idx) => {
                           let IconComponent: any = Search;
                           if (feature.icon === 'Truck') IconComponent = Truck;
@@ -1284,8 +1316,8 @@ export function Storefront() {
                           else if (feature.icon === 'Gift') IconComponent = Gift;
 
                           return (
-                            <div key={feature.id || idx} className="flex items-center justify-center gap-4 px-4">
-                              <span className="w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                            <div key={feature.id || idx} className="flex items-center md:justify-center gap-2 md:gap-4 px-1 md:px-4">
+                              <span className="w-9 h-9 md:w-12 md:h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                               {feature.icon === 'Zap' ? (
                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                               ) : feature.icon === 'Pix' ? (
@@ -1295,8 +1327,8 @@ export function Storefront() {
                               )}
                               </span>
                               <div>
-                                <h4 className="font-bold leading-tight text-slate-800">{feature.title}</h4>
-                                <p className="text-gray-500 text-sm">{feature.subtitle}</p>
+                                <h4 className="font-bold leading-tight text-slate-800 text-[12px] md:text-base">{feature.title}</h4>
+                                <p className="text-gray-500 text-[10px] md:text-sm leading-tight">{feature.subtitle}</p>
                               </div>
                             </div>
                           );
