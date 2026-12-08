@@ -155,6 +155,7 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
   const [isUploading, setIsUploading] = useState(false);
   const [formError, setFormError] = useState('');
   const [mode, setMode] = useState<'create' | 'ready'>('create');
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [artWarning, setArtWarning] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -301,6 +302,15 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
     }
   };
 
+  const goToStep = (n: 1 | 2 | 3) => {
+    setStep(n);
+    setFormError('');
+    setTimeout(() => document.getElementById('passos')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+  };
+  const goNext = () => goToStep(step === 1 ? (allowReady ? 2 : 3) : 3);
+  const goBack = () => goToStep(step === 3 ? (allowReady ? 2 : 1) : 1);
+  const feeLabel = (settings.customArtFee ?? 10) > 0 ? `+ ${money(settings.customArtFee ?? 10)} por arte` : 'Sem taxa';
+
   const handleShare = async () => {
     const shareUrl = window.location.href;
     const shareText = `Olha o que eu achei na loja Inkys: ${productType}! Crie o seu item personalizado.`;
@@ -337,12 +347,12 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
       </div>
 
       {/* Topo na cor da marca */}
-      <div className="relative w-full max-w-[1200px] mx-auto mt-4 md:mt-6 rounded-3xl overflow-hidden px-6 py-8 md:py-14 text-center bg-gradient-to-br from-yellow-300 via-amber-300 to-yellow-200 shadow-sm">
+      <div className="relative w-full max-w-[1200px] mx-auto mt-4 md:mt-6 rounded-3xl overflow-hidden px-6 py-6 md:py-10 text-center bg-gradient-to-br from-yellow-300 via-amber-300 to-yellow-200 shadow-sm">
         <div className="relative z-10 max-w-2xl mx-auto space-y-3">
           <div className="w-11 h-11 rounded-2xl bg-white/60 backdrop-blur flex items-center justify-center mx-auto border border-white/70">
             <Paintbrush className="text-amber-900" size={22} />
           </div>
-          <h1 className="text-2xl md:text-5xl font-black tracking-tight leading-tight text-slate-900">
+          <h1 className="text-2xl md:text-4xl font-black tracking-tight leading-tight text-slate-900">
             {settings.customPageTitle || 'Seu produto, do seu jeito!'}
           </h1>
           <p className="text-slate-800/90 text-sm md:text-base font-medium max-w-xl mx-auto leading-relaxed">
@@ -350,25 +360,49 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
               ? settings.customPageDescription
               : 'Escolha o produto, conte a sua ideia e envie foto, frase ou música. A nossa equipe cria a arte e você aprova antes de imprimir.'}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-[11px] md:text-xs font-bold text-slate-900">
-            {['1. Escolha', '2. Personalize', '3. Aprove a arte'].map(s => (
-              <span key={s} className="bg-white/70 border border-white px-3 py-1.5 rounded-full">{s}</span>
-            ))}
-          </div>
         </div>
       </div>
 
-      <div className="max-w-[1200px] mx-auto px-4 mt-6 md:mt-8">
+      <div id="passos" className="max-w-[1200px] mx-auto px-4 mt-5 md:mt-6 scroll-mt-16">
+        <ol className="flex items-center gap-2 mb-5" aria-label="Etapas do pedido">
+          {([[1, 'Produto'], [2, 'Arte'], [3, 'Detalhes']] as const).map(([n, label]) => {
+            const done = step > n, on = step === n;
+            return (
+              <li key={n} className="flex-1">
+                <button type="button" onClick={() => { if (n < step) goToStep(n as 1 | 2 | 3); }} disabled={n >= step}
+                  className="w-full text-left disabled:cursor-default" aria-current={on ? 'step' : undefined}>
+                  <span className={`block h-1.5 rounded-full transition-all ${done || on ? 'bg-amber-400' : 'bg-gray-200'}`} />
+                  <span className={`mt-1.5 flex items-center gap-1.5 text-[11px] md:text-xs font-extrabold ${on ? 'text-gray-900' : done ? 'text-amber-700' : 'text-gray-400'}`}>
+                    <span className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${done ? 'bg-amber-400 text-slate-900' : on ? 'bg-slate-900 text-white' : 'bg-gray-200 text-gray-500'}`}>{done ? <Check size={10} strokeWidth={4} /> : n}</span>
+                    {label}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
         <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
           <div className="flex-1 max-w-3xl space-y-5">
 
+            {step > 1 && (
+              <div className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl p-3 shadow-sm">
+                <ProductThumb name={productType} image={selectedProduct.image} className="w-12 h-12 rounded-xl border border-gray-100 bg-white overflow-hidden shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-extrabold text-gray-900 truncate">{productType} personalizado</p>
+                  <p className="text-[11px] text-gray-500 truncate">
+                    {step === 3 && allowReady ? (readyMode ? 'Arte pronta (sem taxa)' : 'Nossa equipe cria a arte') : (unitPrice > 0 ? money(unitPrice) : 'Preço a combinar')}
+                  </p>
+                </div>
+                <div className="flex flex-col items-end gap-1 shrink-0">{step === 3 && allowReady && <button type="button" onClick={() => goToStep(2)} className="text-xs font-bold text-amber-700 hover:underline">Trocar arte</button>}
+                <button type="button" onClick={() => goToStep(1)} className="text-xs font-bold text-amber-700 hover:underline">Trocar produto</button></div>
+              </div>
+            )}
+
             {/* 1. Produto */}
-            <section className="bg-white border border-gray-100 rounded-3xl p-5 md:p-6 space-y-4 shadow-sm">
-              <div className="flex items-center justify-between border-b border-gray-50 pb-3">
-                <h2 className="text-sm font-black text-gray-800 uppercase tracking-wider flex items-center gap-2.5">
-                  <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-[11px] flex items-center justify-center font-black">1</span>
-                  Escolha o produto
-                </h2>
+            {step === 1 && <section className="bg-white border border-gray-100 rounded-3xl p-5 md:p-6 space-y-4 shadow-sm">
+              <div className="border-b border-gray-50 pb-3">
+                <h2 className="text-lg font-black text-gray-900">O que você quer personalizar?</h2>
+                <p className="text-xs text-gray-500 mt-0.5">Toque no produto. Você vê o preço de cada um.</p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                 {customProducts.map((p) => {
@@ -377,7 +411,7 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
                     <button
                       type="button"
                       key={p.name}
-                      onClick={() => setProductType(p.name)}
+                      onClick={() => { setProductType(p.name); setMode('create'); }}
                       aria-pressed={active}
                       className={`relative flex flex-col items-center justify-between p-3 md:p-4 rounded-2xl border-2 transition-all text-center ${active ? 'border-amber-400 bg-amber-50/60 shadow-md' : 'border-gray-100 hover:border-gray-300 hover:bg-gray-50'}`}
                     >
@@ -393,33 +427,38 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
                   );
                 })}
               </div>
-            </section>
+            </section>}
 
-            {/* 2. Personalização */}
-            <section id="personalizar" className="bg-white border border-gray-100 rounded-3xl p-5 md:p-6 space-y-6 shadow-sm scroll-mt-20">
-              <div className="flex items-center justify-between border-b border-gray-50 pb-3">
-                <h2 className="text-sm font-black text-gray-800 uppercase tracking-wider flex items-center gap-2.5">
-                  <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-[11px] flex items-center justify-center font-black">2</span>
-                  Personalize
-                </h2>
-                <span className="text-[11px] font-bold text-gray-400">Preencha o que quiser</span>
+            {/* Passo 2: como será a arte */}
+            {step === 2 && allowReady && <section className="bg-white border border-gray-100 rounded-3xl p-5 md:p-6 space-y-4 shadow-sm">
+              <div className="border-b border-gray-50 pb-3">
+                <h2 className="text-lg font-black text-gray-900">Como será a arte?</h2>
+                <p className="text-xs text-gray-500 mt-0.5">Escolha uma opção. Você pode trocar depois.</p>
               </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {([
+                  ['create', Paintbrush, 'Vocês criam para mim', 'Você manda foto, frase, música e cores. A equipe monta e você aprova antes de imprimir.', feeLabel, 'bg-amber-100 text-amber-900'],
+                  ['ready', Upload, 'Já tenho a arte pronta', 'Você envia o arquivo final e nós só imprimimos no produto.', 'Sem taxa de criação', 'bg-emerald-100 text-emerald-800']
+                ] as const).map(([key, Icon, title, sub, tag, tagCls]) => (
+                  <button type="button" key={key} onClick={() => { setMode(key); setFormError(''); setArtWarning(''); if (imageFile) removePhoto(); }}
+                    aria-pressed={mode === key}
+                    className={`relative text-left p-5 rounded-2xl border-2 transition-all flex flex-col gap-2 ${mode === key ? 'border-amber-400 bg-amber-50/60 shadow-md' : 'border-gray-100 hover:border-gray-300'}`}>
+                    {mode === key && <span className="absolute top-3 right-3 w-5 h-5 rounded-full bg-amber-400 text-slate-900 flex items-center justify-center"><Check size={12} strokeWidth={3.5} /></span>}
+                    <span className="w-11 h-11 rounded-2xl bg-white border border-gray-100 flex items-center justify-center text-amber-600"><Icon size={22} /></span>
+                    <span className="block font-extrabold text-base text-gray-900">{title}</span>
+                    <span className="block text-xs text-gray-500 leading-relaxed">{sub}</span>
+                    <span className={`self-start text-[11px] font-extrabold px-2.5 py-1 rounded-full ${tagCls}`}>{tag}</span>
+                  </button>
+                ))}
+              </div>
+            </section>}
 
-              {allowReady && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {([
-                    ['create', 'Quero que vocês criem a arte', `Envie foto, frase e ideia — nossa equipe monta e você aprova. ${(settings.customArtFee ?? 10) > 0 ? `Criação: ${money(settings.customArtFee ?? 10)} por arte.` : ''}`],
-                    ['ready', 'Já tenho a arte pronta', 'Envie o arquivo final e nós só imprimimos no produto. Sem taxa de criação.']
-                  ] as const).map(([key, title, sub]) => (
-                    <button type="button" key={key} onClick={() => { setMode(key); setFormError(''); setArtWarning(''); if (imageFile) removePhoto(); }}
-                      aria-pressed={mode === key}
-                      className={`text-left p-4 rounded-2xl border-2 transition-all ${mode === key ? 'border-amber-400 bg-amber-50/60 shadow-md' : 'border-gray-100 hover:border-gray-300'}`}>
-                      <span className="block font-extrabold text-sm text-gray-900">{title}</span>
-                      <span className="block text-[11px] text-gray-500 mt-0.5">{sub}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+            {/* Passo 3: detalhes */}
+            {step === 3 && <section id="personalizar" className="bg-white border border-gray-100 rounded-3xl p-5 md:p-6 space-y-6 shadow-sm scroll-mt-20">
+              <div className="border-b border-gray-50 pb-3">
+                <h2 className="text-lg font-black text-gray-900">{readyMode ? 'Envie a sua arte' : 'Conte como você quer'}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">{readyMode ? 'Envie o arquivo final e confira as medidas.' : 'Preencha só o que quiser. Nossa equipe monta a arte e você aprova antes de imprimir.'}</p>
+              </div>
 
               {readyMode && (selectedProduct.artSize || selectedProduct.artFormat) && (
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-sm">
@@ -538,11 +577,23 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
                   </div>
                 </details>
               )}
-            </section>
+            </section>}
+
+            {step < 3 && (
+              <div className="hidden lg:flex items-center justify-between">
+                {step > 1 ? <button type="button" onClick={goBack} className="text-sm font-bold text-gray-500 hover:text-gray-900 flex items-center gap-1.5"><ArrowLeft size={16} /> Voltar</button> : <span />}
+                <button type="button" onClick={goNext} className="bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-2xl px-8 py-3.5 font-black text-sm flex items-center gap-2 shadow-sm">Continuar <ChevronRight size={18} /></button>
+              </div>
+            )}
+            {step === 3 && (
+              <div className="hidden lg:block">
+                <button type="button" onClick={goBack} className="text-sm font-bold text-gray-500 hover:text-gray-900 flex items-center gap-1.5"><ArrowLeft size={16} /> Voltar</button>
+              </div>
+            )}
           </div>
 
           {/* Resumo */}
-          <aside className="w-full lg:w-[330px] xl:w-[360px] flex-shrink-0">
+          <aside className={`w-full lg:w-[330px] xl:w-[360px] flex-shrink-0 ${step < 3 ? 'hidden lg:block' : ''}`}>
             <div className="lg:sticky lg:top-24 space-y-5">
               <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 flex flex-col items-center text-center">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-3 py-1 rounded-full mb-4">Seu pedido</span>
@@ -591,9 +642,13 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
                   )}
                 </div>
                 <div className="hidden lg:block p-5 pt-0">
-                  <button onClick={handleAddToCart} disabled={isUploading} className="w-full bg-slate-900 text-white rounded-2xl p-4 font-bold text-base hover:bg-slate-800 active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 shadow-md disabled:opacity-60">
-                    {isUploading ? <><Loader2 className="animate-spin" size={20} /> Adicionando...</> : <><ShoppingCart size={20} /> Adicionar ao carrinho</>}
-                  </button>
+                  {step === 3 ? (
+                    <button onClick={handleAddToCart} disabled={isUploading} className="w-full bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-2xl p-4 font-black text-base active:scale-[0.99] transition-all flex items-center justify-center gap-2.5 shadow-md disabled:opacity-60">
+                      {isUploading ? <><Loader2 className="animate-spin" size={20} /> Adicionando...</> : <><ShoppingCart size={20} /> Adicionar ao carrinho</>}
+                    </button>
+                  ) : (
+                    <button onClick={goNext} className="w-full bg-amber-400 hover:bg-amber-300 text-slate-900 rounded-2xl p-4 font-black text-base flex items-center justify-center gap-2">Continuar <ChevronRight size={20} /></button>
+                  )}
                   <p className="text-[11px] text-center text-gray-400 mt-3 leading-relaxed">Você aprova a arte antes da produção. Pode continuar comprando e fechar tudo de uma vez no carrinho.</p>
                 </div>
               </div>
@@ -606,11 +661,18 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-gray-200 px-4 py-3 flex items-center gap-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
         <div className="min-w-0">
           <span className="block text-[11px] text-gray-500 font-bold">{quantity}x {productType}</span>
-          <span className="block text-lg font-black text-gray-900 leading-tight">{unitPrice > 0 ? money(totalPrice) : 'A combinar'}</span>
+          <span className="block text-lg font-black text-gray-900 leading-tight">{unitPrice > 0 ? money(step < 3 ? unitPrice * quantity : totalPrice) : 'A combinar'}</span>
         </div>
-        <button onClick={handleAddToCart} disabled={isUploading} className="ml-auto bg-slate-900 text-white rounded-2xl px-5 py-3.5 font-bold text-sm flex items-center gap-2 active:scale-[0.98] disabled:opacity-60">
-          {isUploading ? <Loader2 className="animate-spin" size={18} /> : <ShoppingCart size={18} />} Adicionar ao carrinho
-        </button>
+        {step > 1 && <button type="button" onClick={goBack} aria-label="Voltar" className="ml-auto w-11 h-11 rounded-2xl border border-gray-200 text-gray-600 flex items-center justify-center shrink-0"><ArrowLeft size={18} /></button>}
+        {step === 3 ? (
+          <button onClick={handleAddToCart} disabled={isUploading} className={`${step > 1 ? '' : 'ml-auto '}bg-amber-400 text-slate-900 rounded-2xl px-5 py-3.5 font-black text-sm flex items-center gap-2 active:scale-[0.98] disabled:opacity-60`}>
+            {isUploading ? <Loader2 className="animate-spin" size={18} /> : <ShoppingCart size={18} />} Adicionar
+          </button>
+        ) : (
+          <button onClick={goNext} className={`${step > 1 ? '' : 'ml-auto '}bg-amber-400 text-slate-900 rounded-2xl px-6 py-3.5 font-black text-sm flex items-center gap-2 active:scale-[0.98]`}>
+            Continuar <ChevronRight size={18} />
+          </button>
+        )}
       </div>
     </div>
   );
