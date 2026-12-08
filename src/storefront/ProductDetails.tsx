@@ -2,9 +2,10 @@ import { convertGoogleDriveUrl, smallImageUrl } from '../lib/urlUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Product, formatPrice } from '../data/products';
-import { Star, ChevronLeft, ChevronRight, Share2, Heart, Video } from 'lucide-react';
+import { Star, ChevronLeft, ChevronRight, Share2, Heart, Video, MessageCircle } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import { useProducts } from '../context/ProductContext';
+import { getPersonalization } from '../utils/productType';
 import { ProductCarousel } from '../components/ProductCarousel';
 
 interface ProductDetailsProps {
@@ -151,7 +152,9 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
   const installmentPrice = product.price / installments;
 
   
-  const isPersonalized = product.name.toLowerCase().includes('personalizad') || product.name.toLowerCase().includes('foto') || product.name.toLowerCase().includes('música');
+  const pz = getPersonalization(product);
+  const isPersonalized = pz.enabled;
+  const [sendLater, setSendLater] = useState(false);
   const [customText, setCustomText] = useState('');
   const [customMusic, setCustomMusic] = useState('');
   const [customImage, setCustomImage] = useState<string | null>(null);
@@ -169,12 +172,13 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
   }, [product.id]);
 
   const lowerName = (product.name || '').toLowerCase();
-  const needsPhoto = lowerName.includes('foto') || lowerName.includes('personalizad');
-  const needsMusic = lowerName.includes('música') || lowerName.includes('spotify');
+  const needsPhoto = pz.photo;
+  const needsMusic = pz.music;
   // Number only the steps that are shown (1, 2, 3 without gaps).
   const stepPhoto = 1;
   const stepMusic = needsPhoto ? 2 : 1;
   const stepText = 1 + (needsPhoto ? 1 : 0) + (needsMusic ? 1 : 0);
+  void lowerName;
 
   // Mug print area is 204 x 97 mm; below ~1200 px wide the photo starts to look blurry.
   const MIN_PHOTO_WIDTH = 1200;
@@ -221,8 +225,8 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
   const handleBuy = () => {
     if (isSoldOut) return;
     if (isPersonalized) {
-      if (needsPhoto && !customImage) {
-        setPersonalizationError('Falta enviar a foto: toque em "Escolher arquivo" acima.');
+      if (needsPhoto && !customImage && !sendLater) {
+        setPersonalizationError('Falta enviar o arquivo: toque em "Escolher arquivo" ou marque que vai enviar pelo WhatsApp.');
         document.getElementById('custom-photo')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
@@ -233,7 +237,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
       }
       setPersonalizationError('');
     }
-    onAddToCart(product, selectedColor, selectedSize, isPersonalized ? { text: customText, music: customMusic, image: customImage || undefined } : undefined);
+    onAddToCart(product, selectedColor, selectedSize, isPersonalized ? { text: [customText, sendLater && !customImage ? 'Cliente vai enviar o arquivo pelo WhatsApp' : ''].filter(Boolean).join('\n'), music: customMusic, image: customImage || undefined } : undefined);
   };
 
   const handleShare = async () => {
@@ -511,6 +515,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
             {isPersonalized && (
               <div className="mb-6 p-4 border border-purple-100 bg-purple-50 rounded-xl">
                  <h3 className="text-sm font-bold text-gray-800 mb-2">Personalize o seu produto</h3>
+                 {pz.note && <p className="text-xs font-semibold text-purple-900 bg-white/70 border border-purple-100 rounded-lg p-2 mb-3">{pz.note}</p>}
                  <p className="text-xs text-gray-600 mb-4">
                    {needsPhoto && needsMusic
                      ? 'Envie sua foto e a música. Nossa equipe monta a arte e envia para você aprovar no WhatsApp antes de imprimir.'
@@ -523,7 +528,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
                    {/* Image Upload */}
                    {needsPhoto ? (
                      <div>
-                       <label htmlFor="custom-photo" className="block text-xs font-bold text-gray-700 mb-1">{stepPhoto}. Envie uma foto clara (obrigatório)</label>
+                       <label htmlFor="custom-photo" className="block text-xs font-bold text-gray-700 mb-1">{stepPhoto}. Envie a foto ou o arquivo da arte</label>
                        <input
                          id="custom-photo"
                          type="file"
@@ -540,6 +545,10 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
                            <span className="text-xs text-green-700 font-semibold">✓ Foto recebida</span>
                          </div>
                        )}
+                       <label className="mt-2 flex items-start gap-2 text-xs text-gray-700 cursor-pointer">
+                         <input type="checkbox" checked={sendLater} onChange={(e) => { setSendLater(e.target.checked); setPersonalizationError(''); }} className="mt-0.5 accent-purple-600" />
+                         <span>Prefiro enviar o arquivo depois, pelo WhatsApp (PDF, AI, CDR ou foto grande)</span>
+                       </label>
                        {imageWarning && (
                          <p role="alert" className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">⚠️ {imageWarning}</p>
                        )}
@@ -562,7 +571,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
                    ) : null}
 
                    {/* Custom Text */}
-                   <div>
+                   {pz.text && <div>
                      <label htmlFor="custom-text" className="block text-xs font-bold text-gray-700 mb-1">{stepText}. Mensagem ou Nome (opcional)</label>
                      <input
                        id="custom-text"
@@ -573,7 +582,11 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
                        onChange={(e) => setCustomText(e.target.value)}
                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300"
                      />
-                   </div>
+                   </div>}
+
+                   <button type="button" onClick={() => { const m = encodeURIComponent(`Olá! Quero personalizar o produto ${product.name}. Posso enviar o arquivo por aqui?`); window.open(`https://wa.me/${(settings.whatsappNumber || '').replace(/\D/g, '')}?text=${m}`, '_blank'); }} className="inline-flex items-center gap-2 text-xs font-bold text-green-700 hover:underline">
+                     <MessageCircle size={14} /> Falar com a gente no WhatsApp
+                   </button>
 
                    {personalizationError && (
                      <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2 font-semibold">{personalizationError}</p>

@@ -38,3 +38,21 @@ export function singularType(type: string): string {
 export const TYPE_ICON_KEY: Record<string, string> = {
   Canecas: 'cup', Camisetas: 'shirt', Squeezes: 'bottle', Almofadas: 'pillow', Mousepads: 'mouse'
 };
+
+/**
+ * O que o cliente pode enviar ao comprar este produto.
+ * Se o lojista ainda não marcou nada no cadastro, usa a regra antiga (palavras no nome).
+ */
+export function getPersonalization(p: Pick<Product, 'name'> & Partial<Pick<Product, 'personalizable' | 'askPhoto' | 'askText' | 'askMusic' | 'personalizationNote'>>) {
+  const n = (p.name || '').toLowerCase();
+  if (p.personalizable === undefined) {
+    return {
+      enabled: n.includes('personalizad') || n.includes('foto') || n.includes('música'),
+      photo: n.includes('foto') || n.includes('personalizad'),
+      music: n.includes('música') || n.includes('spotify'),
+      text: true,
+      note: p.personalizationNote
+    };
+  }
+  return { enabled: !!p.personalizable, photo: p.askPhoto !== false, text: p.askText !== false, music: !!p.askMusic, note: p.personalizationNote };
+}

@@ -24,6 +24,12 @@ export interface Product {
   stock?: number;
   order?: number;
   observation?: string;
+  /** Produto que aceita personalização do cliente (foto, nome, música). */
+  personalizable?: boolean;
+  askPhoto?: boolean;
+  askText?: boolean;
+  askMusic?: boolean;
+  personalizationNote?: string;
   desiredProfit?: number;
   selectedMaterialIds?: string[];
   /** Materiais do Estoque usados por unidade do produto (qty na unidade de uso do material). */

@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useSettings } from '../context/SettingsContext';
 import { toast } from 'react-hot-toast';
 import { smallImageUrl } from '../lib/urlUtils';
-import { getProductType, singularType } from '../utils/productType';
+import { getProductType, singularType, getPersonalization } from '../utils/productType';
 
 interface ProductCardProps {
   key?: React.Key;
@@ -105,8 +105,8 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
           </div>
         )}
         
-        {product.observation && (
-          <div title={product.observation} className="absolute left-2 bottom-2 max-w-[85%] truncate bg-amber-300/95 text-slate-900 text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm z-20 uppercase tracking-wide">
+        {(getPersonalization(product).enabled || product.observation) && (
+          <div title={product.observation || 'Você envia foto, nome ou mensagem'} className="absolute left-2 bottom-2 max-w-[85%] truncate bg-amber-300/95 text-slate-900 text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm z-20 uppercase tracking-wide">
             ✨ Personalizável
           </div>
         )}

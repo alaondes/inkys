@@ -3,7 +3,7 @@ import { Trash2, PlusCircle, MinusCircle, Bold, Italic, AlignLeft } from 'lucide
 import type { Product } from '../../../../data/products';
 import { useSettings } from '../../../../context/SettingsContext';
 import { generateNextSku } from '../utils';
-import { getProductType, PRODUCT_TYPE_OPTIONS } from '../../../../utils/productType';
+import { getProductType, getPersonalization, PRODUCT_TYPE_OPTIONS } from '../../../../utils/productType';
 import { ProductFormTabProps, inputClass, labelClass } from './types';
 
 interface GeneralTabProps extends ProductFormTabProps {
@@ -103,6 +103,35 @@ export function GeneralTab({ formData, setFormData, products }: GeneralTabProps)
           {PRODUCT_TYPE_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
       </div>
+
+      {(() => {
+        const pz = getPersonalization({ name: formData.name || '', personalizable: formData.personalizable, askPhoto: formData.askPhoto, askText: formData.askText, askMusic: formData.askMusic, personalizationNote: formData.personalizationNote });
+        const setPz = (changes: Partial<Product>) => setFormData({ ...formData, personalizable: pz.enabled, askPhoto: pz.photo, askText: pz.text, askMusic: pz.music, ...changes });
+        return (
+          <div className="col-span-2 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <span>
+                <span className="block text-sm font-black text-slate-900">Produto personalizável</span>
+                <span className="block text-xs text-slate-500">O cliente envia foto, nome ou música ao comprar e ganha o selo "Personalizável".</span>
+              </span>
+              <input type="checkbox" checked={pz.enabled} onChange={e => setPz({ personalizable: e.target.checked })} className="w-5 h-5 accent-amber-500" />
+            </label>
+            {pz.enabled && (
+              <>
+                <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-slate-700">
+                  <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={pz.photo} onChange={e => setPz({ askPhoto: e.target.checked })} className="w-4 h-4 accent-amber-500" /> Pedir foto / arquivo</label>
+                  <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={pz.text} onChange={e => setPz({ askText: e.target.checked })} className="w-4 h-4 accent-amber-500" /> Pedir nome ou mensagem</label>
+                  <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={pz.music} onChange={e => setPz({ askMusic: e.target.checked })} className="w-4 h-4 accent-amber-500" /> Pedir link de música</label>
+                </div>
+                <div className="space-y-1">
+                  <label className={labelClass}>Instruções para o cliente (opcional)</label>
+                  <input type="text" placeholder="Ex: Use uma foto na vertical. O nome vai no campo 'Com amor, para o ...'" value={formData.personalizationNote || ''} onChange={e => setPz({ personalizationNote: e.target.value })} className={inputClass} />
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       <div className="space-y-1 col-span-2">
         <label className={labelClass}>Observação do Produto (Opcional)</label>
