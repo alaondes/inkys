@@ -1,4 +1,4 @@
-// Service worker do painel Inkys: recebe os avisos de nova compra, mesmo com o app fechado.
+// Service worker do painel Inkys (v2): recebe os avisos de nova compra, mesmo com o app fechado.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
@@ -10,8 +10,8 @@ self.addEventListener('push', (event) => {
     body: data.body || '',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    tag: 'nova-compra',
-    renotify: true,
+    tag: 'nova-compra-' + Date.now(),
+    timestamp: Date.now(),
     vibrate: [200, 100, 200],
     data: { url: data.url || '/admin/orders' }
   }));
