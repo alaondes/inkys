@@ -20,16 +20,17 @@ async function redis(cmd: any[]): Promise<any> {
   return (await r.json()).result;
 }
 
-async function sendPush(title: string, body: string): Promise<{ subs: number; sent: number; failed: { status?: number; msg?: string }[] }> {
+async function sendPush(title: string, body: string): Promise<{ subs: number; sent: number; devs: string[]; failed: { status?: number; msg?: string }[] }> {
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:inkysbr@gmail.com', envKey(process.env.VAPID_PUBLIC_KEY), envKey(process.env.VAPID_PRIVATE_KEY));
   const flat: string[] = (await redis(['HGETALL', HASH_KEY])) || [];
   const payload = JSON.stringify({ title, body, url: '/admin/orders' });
   const jobs: Promise<void>[] = [];
-  const out = { subs: Math.floor(flat.length / 2), sent: 0, failed: [] as { status?: number; msg?: string }[] };
+  const out = { subs: Math.floor(flat.length / 2), sent: 0, devs: [] as string[], failed: [] as { status?: number; msg?: string }[] };
   for (let i = 0; i < flat.length; i += 2) {
     const id = flat[i];
     let sub: any;
     try { sub = JSON.parse(flat[i + 1]); } catch { continue; }
+    out.devs.push(String(sub.dev || 'antigo (sem tipo)'));
     jobs.push(
       webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600, urgency: 'high' })
         .then(() => { out.sent++; })

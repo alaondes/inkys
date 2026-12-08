@@ -42,6 +42,14 @@ async function panelEmail(req: any): Promise<string | null> {
   } catch { return null; }
 }
 
+function deviceLabel(req: any, endpoint: string) {
+  const ua = String(req.headers?.['user-agent'] || '');
+  const kind = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'Mac' : 'Outro';
+  let host = '';
+  try { host = new URL(endpoint).host; } catch { /* sem host */ }
+  return `${kind} ${host}`.trim();
+}
+
 export default async function handler(req: any, res: any) {
   const publicKey = envKey(process.env.VAPID_PUBLIC_KEY);
   if (req.method === 'GET') {
@@ -61,7 +69,7 @@ export default async function handler(req: any, res: any) {
         return res.status(400).json({ error: 'Inscrição inválida' });
       }
       const id = createHash('sha256').update(s.endpoint).digest('hex').slice(0, 32);
-      await redis(['HSET', HASH_KEY, id, JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, email, at: Date.now() })]);
+      await redis(['HSET', HASH_KEY, id, JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, email, at: Date.now(), dev: deviceLabel(req, s.endpoint) })]);
       return res.status(200).json({ ok: true });
     }
     if (req.method === 'DELETE') {
