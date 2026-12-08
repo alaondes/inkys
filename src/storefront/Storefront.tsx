@@ -731,9 +731,11 @@ export function Storefront() {
                 className="flex items-center gap-2 relative header-hover-item transition-colors"
               >
                 <ShoppingCart size={28} />
+                {cartItemsCount > 0 && (
                 <span className="text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full absolute -top-1 -right-2" style={{ backgroundColor: settings.topBarColor }}>
                   {cartItemsCount}
                 </span>
+                )}
               </button>
               
             </div>

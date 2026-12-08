@@ -27,7 +27,7 @@ export function ProductCarousel({ products, onAddToCart }: ProductCarouselProps)
     <div className="relative group w-full px-2 md:px-0">
       <button 
         onClick={scrollLeft}
-        className="absolute -left-2 md:-left-12 top-1/2 -translate-y-1/2 z-20 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-gray-100 text-gray-600 hover:text-black rounded-full p-2 transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:scale-110 flex items-center justify-center w-9 h-9 md:w-12 md:h-12"
+        className="absolute left-1 md:-left-12 top-1/2 -translate-y-1/2 z-20 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-gray-100 text-gray-600 hover:text-black rounded-full p-2 transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:scale-110 flex items-center justify-center w-9 h-9 md:w-12 md:h-12"
         aria-label="Anterior"
       >
         <ChevronLeft size={20} className="md:w-6 md:h-6" />
@@ -47,7 +47,7 @@ export function ProductCarousel({ products, onAddToCart }: ProductCarouselProps)
 
       <button 
         onClick={scrollRight}
-        className="absolute -right-2 md:-right-12 top-1/2 -translate-y-1/2 z-20 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-gray-100 text-gray-600 hover:text-black rounded-full p-2 transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:scale-110 flex items-center justify-center w-9 h-9 md:w-12 md:h-12"
+        className="absolute right-1 md:-right-12 top-1/2 -translate-y-1/2 z-20 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.12)] border border-gray-100 text-gray-600 hover:text-black rounded-full p-2 transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:scale-110 flex items-center justify-center w-9 h-9 md:w-12 md:h-12"
         aria-label="Próximo"
       >
         <ChevronRight size={20} className="md:w-6 md:h-6" />

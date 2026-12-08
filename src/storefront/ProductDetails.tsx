@@ -142,8 +142,9 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
     setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
   };
 
-  const rating = product.rating !== undefined ? product.rating : (settings.productRating || 5);
-  const reviews = product.reviews !== undefined ? product.reviews : (settings.productReviews || 5);
+  // Só avaliações reais cadastradas no produto; sem padrão inventado.
+  const rating = Number(product.rating) || 0;
+  const reviews = Number(product.reviews) || 0;
   const pixDiscount = product.pixDiscount !== undefined ? product.pixDiscount : (settings.pixDiscount !== undefined ? settings.pixDiscount : 0.10);
   const pixPrice = product.price * (1 - pixDiscount);
   const installments = product.installments !== undefined ? product.installments : (settings.installments || 2);
@@ -385,13 +386,15 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
             )}
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-4">
-               <span className="text-xs text-gray-500">Cód: {(product.id || '').padStart(4, '0')}-xyz</span>
+               <span className="text-xs text-gray-500">Cód: {(product.id || '').padStart(4, '0')}</span>
+               {reviews > 0 && rating > 0 && (
                <div className="flex items-center gap-1">
                  {[...Array(5)].map((_, i) => (
                    <Star key={i} size={14} className={i < rating ? "fill-yellow-400 text-yellow-400" : "fill-gray-200 text-gray-200"} />
                  ))}
                  <span className="text-xs text-yellow-500 font-medium ml-1">({reviews})</span>
                </div>
+               )}
             </div>
 
             <div className="mb-6">
@@ -672,7 +675,8 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
         </div>
       )}
       
-      {/* Reviews */}
+      {/* Reviews (só aparece com avaliações reais) */}
+      {reviews > 0 && rating > 0 && (
       <div className="py-16 bg-white">
          <div className="max-w-6xl mx-auto px-4 text-center">
             <h2 className="text-3xl font-bold text-[#111827] mb-8">Avaliações dos consumidores</h2>
@@ -706,6 +710,7 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
             </div>
          </div>
       </div>
+      )}
 
       {/* Related Products */}
       <div className="py-16 bg-gray-50 border-t border-gray-100">

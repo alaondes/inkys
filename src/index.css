@@ -15,6 +15,7 @@ body {
   background-color: #ffffff;
   color: #111827;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip; /* evita rolagem lateral causada por setas de carrossel fora da tela */
 }
 
 /* ---- Visual do painel (só dentro de .admin-theme; a loja não muda) ----
