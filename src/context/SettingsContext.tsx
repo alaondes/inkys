@@ -11,6 +11,7 @@ export interface HeroBanner {
   endDate?: string; // AAAA-MM-DD (opcional)
   scheduleMode?: 'always' | 'dates';
   image: string;
+  imageMobile?: string; // versão para celular (opcional, quadrada ou vertical)
   titleHtml: string;
   subtitle: string;
   buttonText: string;

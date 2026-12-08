@@ -498,6 +498,16 @@ export function Storefront() {
     ...visibleProducts.map(p => p.category || 'Outros')
   ])).filter(cat => getProductsByCategory(cat).length > 0);
 
+  // Destaques variados: alterna entre os temas (em vez dos 8 primeiros, quase sempre do mesmo tema).
+  const featuredProducts: Product[] = (() => {
+    const lists = categories.map(c => getProductsByCategory(c));
+    const out: Product[] = [];
+    for (let i = 0; out.length < 8 && i < 8; i++) {
+      for (const l of lists) { if (l[i] && out.length < 8) out.push(l[i]); }
+    }
+    return out;
+  })();
+
   const whatsappDigits = (settings.whatsappNumber || '').replace(/\D/g, '');
   const whatsappUrl = whatsappDigits
     ? `https://wa.me/${whatsappDigits.length <= 11 ? '55' + whatsappDigits : whatsappDigits}`
@@ -1183,7 +1193,7 @@ export function Storefront() {
                   if (!currentBanner?.image) return null;
 
                   return (
-                    <section className="w-full bg-[#f9e5e6] overflow-hidden relative rounded-2xl mb-12 aspect-[1920/633]">
+                    <section className={`w-full bg-[#f9e5e6] overflow-hidden relative rounded-2xl mb-6 md:mb-12 md:aspect-[1920/633] ${currentBanner.imageMobile ? 'aspect-square' : 'aspect-[1920/633]'}`}>
                       <AnimatePresence mode="wait">
                         <motion.div
                           key={currentBannerIdx}
@@ -1191,12 +1201,12 @@ export function Storefront() {
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
                           transition={{ duration: 0.8 }}
-                          className={`absolute inset-0 w-full h-full bg-cover bg-center flex items-center px-4 ${
+                          className={`absolute inset-0 w-full h-full bg-cover bg-center bg-[image:var(--bg-m)] md:bg-[image:var(--bg-d)] flex items-center px-4 ${
                             currentBanner?.textAlign === 'left' ? 'justify-start md:px-16' : 
                             currentBanner?.textAlign === 'right' ? 'justify-end md:px-16' : 
                             'justify-center'
                           }`}
-                          style={{ backgroundImage: `url(${smallImageUrl(currentBanner?.image, 1600)})` }}
+                          style={{ '--bg-d': `url(${smallImageUrl(currentBanner?.image, 1600)})`, '--bg-m': `url(${smallImageUrl(currentBanner?.imageMobile || currentBanner?.image, 1200)})` } as React.CSSProperties}
                         >
                           {currentBanner?.buttonLink && (
                             <a 
@@ -1395,8 +1405,8 @@ export function Storefront() {
                 {/* Category Sections */}
                 <div className="space-y-16 max-w-[1400px] mx-auto">
                   <section id="category-all">
-                    <h2 className="text-[#111827] text-3xl font-bold text-center mb-10">Destaques</h2>
-                    <ProductCarousel products={products.slice(0, 8)} onAddToCart={openProduct} />
+                    <h2 className="text-[#111827] text-3xl font-bold text-center mb-10">Em destaque</h2>
+                    <ProductCarousel products={featuredProducts} onAddToCart={openProduct} />
                     {products.length > 8 && (
                       <div className="text-center mt-6">
                         <button onClick={() => { setSearchParams({ category: 'all' }); window.scrollTo(0, 0); }} className="px-6 py-2.5 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-slate-800 text-sm font-bold transition-colors">
@@ -1410,7 +1420,7 @@ export function Storefront() {
                     const categoryProducts = getProductsByCategory(category);
                     if (categoryProducts.length === 0) return null;
                     // Não repete a faixa de Destaques quando a categoria só tem os mesmos produtos.
-                    const featuredIds = new Set(products.slice(0, 8).map(p => String(p.id)));
+                    const featuredIds = new Set(featuredProducts.map(p => String(p.id)));
                     if (categoryProducts.every(p => featuredIds.has(String(p.id)))) return null;
                     return (
                       <section key={category} id={`category-${category}`}>

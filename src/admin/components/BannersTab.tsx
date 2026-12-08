@@ -20,6 +20,7 @@ interface Banner {
   endDate?: string;
   scheduleMode?: 'always' | 'dates';
   image: string;
+  imageMobile?: string;
   titleHtml: string;
   subtitle: string;
   buttonText: string;
@@ -274,6 +275,20 @@ export function BannersTab({
                         Limpar Imagem para colar link
                       </button>
                     )}
+                  </div>
+                  <div className="mt-4">
+                    <label className="text-[10px] uppercase tracking-wider text-slate-500 font-bold ml-1 mb-1 block">Imagem para celular (opcional)</label>
+                    <input type="text"
+                      placeholder="Link de uma imagem quadrada ou vertical, ex.: 1080x1080"
+                      value={banner.imageMobile || ''}
+                      onChange={(e) => {
+                        const newBanners = [...heroBanners];
+                        newBanners[index] = { ...newBanners[index], imageMobile: convertGoogleDriveUrl(e.target.value) };
+                        setStorefrontSettings({ ...storefrontSettings, heroBanners: newBanners });
+                      }}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs focus:border-violet-500 focus:ring-1 focus:ring-violet-500 outline-none shadow-sm transition-all font-mono truncate"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1 ml-1">No celular o banner passa a ocupar uma área quadrada com essa imagem. Sem ela, vale a imagem acima.</p>
                   </div>
                   <div className="mt-4">
                     <label className="text-[10px] uppercase tracking-wider text-slate-500 font-bold ml-1 mb-1 block">Link de Destino do Banner</label>
