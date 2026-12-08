@@ -7,6 +7,7 @@ import { useSettings } from '../../context/SettingsContext';
 import { useProducts } from '../../context/ProductContext';
 import { BannersTab } from '../components/BannersTab';
 import { CompanyTab } from '../components/CompanyTab';
+import { BackupPanel } from '../components/BackupPanel';
 import { auth } from '../../lib/firebase';
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { calculateSuggestedPrice, defaultPricingRules, PricingRulesConfig } from '../../lib/pricingUtils';
@@ -981,6 +982,8 @@ export function AdminSettings() {
                 <Shield size={18} /> Atualizar Senha
               </button>
             </form>
+
+            <BackupPanel />
           </div>
         )}
 
