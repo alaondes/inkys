@@ -46,6 +46,7 @@ import { CalculationWizardModal } from './components/CalculationWizardModal';
 import { QuickExpenseModal } from './components/QuickExpenseModal';
 import { FloatingActionButton } from './components/FloatingActionButton';
 import { AlertsBell } from './components/AlertsBell';
+import { PushSetup } from './components/PushSetup';
 import { unlockAlertSound, playNewOrderSound, showUnseenBadge } from './utils/newOrderAlert';
 import toast from 'react-hot-toast';
 
@@ -455,6 +456,7 @@ export function AdminApp() {
           <button onClick={() => setIsCommandPaletteOpen(true)} className="lg:hidden p-2 rounded-xl hover:bg-black/10" aria-label="Buscar">
             <Search size={20} />
           </button>
+          <PushSetup />
           <AlertsBell />
           <Link to="/" target="_blank" className="p-2 rounded-xl hover:bg-black/10" aria-label="Ver a loja" title="Ver a loja">
             <Store size={20} />

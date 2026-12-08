@@ -1,15 +1,46 @@
-// Vercel function: avisa no Telegram quando entra uma compra no site.
-// Precisa de TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID na Vercel; sem elas, não faz nada (responde ok).
+// Vercel function: avisa quando entra uma compra no site — por push (celulares inscritos no painel) e/ou Telegram.
+// Push: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY e Redis (KV_REST_API_URL/TOKEN). Telegram: TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID.
+// O que não estiver configurado é ignorado (responde ok).
+import webpush from 'web-push';
 // O navegador envia só dados de resumo; o texto é limpo e limitado para não virar spam ou injeção.
 
 const clean = (v: any, max: number) =>
   String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/[<>&]/g, '').trim().slice(0, max);
 
+const HASH_KEY = 'inkys:push_subs';
+function redisUrl() { return process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL; }
+async function redis(cmd: any[]): Promise<any> {
+  const url = String(redisUrl() || '').replace(/\/$/, '');
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  const r = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) });
+  if (!r.ok) throw new Error('redis');
+  return (await r.json()).result;
+}
+
+async function sendPush(title: string, body: string) {
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:inkysbr@gmail.com', process.env.VAPID_PUBLIC_KEY as string, process.env.VAPID_PRIVATE_KEY as string);
+  const flat: string[] = (await redis(['HGETALL', HASH_KEY])) || [];
+  const payload = JSON.stringify({ title, body, url: '/admin/orders' });
+  const jobs: Promise<void>[] = [];
+  for (let i = 0; i < flat.length; i += 2) {
+    const id = flat[i];
+    let sub: any;
+    try { sub = JSON.parse(flat[i + 1]); } catch { continue; }
+    jobs.push(
+      webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 3600, urgency: 'high' })
+        .then(() => {})
+        .catch(async (e: any) => { if (e?.statusCode === 404 || e?.statusCode === 410) await redis(['HDEL', HASH_KEY, id]).catch(() => {}); })
+    );
+  }
+  await Promise.all(jobs);
+}
+
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Método não permitido' });
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return res.status(200).json({ ok: true, skipped: 'telegram não configurado' });
+  const pushOn = !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && redisUrl());
+  if (!(token && chatId) && !pushOn) return res.status(200).json({ ok: true, skipped: 'nenhum aviso configurado' });
 
   try {
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
@@ -28,12 +59,17 @@ export default async function handler(req: any, res: any) {
       `Abrir painel: https://www.inkys.com.br/admin/orders`
     ].filter(Boolean).join('\n');
 
-    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true })
-    });
-    if (!r.ok) return res.status(502).json({ error: 'Falha ao avisar no Telegram' });
+    const results = await Promise.allSettled([
+      token && chatId
+        ? fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true })
+          }).then(r => { if (!r.ok) throw new Error('telegram'); })
+        : Promise.resolve(),
+      pushOn ? sendPush(`🛒 Nova compra! ${totalTxt}`, `${clean(b.customer, 60) || 'Cliente'} · ${orderId}`) : Promise.resolve()
+    ]);
+    if (results.every(r => r.status === 'rejected')) return res.status(502).json({ error: 'Falha ao avisar' });
     return res.status(200).json({ ok: true });
   } catch {
     return res.status(500).json({ error: 'Erro ao avisar' });
