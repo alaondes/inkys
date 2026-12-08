@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { formatPrice, Product } from '../data/products';
 import { generateWhatsAppLink, CheckoutData } from '../utils/whatsapp';
 import { ProductCard } from '../components/ProductCard';
+import { getProductType } from '../utils/productType';
 import { ProductCarousel } from '../components/ProductCarousel';
 import { CheckoutPage } from '../components/CheckoutPage';
 import { CustomProductPage } from './CustomProductPage';
@@ -80,6 +81,7 @@ export function Storefront() {
   const [searchParams, setSearchParams] = useSearchParams();
   const viewParam = searchParams.get('view');
   const categoryParam = searchParams.get('category');
+  const typeParam = searchParams.get('type');
   const productIdParam = searchParams.get('id');
 
   const [currentView, setCurrentView] = useState<'home' | 'product' | 'cart' | 'checkout' | 'custom' | 'order-success'>(() => {
@@ -521,6 +523,13 @@ export function Storefront() {
       for (const l of lists) { if (l[i] && out.length < 8) out.push(l[i]); }
     }
     return out;
+  })();
+
+  // Tipos de produto (Canecas, Camisetas…) presentes na loja, do mais numeroso para o menos.
+  const productTypes: { type: string; count: number }[] = (() => {
+    const counts: Record<string, number> = {};
+    visibleProducts.forEach(p => { const t = getProductType(p); counts[t] = (counts[t] || 0) + 1; });
+    return Object.entries(counts).filter(([t]) => t !== 'Outros').map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count);
   })();
 
   const whatsappDigits = (settings.whatsappNumber || '').replace(/\D/g, '');
@@ -1046,7 +1055,7 @@ export function Storefront() {
           />
         ) : (
           <div className="max-w-[1400px] mx-auto px-4 pt-6 md:pt-8">
-            {(categoryParam || searchQuery) ? (
+            {(categoryParam || typeParam || searchQuery) ? (
               // Category View (Dedicated Page)
               <div>
                 {/* Breadcrumbs */}
@@ -1054,7 +1063,7 @@ export function Storefront() {
                   <button onClick={goHome} className="hover:text-gray-800 hover:underline cursor-pointer transition-all">Início</button>
                   <span className="text-gray-300">/</span>
                   <span className="text-gray-400">
-                    {searchQuery ? `Busca: ${searchQuery}` : (categoryParam === 'all' ? 'Todos os Produtos' : categoryParam)}
+                    {searchQuery ? `Busca: ${searchQuery}` : (typeParam || (categoryParam === 'all' ? 'Todos os Produtos' : categoryParam))}
                   </span>
                 </div>
 
@@ -1062,16 +1071,17 @@ export function Storefront() {
                 <div className="border-b border-gray-100 pb-6 mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div>
                     <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight" style={{ color: settings.headerTextColor || '#111827' }}>
-                      {searchQuery ? 'Resultados da Busca' : (categoryParam === 'all' ? 'Todos os Produtos' : categoryParam)}
+                      {searchQuery ? 'Resultados da Busca' : (typeParam || (categoryParam === 'all' ? 'Todos os Produtos' : categoryParam))}
                     </h1>
                     <p className="text-gray-500 text-sm mt-1">
                       {(() => {
                         const count = products.filter(p => {
                           if (p.hidden) return false;
                           const matchesCategory = !categoryParam || categoryParam === 'all' || (p.category || 'Outros') === categoryParam;
+                    const matchesType = !typeParam || getProductType(p) === typeParam;
                           const matchesSearch = !searchQuery || p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                                                 (p.description || '').toLowerCase().includes(searchQuery.toLowerCase());
-                          return matchesCategory && matchesSearch;
+                          return matchesCategory && matchesType && matchesSearch;
                         }).length;
                         return `${count} ${count === 1 ? 'produto encontrado' : 'produtos encontrados'}`;
                       })()}
@@ -1129,6 +1139,7 @@ export function Storefront() {
                 {(() => {
                   let filteredProducts = visibleProducts.filter(p => {
                     const matchesCategory = !categoryParam || categoryParam === 'all' || (p.category || 'Outros') === categoryParam;
+                    const matchesType = !typeParam || getProductType(p) === typeParam;
                     const matchesSearch = !searchQuery || p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                                           (p.description || '').toLowerCase().includes(searchQuery.toLowerCase());
                     
@@ -1142,7 +1153,7 @@ export function Storefront() {
                     else if (filterPriceRange === '50to100') matchesPrice = p.price >= 50 && p.price <= 100;
                     else if (filterPriceRange === 'over100') matchesPrice = p.price > 100;
 
-                    return matchesCategory && matchesSearch && matchesStock && matchesPrice;
+                    return matchesCategory && matchesType && matchesSearch && matchesStock && matchesPrice;
                   });
 
                   if (sortBy === 'price_asc') {
@@ -1313,7 +1324,7 @@ export function Storefront() {
                     </span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-[10px] md:text-xs font-extrabold uppercase tracking-wider text-amber-900/80">Personalizados</span>
-                      <span className="block text-lg md:text-2xl font-black text-slate-900 leading-tight mt-0.5">Crie a sua caneca do seu jeito</span>
+                      <span className="block text-lg md:text-2xl font-black text-slate-900 leading-tight mt-0.5">Crie o seu produto do seu jeito</span>
                       <span className="block text-xs md:text-sm font-medium text-slate-800/90 mt-1">Envie foto, frase e música. Ou já tem a arte pronta? É só mandar.</span>
                     </span>
                     <span className="inline-flex items-center justify-center gap-2 bg-slate-900 text-white rounded-2xl px-6 py-3 text-sm font-black group-hover:bg-slate-800 transition-colors shrink-0">
@@ -1323,6 +1334,20 @@ export function Storefront() {
                 </section>
 
                 {/* Compre por tema */}
+                {productTypes.length > 1 && (
+                  <section aria-label="Compre por produto" className="mb-6 md:mb-10 px-4 md:px-0">
+                    <h2 className="text-lg md:text-2xl font-bold text-slate-800 mb-3 md:mb-5 text-center">Compre por produto</h2>
+                    <div className="flex gap-3 md:gap-4 overflow-x-auto md:flex-wrap md:justify-center hide-scrollbar pb-2">
+                      {productTypes.map(({ type, count }) => (
+                        <button key={type} onClick={() => { setSearchParams({ type }); window.scrollTo(0, 0); }}
+                          className="shrink-0 flex items-center gap-2 bg-white border-2 border-amber-300 hover:bg-amber-400 hover:border-amber-400 text-slate-900 rounded-full px-5 py-2.5 text-sm font-extrabold transition-colors">
+                          {type} <span className="text-[11px] font-bold text-gray-400">{count}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
                 {categories.length > 1 && (
                   <section aria-label="Compre por tema" className="mb-6 md:mb-10 px-4 md:px-0">
                     <h2 className="text-lg md:text-2xl font-bold text-slate-800 mb-3 md:mb-5 text-center">Compre por tema</h2>
@@ -1441,7 +1466,10 @@ export function Storefront() {
                 {/* Category Sections */}
                 <div className="space-y-16 max-w-[1400px] mx-auto">
                   <section id="category-all">
-                    <h2 className="text-[#111827] text-3xl font-bold text-center mb-10">Em destaque</h2>
+                    <div className="flex items-baseline justify-between px-4 md:px-0 mb-5 md:mb-8">
+                      <h2 className="text-[#111827] text-2xl md:text-3xl font-extrabold">Em destaque</h2>
+                      <button onClick={() => { setSearchParams({ category: 'all' }); window.scrollTo(0, 0); }} className="text-sm font-bold text-amber-700 hover:underline">Ver todos →</button>
+                    </div>
                     <ProductCarousel products={featuredProducts} onAddToCart={openProduct} />
                     {products.length > 8 && (
                       <div className="text-center mt-6">
@@ -1457,11 +1485,15 @@ export function Storefront() {
                     if (categoryProducts.length === 0) return null;
                     // Não repete a faixa de Destaques quando a categoria só tem os mesmos produtos.
                     const featuredIds = new Set(featuredProducts.map(p => String(p.id)));
-                    if (categoryProducts.every(p => featuredIds.has(String(p.id)))) return null;
+                    const shown = categoryProducts.filter(p => !featuredIds.has(String(p.id)));
+                    if (shown.length === 0) return null;
                     return (
                       <section key={category} id={`category-${category}`}>
-                        <h2 className="text-[#111827] text-3xl font-bold text-center mb-10">{category}</h2>
-                        <ProductCarousel products={categoryProducts} onAddToCart={openProduct} />
+                        <div className="flex items-baseline justify-between px-4 md:px-0 mb-5 md:mb-8">
+                          <h2 className="text-[#111827] text-2xl md:text-3xl font-extrabold">{category}</h2>
+                          <button onClick={() => { setSearchParams({ category }); window.scrollTo(0, 0); }} className="text-sm font-bold text-amber-700 hover:underline">Ver todas →</button>
+                        </div>
+                        <ProductCarousel products={shown} onAddToCart={openProduct} />
                       </section>
                     );
                   })}

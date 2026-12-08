@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useSettings } from '../context/SettingsContext';
 import { toast } from 'react-hot-toast';
 import { smallImageUrl } from '../lib/urlUtils';
+import { getProductType, singularType } from '../utils/productType';
 
 interface ProductCardProps {
   key?: React.Key;
@@ -136,9 +137,12 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
         )}
       </div>
       
-      <div className="flex flex-col flex-grow w-full pt-2">
+      <div className="flex flex-col flex-grow w-full pt-1">
+        {singularType(getProductType(product)) && (
+          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 text-center mb-1">{singularType(getProductType(product))}</span>
+        )}
         <h3 
-          className="text-[13px] sm:text-[14px] font-medium text-gray-800 leading-snug mb-2 cursor-pointer hover:text-gray-500 line-clamp-2 break-words text-center min-h-[40px] flex items-center justify-center"
+          className="text-sm sm:text-[15px] font-bold text-gray-900 leading-snug mb-2 cursor-pointer hover:text-gray-600 line-clamp-2 break-words text-center min-h-[40px] flex items-center justify-center"
           onClick={() => onAddToCart(product, selectedColor)}
         >
           {product.name}
@@ -170,18 +174,12 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
               </div>
             )}
             
-            <div className="text-xl sm:text-2xl font-bold tracking-tight leading-none mb-1" style={{ color: settings.buyButtonColor }}>
-              {formatPrice(pixPrice)} <span className="text-[10px] sm:text-xs font-normal text-gray-500 ml-0.5">no pix</span>
+            <div className="text-xl sm:text-2xl font-extrabold tracking-tight leading-none mb-1 text-gray-900">
+              {formatPrice(pixPrice)} <span className="text-xs sm:text-sm font-bold text-emerald-600 ml-0.5">no PIX</span>
             </div>
             
-            {pixDiscount > 0 && (
-              <div className="inline-block bg-emerald-50 text-emerald-700 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full mb-1.5">
-                Economize {formatPrice(product.price - pixPrice)} no PIX
-              </div>
-            )}
-            
             {settings.paymentMethods?.credit && (
-              <div className="text-[10px] sm:text-[11px] text-gray-500">
+              <div className="text-xs text-gray-500">
                 ou <span className="font-semibold text-gray-600">{installments}x</span> de <span className="font-semibold text-gray-600">{formatPrice(installmentPrice)}</span>
               </div>
             )}
@@ -191,10 +189,9 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
             <button 
               onClick={() => product.stock !== undefined && product.stock <= 0 ? null : onAddToCart(product, selectedColor)}
               disabled={product.stock !== undefined && product.stock <= 0}
-              className={`w-full text-white py-2.5 sm:py-3 rounded-full font-bold text-xs sm:text-[13px] transition-all shadow-sm ${product.stock !== undefined && product.stock <= 0 ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-90 hover:shadow'}`}
-              style={{ backgroundColor: product.stock !== undefined && product.stock <= 0 ? '#9CA3AF' : settings.buyButtonColor }}
+              className={`w-full py-2.5 sm:py-3 rounded-2xl font-extrabold text-sm transition-all ${product.stock !== undefined && product.stock <= 0 ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'border-2 border-amber-400 text-slate-900 bg-white hover:bg-amber-400'}`}
             >
-              {product.stock !== undefined && product.stock <= 0 ? 'Esgotado' : 'Comprar agora'}
+              {product.stock !== undefined && product.stock <= 0 ? 'Esgotado' : 'Comprar'}
             </button>
           </div>
         </div>
