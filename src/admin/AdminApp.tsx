@@ -94,7 +94,11 @@ export function AdminApp() {
   }, []);
 
   useEffect(() => {
+    // Escuta do cadastro do usuário atual. Precisa ser desligada ao trocar de usuário,
+    // senão a conta anterior continua reaplicando as próprias permissões por cima.
+    let stopDocListener: (() => void) | null = null;
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (stopDocListener) { stopDocListener(); stopDocListener = null; }
       setIsAuthenticated(!!user);
       setAccessDenied(false);
       setAccessError(false);
@@ -163,14 +167,14 @@ export function AdminApp() {
           setLoadingPermissions(false);
         });
 
-        return () => unsubscribeDoc();
+        stopDocListener = unsubscribeDoc;
       } else {
         setUserRole(null);
         setUserPermissions(null);
         setLoadingPermissions(false);
       }
     });
-    return () => unsubscribe();
+    return () => { unsubscribe(); if (stopDocListener) stopDocListener(); };
   }, []);
 
   useEffect(() => {
