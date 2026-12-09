@@ -17,7 +17,7 @@ export function Customers() {
   const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
   const [selectedReceiptOrder, setSelectedReceiptOrder] = useState<any | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [form, setForm] = useState<{ id?: string; name: string; email: string; phone: string; notes: string } | null>(null);
+  const [form, setForm] = useState<{ id?: string; name: string; email: string; phone: string; birthDate?: string; notes: string } | null>(null);
   const [savingForm, setSavingForm] = useState(false);
 
   const waLink = (phone?: string) => {
@@ -25,8 +25,8 @@ export function Customers() {
     if (!d) return '';
     return 'https://wa.me/' + (d.startsWith('55') || d.length > 11 ? d : '55' + d);
   };
-  const openNew = () => setForm({ name: '', email: '', phone: '', notes: '' });
-  const openEdit = (c: any) => setForm({ id: c.id, name: c.name || '', email: c.email || '', phone: c.phone || '', notes: c.notes || '' });
+  const openNew = () => setForm({ name: '', email: '', phone: '', birthDate: '', notes: '' });
+  const openEdit = (c: any) => setForm({ id: c.id, name: c.name || '', email: c.email || '', phone: c.phone || '', birthDate: c.birthDate || '', notes: c.notes || '' });
 
   const saveCustomer = async () => {
     if (!form) return;
@@ -38,7 +38,7 @@ export function Customers() {
     setSavingForm(true);
     try {
       // deleted:false também reativa um cliente que tenha sido excluído antes.
-      await setDoc(doc(db, 'customers', id), { name, email, phone, notes: form.notes.trim(), deleted: false, updatedAt: new Date().toISOString() }, { merge: true });
+      await setDoc(doc(db, 'customers', id), { name, email, phone, birthDate: form.birthDate || '', notes: form.notes.trim(), deleted: false, updatedAt: new Date().toISOString() }, { merge: true });
       toast.success(form.id ? 'Cliente atualizado.' : 'Cliente cadastrado.');
       setForm(null);
       setSelectedCustomer(null);
@@ -664,6 +664,10 @@ export function Customers() {
                   <label className="text-[10px] uppercase font-bold text-gray-500">E-mail</label>
                   <input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm outline-none focus:border-[var(--color-primary)]" />
                 </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] uppercase font-bold text-gray-500">Aniversário (opcional)</label>
+                <input type="date" value={form.birthDate || ''} onChange={e => setForm({ ...form, birthDate: e.target.value })} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm outline-none focus:border-[var(--color-primary)]" />
               </div>
               <div className="space-y-1">
                 <label className="text-[10px] uppercase font-bold text-gray-500">Anotação (só a equipe vê)</label>
