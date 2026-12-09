@@ -14,10 +14,11 @@ import { DEFAULT_MEDIA, DEFAULT_FINISHES, MediaOption, FinishOption, useCalculat
 const uid = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
 export function CalculatorItems() {
-  const { media, finishes, customized } = useCalculatorItems();
+  const { media, finishes, customized, minTotal } = useCalculatorItems();
   const [tab, setTab] = useState<'media' | 'finish'>('media');
   const [dm, setDm] = useState<MediaOption[]>([]);
   const [df, setDf] = useState<FinishOption[]>([]);
+  const [dMin, setDMin] = useState<number | string>(0);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const loaded = useRef(false);
@@ -27,9 +28,10 @@ export function CalculatorItems() {
     if (dirty) return;
     setDm(media.map(m => ({ ...m })));
     setDf(finishes.map(f => ({ ...f })));
+    setDMin(minTotal || 0);
     loaded.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(media), JSON.stringify(finishes)]);
+  }, [JSON.stringify(media), JSON.stringify(finishes), minTotal]);
 
   const upM = (i: number, patch: Partial<MediaOption>) => { setDm(l => l.map((m, k) => (k === i ? { ...m, ...patch } : m))); setDirty(true); };
   const upF = (i: number, patch: Partial<FinishOption>) => { setDf(l => l.map((m, k) => (k === i ? { ...m, ...patch } : m))); setDirty(true); };
@@ -51,9 +53,9 @@ export function CalculatorItems() {
     }
     setSaving(true);
     try {
-      const cleanM = dm.map(m => ({ ...m, name: m.name.trim(), description: (m.description || '').trim(), category: (m.category || '').trim(), pricePerM2: Number(m.pricePerM2) || 0, image: convertGoogleDriveUrl(m.image || ''), unit: m.unit === 'unidade' ? 'unidade' : 'm2' }));
+      const cleanM = dm.map(m => ({ ...m, name: m.name.trim(), description: (m.description || '').trim(), category: (m.category || '').trim(), pricePerM2: Number(m.pricePerM2) || 0, image: convertGoogleDriveUrl(m.image || ''), unit: m.unit === 'unidade' ? 'unidade' : 'm2', costPrice: Number(m.costPrice) || 0, packagingCost: Number(m.packagingCost) || 0, packagingCharge: Number(m.packagingCharge) || 0 }));
       const cleanF = df.map(f => ({ ...f, name: f.name.trim(), price: f.type === 'free' ? 0 : Number(f.price) || 0 }));
-      await setDoc(doc(db, 'settings', 'calculator'), { media: cleanM, finishes: cleanF });
+      await setDoc(doc(db, 'settings', 'calculator'), { media: cleanM, finishes: cleanF, minTotal: Math.max(0, Number(dMin) || 0) });
       logAudit('Editou itens da calculadora', `${cleanM.length} materiais, ${cleanF.length} acabamentos`);
       setDirty(false);
       toast.success('Itens da calculadora salvos!');
@@ -64,7 +66,7 @@ export function CalculatorItems() {
 
   const restore = async () => {
     if (!(await confirmDialog('Voltar para os exemplos originais? Os itens que você editou aqui serão trocados (só vale depois de salvar).'))) return;
-    setDm(DEFAULT_MEDIA.map(m => ({ ...m }))); setDf(DEFAULT_FINISHES.map(f => ({ ...f }))); setDirty(true);
+    setDm(DEFAULT_MEDIA.map(m => ({ ...m }))); setDf(DEFAULT_FINISHES.map(f => ({ ...f }))); setDMin(0); setDirty(true);
   };
 
   const label = 'text-[11px] font-bold text-slate-500 uppercase tracking-wide';
@@ -88,6 +90,13 @@ export function CalculatorItems() {
 
       {tab === 'media' && (
         <div className="space-y-3">
+          <div className="bg-white rounded-2xl border border-amber-100 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="flex-1">
+              <p className="text-sm font-black text-slate-800">Valor mínimo do orçamento</p>
+              <p className="text-[11px] text-slate-500">Se o total calculado ficar abaixo disso, a calculadora cobra este valor. Deixe 0 para não ter mínimo.</p>
+            </div>
+            <input type="number" min={0} step="0.01" className={inputCls + ' sm:max-w-[160px]'} value={dMin || ''} placeholder="R$ 0,00" onChange={e => { setDMin(e.target.value); setDirty(true); }} />
+          </div>
           {dm.length === 0 && <EmptyState icon={Calculator} title="Nenhum material" text="Adicione o primeiro material para usar na calculadora." />}
           {dm.map((m, i) => (
             <SectionCard key={m.id}>
@@ -112,7 +121,14 @@ export function CalculatorItems() {
                     </select></div>
                   <div><p className={label}>{m.unit === 'unidade' ? 'Preço da unidade (R$)' : 'Preço por m² (R$)'}</p>
                     <input type="number" min={0} step="0.01" className={inputCls} value={m.pricePerM2 || ''} onChange={e => upM(i, { pricePerM2: e.target.value as any })} /></div>
-                  <div className="flex items-end justify-end gap-1">
+                  <div><p className={label}>{m.unit === 'unidade' ? 'Custo da peça (R$)' : 'Custo do material por m² (R$)'}</p>
+                    <input type="number" min={0} step="0.01" className={inputCls} placeholder="para o lucro" value={m.costPrice || ''} onChange={e => upM(i, { costPrice: e.target.value as any })} /></div>
+                  <div><p className={label}>Custo da embalagem (R$)</p>
+                    <input type="number" min={0} step="0.01" className={inputCls} placeholder="interno, por peça" value={m.packagingCost || ''} onChange={e => upM(i, { packagingCost: e.target.value as any })} /></div>
+                  <div className="col-span-2"><p className={label}>Embalagem cobrada do cliente (R$)</p>
+                    <input type="number" min={0} step="0.01" className={inputCls} placeholder="opcional: soma no preço de cada peça" value={m.packagingCharge || ''} onChange={e => upM(i, { packagingCharge: e.target.value as any })} />
+                    <p className="text-[11px] text-slate-400 mt-1">O custo da embalagem só reduz o lucro. O valor cobrado do cliente soma no preço do orçamento.</p></div>
+                  <div className="col-span-2 flex items-end justify-end gap-1">
                     <button title="Salvar alterações" disabled={!dirty || saving} onClick={save} className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-black transition-colors ${dirty ? 'bg-emerald-500 text-white hover:bg-emerald-600' : 'bg-slate-100 text-slate-400'}`}><Save size={16} /> Salvar</button>
                     <button title="Subir" className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200" onClick={() => { setDm(l => move(l, i, -1)); setDirty(true); }}><ArrowUp size={16} /></button>
                     <button title="Descer" className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200" onClick={() => { setDm(l => move(l, i, 1)); setDirty(true); }}><ArrowDown size={16} /></button>

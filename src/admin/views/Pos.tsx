@@ -122,6 +122,17 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
     }
   }, [location.state]);
 
+  // Item calculado em "Calcular Impressos" e enviado para cá.
+  React.useEffect(() => {
+    const it = location.state?.addCustomItem;
+    if (!it) return;
+    const itemId = it.id || 'calc-' + Date.now();
+    // Não repete o item se o efeito rodar duas vezes com o mesmo estado de navegação.
+    setCart(prev => (prev.some(x => x.id === itemId) ? prev : [...prev, { ...it, id: itemId }]));
+    toast.success('Item calculado adicionado ao pedido.', { id: 'calc-item-' + itemId });
+    window.history.replaceState({}, document.title);
+  }, [location.state]);
+
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [showEditAvulsoModal, setShowEditAvulsoModal] = useState<any>(null);
   const [customItem, setCustomItem] = useState<{ name: string; price: number; costPrice?: number; image: string; quantity: number; saveToAvulsos: boolean }>({

@@ -286,6 +286,7 @@ export function Quotes() {
                     <>
                       <button onClick={() => approve(q)} disabled={busy} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50"><CheckCircle2 size={14} /> Aprovar e virar pedido</button>
                       <button onClick={() => sendWhatsApp(q)} className="flex items-center justify-center gap-1.5 px-4 rounded-2xl bg-[#25D366]/10 text-[#128C4A] text-xs font-bold"><MessageCircle size={14} /> Enviar</button>
+                      {<button onClick={() => remove(q)} title="Excluir orçamento" aria-label="Excluir orçamento" className="flex items-center justify-center px-3.5 rounded-2xl bg-red-50 text-red-600 hover:bg-red-100"><Trash2 size={16} /></button>}
                     </>
                   )}
                 </div>

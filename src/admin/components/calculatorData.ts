@@ -11,6 +11,9 @@ export interface MediaOption {
   image: string;
   description: string;
   unit?: 'm2' | 'unidade';
+  costPrice?: number; // custo do material (por m² ou por unidade, igual ao preço)
+  packagingCost?: number; // custo interno da embalagem, por peça (entra no lucro)
+  packagingCharge?: number; // embalagem cobrada do cliente, por peça (soma no preço)
 }
 
 export interface FinishOption { id: string; name: string; price: number; type: 'fixed' | 'm2' | 'free' }
@@ -99,6 +102,7 @@ export function useCalculatorItems() {
   return {
     media: (Array.isArray(row?.media) ? row.media : DEFAULT_MEDIA) as MediaOption[],
     finishes: (Array.isArray(row?.finishes) ? row.finishes : DEFAULT_FINISHES) as FinishOption[],
+    minTotal: Number(row?.minTotal) || 0, // valor mínimo do orçamento (0 = sem mínimo)
     customized: !!row,
   };
 }

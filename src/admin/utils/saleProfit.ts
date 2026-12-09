@@ -38,7 +38,8 @@ export function computeSale(o: any, byId: Record<string, any>, rules: any, fixed
   const qtyAll = (o.items || []).reduce((s: number, i: any) => s + (Number(i.quantity) || 1), 0);
   const packaging = (o.items || []).reduce((s: number, i: any) => {
     const prod = byId[String(i.id)];
-    const per = prod?.packagingCost !== undefined ? Number(prod.packagingCost) || 0 : (Number(rules.defaultPackagingCost) || 0);
+    const per = i.packagingCost !== undefined && i.packagingCost !== null ? Number(i.packagingCost) || 0
+      : prod?.packagingCost !== undefined ? Number(prod.packagingCost) || 0 : (Number(rules.defaultPackagingCost) || 0);
     return s + per * (Number(i.quantity) || 1);
   }, 0) + (Number(rules.defaultShippingInCost) || 0) * qtyAll;
   const method = String(o.paymentMethod || '');
