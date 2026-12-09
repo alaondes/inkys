@@ -289,7 +289,7 @@ export function AdminApp() {
                 { path: '/admin/avulsos', icon: Layers, label: getLabel('/admin/avulsos', `Atendimento & ${settings?.posCustomItemLabel || 'Personalizáveis'}`), permission: 'avulsos' },
         { path: '/admin/kits', icon: Boxes, label: getLabel('/admin/kits', 'Kits e Combos'), permission: 'products' },
         { path: '/admin/materials', icon: Package, label: getLabel('/admin/materials', 'Materiais & Estoque'), permission: 'products' },
-        { path: '/admin/calculator-items', icon: Calculator, label: getLabel('/admin/calculator-items', 'Itens para Calcular Impressos'), permission: 'users' },
+        { path: '/admin/calculator-items', icon: Calculator, label: getLabel('/admin/calculator-items', 'Calcular Impressos'), permission: 'users' },
         { path: '/admin/suppliers', icon: Truck, label: getLabel('/admin/suppliers', 'Fornecedores'), permission: 'products' },
         { path: '/admin/custom-products', icon: Sparkles, label: getLabel('/admin/custom-products', 'Personalizados & Brindes'), permission: 'customProducts' },
       ]

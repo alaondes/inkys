@@ -70,8 +70,8 @@ export function CalculatorItems() {
   const label = 'text-[11px] font-bold text-slate-500 uppercase tracking-wide';
 
   return (
-    <div className="space-y-4 lg:space-y-6 pb-24">
-      <PageHeader icon={Calculator} title="Itens para Calcular Impressos" subtitle="Os materiais, fotos, preços e acabamentos que aparecem em Calcular Impressos."
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader icon={Calculator} title="Calcular Impressos" subtitle="Edite aqui os materiais, fotos, preços e acabamentos usados no botão Calcular Impressos."
         actions={<button className={btnGhost} onClick={restore}><RotateCcw size={16} /> Restaurar exemplos</button>} />
 
       {!customized && !dirty && (
@@ -150,9 +150,10 @@ export function CalculatorItems() {
         </div>
       )}
 
-      <div className="fixed bottom-0 left-0 right-0 lg:left-auto z-30 p-3 bg-white/95 backdrop-blur border-t border-slate-200 flex items-center justify-between gap-3 lg:w-[calc(100%-16rem)]">
-        <span className="text-xs text-slate-500">{dirty ? 'Você tem alterações não salvas.' : 'Tudo salvo.'}</span>
-        <button className={btnPrimary} disabled={!dirty || saving} onClick={save}><Save size={16} /> {saving ? 'Salvando...' : 'Salvar'}</button>
+      {/* Barra de salvar: acompanha a rolagem e fica acima do menu de baixo no celular */}
+      <div className={`sticky bottom-24 lg:bottom-4 z-30 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-lg border ${dirty ? 'bg-amber-50 border-amber-300' : 'bg-white border-slate-200'}`}>
+        <span className={`text-sm font-semibold ${dirty ? 'text-amber-800' : 'text-slate-500'}`}>{dirty ? 'Alterações não salvas' : '✓ Tudo salvo'}</span>
+        <button className={btnPrimary} disabled={!dirty || saving} onClick={save}><Save size={16} /> {saving ? 'Salvando...' : 'Salvar alterações'}</button>
       </div>
     </div>
   );
