@@ -24,6 +24,7 @@ export function Products() {
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('Todos');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('Todos');
+  const [onlyHidden, setOnlyHidden] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -69,8 +70,10 @@ export function Products() {
       (p.sku || '').toLowerCase().includes(term);
     const matchesCategory = selectedCategoryFilter === 'Todos' || (p.category || 'Sem Categoria') === selectedCategoryFilter;
     const matchesType = selectedTypeFilter === 'Todos' || getProductType(p) === selectedTypeFilter;
-    return matchesSearch && matchesCategory && matchesType;
+    const matchesHidden = !onlyHidden || !!p.hidden;
+    return matchesSearch && matchesCategory && matchesType && matchesHidden;
   });
+  const hiddenCount = localProducts.filter(p => p.hidden).length;
 
   const typesWithCounts = React.useMemo(() => {
     const counts: Record<string, number> = {};
@@ -124,10 +127,25 @@ export function Products() {
     }
   };
 
+  // Oculta ou mostra o produto na loja com um clique (grava na hora, sem abrir o cadastro).
+  const handleToggleHidden = async (product: Product) => {
+    const updated = { ...product, hidden: !product.hidden };
+    setLocalProducts(prev => prev.map(p => p.id === product.id ? updated : p));
+    try {
+      await updateProduct(updated);
+      toast.success(updated.hidden ? `"${product.name}" ocultado da loja.` : `"${product.name}" visível na loja.`);
+    } catch (err) {
+      console.error(err);
+      setLocalProducts(prev => prev.map(p => p.id === product.id ? product : p));
+      toast.error('Não foi possível alterar a visibilidade do produto.');
+    }
+  };
+
   const listActions: ProductListActions = {
     onEdit: (product) => handleOpenModal(product),
     onShowProfit: setProfitModalProduct,
     onRecalculatePrice: handleRecalculateSingleProductPrice,
+    onToggleHidden: handleToggleHidden,
     confirmDeleteId,
     onAskDelete: setConfirmDeleteId,
     onConfirmDelete: handleDeleteConfirmed,
@@ -169,11 +187,21 @@ export function Products() {
 
       <SearchAndViewBar search={search} onSearchChange={setSearch} viewMode={viewMode} onViewModeChange={setViewMode} />
 
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setOnlyHidden(v => !v)}
+          className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-colors ${onlyHidden ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+        >
+          {onlyHidden ? `Mostrando só ocultos (${hiddenCount}) — clique para ver todos` : `Ver só os ocultos (${hiddenCount})`}
+        </button>
+      )}
+
       {hasUnsavedOrder && (
         <UnsavedOrderAlert isSaving={isSavingOrder} onDiscard={handleDiscardOrder} onSave={handleSaveOrder} />
       )}
 
-      <ProductMobileList products={filteredProducts} onEdit={listActions.onEdit} onShowProfit={listActions.onShowProfit} />
+      <ProductMobileList products={filteredProducts} onEdit={listActions.onEdit} onShowProfit={listActions.onShowProfit} onToggleHidden={listActions.onToggleHidden} />
 
       <div className="hidden lg:block">
         {viewMode === 'grid'

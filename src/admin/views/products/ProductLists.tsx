@@ -1,4 +1,4 @@
-import { Edit2, Trash2, PieChart, RefreshCw } from 'lucide-react';
+import { Edit2, Trash2, PieChart, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import { formatPrice, Product } from '../../../data/products';
 import { useSettings } from '../../../context/SettingsContext';
 import { calculateActualProductProfitability } from '../../../lib/pricingUtils';
@@ -9,6 +9,7 @@ export interface ProductListActions {
   onEdit: (product: Product) => void;
   onShowProfit: (product: Product) => void;
   onRecalculatePrice: (product: Product) => void;
+  onToggleHidden: (product: Product) => void;
   confirmDeleteId: string | null;
   onAskDelete: (id: string) => void;
   onConfirmDelete: (id: string) => void;
@@ -28,14 +29,14 @@ const profitBadgeColor = (netProfit: number) =>
   netProfit >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700';
 
 /** Phone: compact list, tap a product to edit it. */
-export function ProductMobileList({ products, onEdit, onShowProfit }: Pick<ProductListProps, 'products' | 'onEdit' | 'onShowProfit'>) {
+export function ProductMobileList({ products, onEdit, onShowProfit, onToggleHidden }: Pick<ProductListProps, 'products' | 'onEdit' | 'onShowProfit' | 'onToggleHidden'>) {
   const profitOf = useProfitability();
   return (
     <div className="lg:hidden space-y-2">
       {products.map((product) => {
         const prof = profitOf(product);
         return (
-          <div key={product.id} className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-3 flex items-center gap-3">
+          <div key={product.id} className={`bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-3 flex items-center gap-3 ${product.hidden ? 'opacity-60' : ''}`}>
             <button type="button" onClick={() => onEdit(product)} className="flex-1 min-w-0 flex items-center gap-3 text-left active:opacity-70">
               <span className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/60 shrink-0">
                 <img
@@ -47,7 +48,7 @@ export function ProductMobileList({ products, onEdit, onShowProfit }: Pick<Produ
                 />
               </span>
               <span className="flex-1 min-w-0">
-                <span className="block text-sm font-bold text-slate-900 line-clamp-2 leading-snug">{product.name}</span>
+                <span className="block text-sm font-bold text-slate-900 line-clamp-2 leading-snug">{product.name}{product.hidden && <span className="ml-1.5 align-middle text-[9px] font-black uppercase bg-slate-800 text-white px-1.5 py-0.5 rounded-full">Oculto</span>}</span>
                 <span className="block text-[11px] text-slate-500 font-medium truncate mt-0.5">{product.category || 'Sem categoria'}{product.sku ? ` · ${product.sku}` : ''}</span>
                 <span className="flex items-center gap-1.5 mt-1.5">
                   <span className="text-sm font-black text-slate-900">{formatPrice(product.price)}</span>
@@ -61,6 +62,14 @@ export function ProductMobileList({ products, onEdit, onShowProfit }: Pick<Produ
                   )}
                 </span>
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleHidden(product)}
+              className={`w-10 h-10 shrink-0 flex items-center justify-center rounded-2xl ${product.hidden ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600'}`}
+              aria-label={product.hidden ? 'Mostrar na loja' : 'Ocultar da loja'}
+            >
+              {product.hidden ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
             <button
               type="button"
@@ -81,14 +90,14 @@ export function ProductMobileList({ products, onEdit, onShowProfit }: Pick<Produ
 }
 
 /** Desktop: clean cards grid. */
-export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
+export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice, onToggleHidden, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
   const profitOf = useProfitability();
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
       {products.map((product) => {
         const prof = profitOf(product);
         return (
-          <div key={product.id} className="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between relative group">
+          <div key={product.id} className={`bg-white border border-slate-200/80 rounded-3xl p-4 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between relative group ${product.hidden ? 'opacity-60' : ''}`}>
             <div>
               <div className="relative aspect-square rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/60 mb-3">
                 <img
@@ -100,6 +109,9 @@ export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice
                 <span className="absolute top-2 left-2 bg-slate-900/80 backdrop-blur-sm text-white px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase">
                   {product.category}
                 </span>
+                {product.hidden && (
+                  <span className="absolute bottom-2 left-2 bg-slate-800 text-white px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase flex items-center gap-1"><EyeOff size={11} /> Oculto na loja</span>
+                )}
                 {product.stock !== undefined && (
                   <span className={`absolute top-2 right-2 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
                     product.stock > 0 ? 'bg-emerald-500 text-white shadow-xs' : 'bg-rose-500 text-white shadow-xs'
@@ -128,6 +140,14 @@ export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice
                 className="flex-1 py-2 bg-slate-100 hover:bg-slate-200/80 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5"
               >
                 <Edit2 size={13} /> Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleHidden(product)}
+                className={`p-2 rounded-xl transition-all ${product.hidden ? 'bg-slate-800 text-white hover:bg-slate-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                title={product.hidden ? 'Mostrar na loja' : 'Ocultar da loja'}
+              >
+                {product.hidden ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
               <button
                 type="button"
@@ -167,7 +187,7 @@ export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice
 }
 
 /** Desktop: table view. */
-export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePrice, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
+export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePrice, onToggleHidden, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
   const profitOf = useProfitability();
   return (
     <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden overflow-x-auto">
@@ -187,7 +207,7 @@ export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePric
           {products.map((product) => {
             const prof = profitOf(product);
             return (
-              <tr key={product.id} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+              <tr key={product.id} className={`border-b border-slate-100 hover:bg-slate-50/50 transition-colors ${product.hidden ? 'opacity-60' : ''}`}>
                 <td className="p-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
@@ -199,6 +219,7 @@ export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePric
                       />
                     </div>
                     <span className="font-extrabold text-slate-900 line-clamp-1">{product.name}</span>
+                    {product.hidden && <span className="text-[9px] font-black uppercase bg-slate-800 text-white px-1.5 py-0.5 rounded-full shrink-0">Oculto</span>}
                   </div>
                 </td>
                 <td className="p-4">
@@ -224,6 +245,9 @@ export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePric
                 </td>
                 <td className="p-4 text-right">
                   <div className="flex justify-end gap-1">
+                    <button onClick={() => onToggleHidden(product)} className={`p-2 rounded-xl transition-colors ${product.hidden ? 'text-white bg-slate-800 hover:bg-slate-700' : 'text-slate-500 hover:bg-slate-100'}`} title={product.hidden ? 'Mostrar na loja' : 'Ocultar da loja'}>
+                      {product.hidden ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
                     <button onClick={() => onShowProfit(product)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors" title="Ver DRE">
                       <PieChart size={15} />
                     </button>
