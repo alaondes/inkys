@@ -215,7 +215,7 @@ export function Cash() {
           <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Resultado — {MONTHS[mm - 1]} de {yy}</p>
           <StatGrid>
             <StatCard icon={DollarSign} tone="blue" label="Faturamento" value={formatPrice(revenue)} hint={cmp(revenue, sum(prev, 'receita'))} />
-            <StatCard icon={TrendingUp} tone="green" label="Lucro líquido" value={formatPrice(profit)} hint={cmp(profit, sum(prev, 'receita') - sum(prev, 'despesa'))} />
+            <StatCard icon={TrendingUp} tone="green" label="Resultado do mês" value={formatPrice(profit)} hint={cmp(profit, sum(prev, 'receita') - sum(prev, 'despesa'))} />
             <StatCard icon={Percent} tone="violet" label="Margem" value={`${margin.toFixed(1)}%`} hint={`custo de produção ${formatPrice(cpv)}`} />
             <StatCard icon={TrendingDown} tone="red" label="Despesas" value={formatPrice(expense)} />
           </StatGrid>

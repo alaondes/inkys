@@ -76,6 +76,7 @@ export interface FiscalSettings {
   certificateA1Password?: string;
   certificateA1Expiry?: string;
   autoTransmitOnOrderCompletion?: boolean;
+  equipmentValue?: number; // valor das máquinas e equipamentos, informado pelo lojista (usado no balanço)
 }
 
 export interface InvoiceDoc {
@@ -145,21 +146,32 @@ export function AccountingView() {
   const [fiscalSettings, setFiscalSettings] = useState<FiscalSettings>({
     regime: 'simples_nacional',
     simplesRate: 6.0,
-    cnpj: '12.345.678/0001-90',
-    stateRegistration: '123.456.789.110',
-    cityRegistration: '987654',
-    companyName: 'Moss e Comunicação Visual LTDA',
-    tradeName: 'Sua Moss',
-    sefazApiProvider: 'focus_nfe',
-    sefazApiKey: 'sec_live_9a8b7c6d5e4f3a2b1c0d9e8f7a6b',
+    cnpj: '',
+    stateRegistration: '',
+    cityRegistration: '',
+    companyName: '',
+    tradeName: '',
+    sefazApiProvider: 'simulado',
+    sefazApiKey: '',
     sefazEnvironment: 'homologacao',
-    certificateA1FileName: 'cert_grafica_2026_A1.pfx',
-    certificateA1Password: '••••••••••••',
-    certificateA1Expiry: '2027-12-31',
-    autoTransmitOnOrderCompletion: true
+    certificateA1FileName: '',
+    certificateA1Password: '',
+    certificateA1Expiry: '',
+    autoTransmitOnOrderCompletion: false,
+    equipmentValue: 0
   });
 
   const [loading, setLoading] = useState(true);
+  const [materials, setMaterials] = useState<any[]>([]);
+  const [contasPagar, setContasPagar] = useState<any[]>([]);
+  const [folhasPend, setFolhasPend] = useState<any[]>([]);
+  const [equipInput, setEquipInput] = useState('');
+  useEffect(() => {
+    const u1 = subscribeShared('materials', (snap) => setMaterials(snap.docs.map(d => d.data())), () => {});
+    const u2 = subscribeShared('finance_pending', (snap) => setContasPagar(snap.docs.map(d => d.data())), () => {});
+    const u3 = subscribeShared('hr_payrolls', (snap) => setFolhasPend(snap.docs.map(d => d.data())), () => {});
+    return () => { u1(); u2(); u3(); };
+  }, []);
 
   // DRE Filter
   const [drePeriod, setDrePeriod] = useState<'current_month' | 'last_month' | 'quarter' | 'year' | 'all'>('current_month');
@@ -233,7 +245,7 @@ export function AccountingView() {
     // 3. Fiscal Settings
     const unsubFiscal = onSnapshot(doc(db, 'accounting_settings', 'main'), (docSnap) => {
       if (docSnap.exists()) {
-        setFiscalSettings(docSnap.data() as FiscalSettings);
+        setFiscalSettings(prev => ({ ...prev, ...(docSnap.data() as FiscalSettings) }));
       }
     });
 
@@ -278,6 +290,35 @@ export function AccountingView() {
       return true;
     });
   }, [entries, drePeriod]);
+
+  // Balanço simplificado, calculado só com dados reais (todo o histórico)
+  const balanco = useMemo(() => {
+    const soma = (l: any[]) => l.reduce((n, e) => n + (Number(e.amount) || 0), 0);
+    const receitas = soma(entries.filter(e => e.type === 'receita'));
+    // A baixa automática de insumos (CPV) não é saída de dinheiro: o dinheiro saiu quando o material foi comprado.
+    const saidas = soma(entries.filter(e => e.type === 'despesa' && !(e.isAutoSynced && String(e.category || '').startsWith('4.1'))));
+    const caixa = receitas - saidas;
+    const estoque = materials.reduce((n, m) => n + (Number(m.stock) || 0) * (Number(m.unitsPerBuy) > 0 ? (Number(m.buyPrice) || 0) / Number(m.unitsPerBuy) : 0), 0);
+    const equipamentos = Number(fiscalSettings.equipmentValue) || 0;
+    const aReceber = soma(contasPagar.filter(c => c.type === 'receita' && !c.paid));
+    const ativo = caixa + estoque + equipamentos + aReceber;
+    const fornecedores = soma(contasPagar.filter(c => c.type === 'despesa' && !c.paid));
+    const salarios = folhasPend.filter(f => f.status === 'Pendente').reduce((n, f) => n + (Number(f.netSalary) || 0), 0);
+    const impostos = receitas * ((fiscalSettings.simplesRate || 6.0) / 100);
+    const passivo = fornecedores + salarios + impostos;
+    return { caixa, estoque, equipamentos, aReceber, ativo, fornecedores, salarios, impostos, passivo, patrimonio: ativo - passivo };
+  }, [entries, materials, contasPagar, folhasPend, fiscalSettings.equipmentValue, fiscalSettings.simplesRate]);
+
+  const salvarEquipamentos = async () => {
+    const v = Number(String(equipInput).replace(/\./g, '').replace(',', '.'));
+    if (isNaN(v) || v < 0) { toast.error('Informe um valor válido.'); return; }
+    try {
+      await setDoc(doc(db, 'accounting_settings', 'main'), { equipmentValue: v }, { merge: true });
+      setFiscalSettings(prev => ({ ...prev, equipmentValue: v }));
+      setEquipInput('');
+      toast.success('Valor dos equipamentos salvo.');
+    } catch (e) { toast.error('Não foi possível salvar.'); }
+  };
 
   // Calculations for DRE
   const dreData = useMemo(() => {
@@ -698,7 +739,7 @@ export function AccountingView() {
                 </div>
 
                 <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-sm space-y-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">Lucro Líquido Real</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">Lucro após imposto estimado</span>
                   <div className="flex items-center justify-between">
                     <span className={`text-2xl font-extrabold ${dreData.lucroLiquido >= 0 ? 'text-blue-600' : 'text-red-600'}`}>
                       {formatBRL(dreData.lucroLiquido)}
@@ -785,7 +826,7 @@ export function AccountingView() {
 
                   {/* Lucro Liquido Final */}
                   <div className="py-4 px-4 flex justify-between items-center font-extrabold text-base text-white bg-gray-900 rounded-2xl mt-3 shadow-md">
-                    <span className="uppercase tracking-wider">(=) LUCRO LÍQUIDO DO PERÍODO</span>
+                    <span className="uppercase tracking-wider">(=) LUCRO APÓS IMPOSTO ESTIMADO</span>
                     <span className={dreData.lucroLiquido >= 0 ? 'text-emerald-400' : 'text-red-400'}>
                       {formatBRL(dreData.lucroLiquido)}
                     </span>
@@ -1028,6 +1069,9 @@ export function AccountingView() {
           {/* TAB 4: FISCAL & NFe */}
           {activeTab === 'fiscal' && (
             <div className="space-y-6">
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-4 text-xs leading-relaxed">
+                <b>Modo simulador.</b> Esta aba ainda não está ligada à SEFAZ nem a um provedor de nota fiscal. Notas geradas aqui são apenas simulações internas (número e chave de teste), <b>sem validade fiscal</b>. Para emitir nota de verdade, use o emissor da sua contabilidade ou contrate um provedor.
+              </div>
               {/* Fiscal Settings Header & Estimator */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Fiscal Settings Form */}
@@ -1108,8 +1152,8 @@ export function AccountingView() {
                             Emissão SEFAZ em Tempo Real & Certificado Digital A1
                           </h4>
                         </div>
-                        <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-1 rounded-full border border-emerald-200 flex items-center gap-1">
-                          <CheckCircle size={12} /> SEFAZ Conectada
+                        <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2.5 py-1 rounded-full border border-amber-200 flex items-center gap-1">
+                          <AlertCircle size={12} /> Simulador (sem validade fiscal)
                         </span>
                       </div>
 
@@ -1117,7 +1161,7 @@ export function AccountingView() {
                         <div>
                           <label className="font-bold text-gray-700 block mb-1">Provedor de Emissão Fiscal</label>
                           <select
-                            value={fiscalSettings.sefazApiProvider || 'focus_nfe'}
+                            value={fiscalSettings.sefazApiProvider || 'simulado'}
                             onChange={e => setFiscalSettings({ ...fiscalSettings, sefazApiProvider: e.target.value as any })}
                             className="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-medium text-gray-800"
                           >
@@ -1146,7 +1190,7 @@ export function AccountingView() {
                             type="password"
                             value={fiscalSettings.sefazApiKey || ''}
                             onChange={e => setFiscalSettings({ ...fiscalSettings, sefazApiKey: e.target.value })}
-                            placeholder="ex: sec_live_9a8b7c6d5e4f3a2b..."
+                            placeholder="Chave do provedor (quando houver integração)"
                             className="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-mono text-gray-800"
                           />
                         </div>
@@ -1155,7 +1199,7 @@ export function AccountingView() {
                           <div className="flex items-center justify-between">
                             <span className="font-bold text-purple-950 text-xs">Certificado Digital A1 (.pfx)</span>
                             <span className="text-[10px] font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded">
-                              Válido até {fiscalSettings.certificateA1Expiry || '31/12/2027'}
+                              {fiscalSettings.certificateA1Expiry ? 'Válido até ' + fiscalSettings.certificateA1Expiry : 'Nenhum certificado enviado'}
                             </span>
                           </div>
                           
@@ -1164,10 +1208,10 @@ export function AccountingView() {
                               <label className="font-semibold text-[11px] text-gray-600 block mb-1">Arquivo do Certificado (.pfx)</label>
                               <div className="flex items-center gap-2 bg-white border border-gray-300 rounded-xl p-2 text-gray-700 font-mono text-xs">
                                 <FileText size={16} className="text-purple-600 shrink-0" />
-                                <span className="truncate flex-1">{fiscalSettings.certificateA1FileName || 'cert_grafica_A1.pfx'}</span>
+                                <span className="truncate flex-1">{fiscalSettings.certificateA1FileName || 'Nenhum arquivo'}</span>
                                 <button
                                   type="button"
-                                  onClick={() => toast.success("Certificado Digital A1 atualizado e validado!")}
+                                  onClick={() => toast('O envio de certificado digital ainda não está disponível (integração fiscal não ativada).', { icon: 'ℹ️' })}
                                   className="text-[10px] bg-purple-600 text-white font-bold px-2 py-1 rounded hover:bg-purple-700"
                                 >
                                   Alterar
@@ -1191,12 +1235,12 @@ export function AccountingView() {
                           <input
                             type="checkbox"
                             id="autoTransmitToggle"
-                            checked={fiscalSettings.autoTransmitOnOrderCompletion ?? true}
+                            checked={fiscalSettings.autoTransmitOnOrderCompletion ?? false}
                             onChange={e => setFiscalSettings({ ...fiscalSettings, autoTransmitOnOrderCompletion: e.target.checked })}
                             className="w-4 h-4 text-[var(--color-primary)] rounded focus:ring-0"
                           />
                           <label htmlFor="autoTransmitToggle" className="text-xs font-bold text-emerald-950 cursor-pointer">
-                            Transmissão Automática: Emitir NF-e automaticamente para SEFAZ quando um pedido for marcado como "Pago" ou "Enviado".
+                            Gerar nota simulada automaticamente quando um pedido for marcado como "Pago" (sem validade fiscal).
                           </label>
                         </div>
                       </div>
@@ -1212,7 +1256,7 @@ export function AccountingView() {
 
                       <button
                         type="button"
-                        onClick={() => toast.success("Teste de conexão com SEFAZ realizado com sucesso! Status: 100 - Serviço em Operação.")}
+                        onClick={() => toast('Teste não disponível: a integração com a SEFAZ ainda não foi ativada.', { icon: 'ℹ️' })}
                         className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold px-4 py-2.5 rounded-xl uppercase tracking-wider text-[11px] transition-all border border-gray-200"
                       >
                         Testar Conexão SEFAZ
@@ -1370,67 +1414,42 @@ export function AccountingView() {
           {/* TAB 5: RELATÓRIOS & BALANÇO */}
           {activeTab === 'reports' && (
             <div className="space-y-6">
-              {/* Balanço Patrimonial Summary */}
+              {/* Balanço simplificado */}
               <div className="bg-white border border-gray-200/80 rounded-3xl p-6 shadow-sm space-y-6">
-                <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-                  <div>
-                    <h3 className="text-base font-bold uppercase tracking-wider text-gray-900">Balanço Patrimonial Consolidado</h3>
-                    <p className="text-xs text-gray-500">Demostrativo de Ativos, Passivos e Patrimônio Líquido.</p>
-                  </div>
-                  <span className="bg-emerald-50 text-emerald-700 font-bold text-xs px-3 py-1 rounded-full border border-emerald-100 flex items-center gap-1">
-                    <CheckCircle size={14} /> Equilíbrio Contábil OK
-                  </span>
+                <div className="border-b border-gray-100 pb-4">
+                  <h3 className="text-base font-bold uppercase tracking-wider text-gray-900">Posição Patrimonial (simplificada)</h3>
+                  <p className="text-xs text-gray-500 mt-1">Calculada só com dados reais do sistema: lançamentos, estoque de materiais, contas a pagar/receber e folhas pendentes. Não é um balanço oficial: confirme com seu contador.</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Ativos */}
                   <div className="border border-emerald-200 bg-emerald-50/20 rounded-2xl p-5 space-y-3">
-                    <h4 className="font-extrabold text-xs uppercase tracking-wider text-emerald-900 border-b border-emerald-200 pb-2">
-                      ATIVO TOTAL (Bens + Direitos)
-                    </h4>
+                    <h4 className="font-extrabold text-xs uppercase tracking-wider text-emerald-900 border-b border-emerald-200 pb-2">O que a empresa tem (ativo)</h4>
                     <div className="space-y-2 text-xs">
-                      <div className="flex justify-between">
-                        <span>• Caixa e Conta Bancária (PIX)</span>
-                        <span className="font-bold">{formatBRL(dreData.receitaBruta * 0.45)}</span>
+                      <div className="flex justify-between"><span>• Caixa e banco (entradas – saídas reais)</span><span className="font-bold">{formatBRL(balanco.caixa)}</span></div>
+                      <div className="flex justify-between"><span>• Estoque de materiais (valor de compra)</span><span className="font-bold">{formatBRL(balanco.estoque)}</span></div>
+                      <div className="flex justify-between"><span>• Contas a receber</span><span className="font-bold">{formatBRL(balanco.aReceber)}</span></div>
+                      <div className="flex justify-between items-center gap-2">
+                        <span>• Máquinas e equipamentos</span>
+                        <span className="font-bold">{formatBRL(balanco.equipamentos)}</span>
                       </div>
-                      <div className="flex justify-between">
-                        <span>• Estoque de Insumos e Materiais</span>
-                        <span className="font-bold">{formatBRL(dreData.custosProducaoCPV * 1.5)}</span>
+                      <div className="flex gap-2 pt-1">
+                        <input value={equipInput} onChange={e => setEquipInput(e.target.value)} placeholder="Informar valor dos equipamentos (R$)" inputMode="decimal" className="flex-1 min-w-0 bg-white border border-emerald-200 rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500" />
+                        <button type="button" onClick={salvarEquipamentos} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold uppercase">Salvar</button>
                       </div>
-                      <div className="flex justify-between">
-                        <span>• Maquinário, Impressoras e Plotters</span>
-                        <span className="font-bold">R$ 85.000,00</span>
-                      </div>
-                      <div className="pt-3 border-t border-emerald-200 flex justify-between font-extrabold text-emerald-900 text-sm">
-                        <span>TOTAL ATIVOS:</span>
-                        <span>{formatBRL(dreData.receitaBruta * 0.45 + dreData.custosProducaoCPV * 1.5 + 85000)}</span>
-                      </div>
+                      <div className="pt-3 border-t border-emerald-200 flex justify-between font-extrabold text-emerald-900 text-sm"><span>TOTAL:</span><span>{formatBRL(balanco.ativo)}</span></div>
                     </div>
                   </div>
 
-                  {/* Passivos + PL */}
                   <div className="border border-blue-200 bg-blue-50/20 rounded-2xl p-5 space-y-3">
-                    <h4 className="font-extrabold text-xs uppercase tracking-wider text-blue-900 border-b border-blue-200 pb-2">
-                      PASSIVO + PATRIMÔNIO LÍQUIDO
-                    </h4>
+                    <h4 className="font-extrabold text-xs uppercase tracking-wider text-blue-900 border-b border-blue-200 pb-2">O que a empresa deve + patrimônio</h4>
                     <div className="space-y-2 text-xs">
-                      <div className="flex justify-between">
-                        <span>• Contas a Pagar Fornecedores</span>
-                        <span className="font-bold">{formatBRL(dreData.custosProducaoCPV * 0.3)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>• Impostos a Recolher (DAS)</span>
-                        <span className="font-bold">{formatBRL(dreData.impostosDeducoes)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>• Patrimônio Líquido Acumulado</span>
-                        <span className="font-bold">{formatBRL(dreData.receitaBruta * 0.45 + dreData.custosProducaoCPV * 1.2 + 85000 - dreData.impostosDeducoes)}</span>
-                      </div>
-                      <div className="pt-3 border-t border-blue-200 flex justify-between font-extrabold text-blue-900 text-sm">
-                        <span>TOTAL PASSIVOS + PL:</span>
-                        <span>{formatBRL(dreData.receitaBruta * 0.45 + dreData.custosProducaoCPV * 1.5 + 85000)}</span>
-                      </div>
+                      <div className="flex justify-between"><span>• Contas a pagar (fornecedores e despesas)</span><span className="font-bold">{formatBRL(balanco.fornecedores)}</span></div>
+                      <div className="flex justify-between"><span>• Folhas de pagamento pendentes</span><span className="font-bold">{formatBRL(balanco.salarios)}</span></div>
+                      <div className="flex justify-between"><span>• Impostos estimados sobre as vendas (DAS)</span><span className="font-bold">{formatBRL(balanco.impostos)}</span></div>
+                      <div className="flex justify-between"><span>• Patrimônio (ativo – dívidas)</span><span className="font-bold">{formatBRL(balanco.patrimonio)}</span></div>
+                      <div className="pt-3 border-t border-blue-200 flex justify-between font-extrabold text-blue-900 text-sm"><span>TOTAL:</span><span>{formatBRL(balanco.passivo + balanco.patrimonio)}</span></div>
                     </div>
+                    <p className="text-[11px] text-gray-500">O imposto é uma estimativa (alíquota das configurações fiscais) e fica como dívida até você pagar o DAS.</p>
                   </div>
                 </div>
               </div>
@@ -1439,21 +1458,12 @@ export function AccountingView() {
               <div className="bg-gradient-to-r from-purple-900 via-indigo-900 to-gray-900 text-white rounded-3xl p-6 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
                 <div className="space-y-2 max-w-xl">
                   <div className="inline-flex items-center gap-2 bg-purple-500/20 text-purple-300 font-bold text-[10px] uppercase tracking-widest px-3 py-1 rounded-full border border-purple-500/30">
-                    <Shield size={12} /> Acesso Restrito Exclusivo
+                    <Shield size={12} /> Exportação
                   </div>
-                  <h3 className="text-xl font-extrabold">Portal da Contabilidade & Integração Externa</h3>
+                  <h3 className="text-xl font-extrabold">Envio para o contador</h3>
                   <p className="text-xs text-gray-300 leading-relaxed">
-                    Seu contador pode receber mensalmente um arquivo compilado contendo a DRE, o Livro Caixa e os XMLs transmitidos no padrão dos sistemas Domínio, Alterdata e Contmatic.
+                    Seu contador pode receber um arquivo CSV com todos os lançamentos (data, descrição, categoria, valor e contas). Use o botão <b>Exportar p/ Contador</b>, no topo da página.
                   </p>
-                </div>
-
-                <div className="shrink-0 flex flex-col sm:flex-row gap-3">
-                  <button
-                    onClick={handleExportCSV}
-                    className="bg-white text-gray-900 hover:bg-gray-100 px-5 py-3 rounded-2xl font-bold text-xs uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2"
-                  >
-                    <Download size={16} /> Baixar Pacote Mensal (.CSV)
-                  </button>
                 </div>
               </div>
             </div>
