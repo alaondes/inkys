@@ -52,7 +52,10 @@ interface Order {
   trackingCode?: string;
   items: OrderItem[];
   shippingInfo?: any;
+  /** Observações que o cliente vê (recibo e WhatsApp). */
   notes?: string;
+  /** Anotações só da equipe: nunca vão para o cliente. */
+  internalNotes?: string;
   subtotal?: number;
   discount?: number;
   shippingMode?: string;
@@ -125,6 +128,7 @@ export function Orders({ initialMode }: OrdersProps) {
   const [localStage, setLocalStage] = useState<ProductionStage>('Aguardando Arte');
   const [localTracking, setLocalTracking] = useState('');
   const [localNotes, setLocalNotes] = useState('');
+  const [localInternal, setLocalInternal] = useState('');
   const [localDelivery, setLocalDelivery] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [isSyncingAccounting, setIsSyncingAccounting] = useState(false);
@@ -136,6 +140,7 @@ export function Orders({ initialMode }: OrdersProps) {
       setLocalStage(selectedOrder.productionStage);
       setLocalTracking(selectedOrder.trackingCode || '');
       setLocalNotes(selectedOrder.notes || '');
+      setLocalInternal(selectedOrder.internalNotes || '');
       setLocalDelivery(selectedOrder.deliveryDate || '');
       setConfirmDelete(false);
     } else {
@@ -143,6 +148,7 @@ export function Orders({ initialMode }: OrdersProps) {
       setLocalStage('Aguardando Arte');
       setLocalTracking('');
       setLocalNotes('');
+      setLocalInternal('');
       setConfirmDelete(false);
     }
   }, [selectedOrder?.id]);
@@ -182,6 +188,7 @@ export function Orders({ initialMode }: OrdersProps) {
           items: data.items || [],
           shippingInfo: data.shippingInfo || null,
           notes: data.notes || '',
+          internalNotes: data.internalNotes || '',
           receipt: data.receipt || null,
           subtotal: data.subtotal,
           discount: data.discount,
@@ -359,7 +366,7 @@ export function Orders({ initialMode }: OrdersProps) {
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (closeAfter: boolean = true) => {
     if (!selectedOrder) return;
     setIsSaving(true);
     try {
@@ -373,6 +380,7 @@ export function Orders({ initialMode }: OrdersProps) {
         productionStage: localStage,
         trackingCode: localTracking,
         notes: localNotes,
+        internalNotes: localInternal,
         deliveryDate: localDelivery || '',
         updatedAt: new Date().toISOString()
       };
@@ -451,7 +459,12 @@ export function Orders({ initialMode }: OrdersProps) {
       if (nowPaid && !wasPaid) {
         toast.success('Recibo gerado e anexado ao pedido!');
       }
-      setSelectedOrder(null);
+      if (closeAfter) {
+        setSelectedOrder(null);
+      } else {
+        // Continua na tela: atualiza o pedido aberto para o próximo salvamento partir do estado novo.
+        setSelectedOrder(prev => prev ? ({ ...prev, ...updateData, paidAt }) as any : prev);
+      }
     } catch (error) {
       console.error('Error saving order:', error);
       toast.error('Erro ao salvar o pedido');
@@ -850,11 +863,11 @@ export function Orders({ initialMode }: OrdersProps) {
                     <span key={st} className={`h-2 flex-1 rounded-full transition-colors ${i <= Math.max(0, PRODUCTION_STAGES.indexOf(localStage as any)) ? 'bg-amber-400' : 'bg-slate-200'}`} />
                   ))}
                 </div>
-                <p className="text-xs font-bold text-slate-600 mt-1.5">{PRODUCTION_STAGE_LABELS[localStage] || localStage} · {selectedOrder.status}</p>
+                <p className="text-xs font-bold text-slate-600 mt-1.5">{PRODUCTION_STAGE_LABELS[localStage] || localStage}</p>
               </div>
             )}
             <div className="flex-1 overflow-y-auto space-y-6 pr-2 text-gray-900">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
                   <div className="flex items-center gap-2 mb-3">
                     <User className="text-gray-400" size={16} />
@@ -864,55 +877,57 @@ export function Orders({ initialMode }: OrdersProps) {
                   <div className="space-y-1">
                     <p className="text-xs text-gray-600"><span className="font-semibold text-gray-700">Email:</span> {selectedOrder.email || <span className="text-gray-400 italic">Não informado</span>}</p>
                     <p className="text-xs text-gray-600"><span className="font-semibold text-gray-700">Celular:</span> {selectedOrder.phone || <span className="text-gray-400 italic">Não informado</span>}</p>
+                    <p className="text-xs text-gray-600"><span className="font-semibold text-gray-700">Pedido feito em:</span> {selectedOrder.date}</p>
                   </div>
                 </div>
                 
-                <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Calendar className="text-gray-400" size={16} />
-                    <p className="text-[10px] uppercase font-bold text-gray-500 tracking-wider">Data do Pedido</p>
-                  </div>
-                  <p className="text-sm font-medium text-gray-900">{selectedOrder.date}</p>
-                </div>
               </div>
 
-              {selectedOrder.shippingInfo && (
-                <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm relative overflow-hidden">
-                  <div className="absolute top-0 left-0 w-1 h-full bg-[var(--color-primary)]"></div>
-                  <div className="flex items-center gap-2 mb-4">
-                    <MapPin className="text-[var(--color-primary)]" size={18} />
-                    <p className="text-xs uppercase font-bold text-gray-700 tracking-wider">Endereço de Entrega</p>
-                  </div>
-                  
-                  <div className="text-sm text-gray-700 space-y-1.5 pl-1">
-                    {selectedOrder.shippingInfo.street ? (
-                      <>
-                        <p className="font-medium text-gray-900 text-base">{selectedOrder.shippingInfo.street}, {selectedOrder.shippingInfo.number} {selectedOrder.shippingInfo.complement && <span className="text-gray-500 font-normal">- {selectedOrder.shippingInfo.complement}</span>}</p>
-                        <p>{selectedOrder.shippingInfo.neighborhood} - {selectedOrder.shippingInfo.city} / {selectedOrder.shippingInfo.state}</p>
-                        <p className="text-gray-500 pt-1">CEP: <span className="font-medium text-gray-700">{selectedOrder.shippingInfo.zipCode}</span></p>
-                      </>
-                    ) : (
-                      <p className="whitespace-pre-line leading-relaxed text-gray-800">{selectedOrder.shippingInfo.address}</p>
-                    )}
-                    
-                    <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {selectedOrder.shippingInfo.cpf && (
-                        <div>
-                          <p className="text-[10px] uppercase text-gray-400 font-bold mb-0.5">CPF / CNPJ</p>
-                          <p className="font-medium">{selectedOrder.shippingInfo.cpf}</p>
-                        </div>
-                      )}
-                      <div>
-                        <p className="text-[10px] uppercase text-gray-400 font-bold mb-0.5">Frete Selecionado</p>
-                        <p className="font-bold text-[var(--color-primary)]">
-                          {selectedOrder.shippingInfo.shippingType === 'sedex' ? 'Sedex' : 'PAC'} 
-                          <span className="text-gray-600 font-medium ml-1">({formatPrice(selectedOrder.shippingInfo.shippingCost || 0)})</span>
-                        </p>
+              {selectedOrder.shippingInfo && (() => {
+                const si = selectedOrder.shippingInfo || {};
+                const mode = selectedOrder.shippingMode || si.mode || si.shippingMode || '';
+                const isPickup = mode === 'retirada';
+                const isFree = mode === 'gratis';
+                const hasAddress = !!(si.street || si.address);
+                // O valor do frete fica no resumo abaixo; aqui só o tipo de envio, quando há frete pago.
+                const freteLabel = isPickup || isFree ? null : (si.shippingType === 'sedex' ? 'Sedex' : si.shippingType ? 'PAC' : 'Frete');
+                return (
+                  <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm relative overflow-hidden">
+                    <div className="absolute top-0 left-0 w-1 h-full bg-[var(--color-primary)]"></div>
+                    <div className="flex items-center gap-2 mb-3">
+                      <MapPin className="text-[var(--color-primary)]" size={18} />
+                      <p className="text-xs uppercase font-bold text-gray-700 tracking-wider">{isPickup ? 'Retirada' : 'Entrega'}</p>
+                    </div>
+                    <div className="text-sm text-gray-700 space-y-1.5 pl-1">
+                      {si.street ? (
+                        <>
+                          <p className="font-medium text-gray-900 text-base">{si.street}, {si.number}{si.complement ? ' - ' + si.complement : ''}</p>
+                          <p>{si.neighborhood} - {si.city} / {si.state}</p>
+                          <p className="text-gray-500 pt-1">CEP: <span className="font-medium text-gray-700">{si.zipCode}</span></p>
+                        </>
+                      ) : si.address ? (
+                        <p className="whitespace-pre-line leading-relaxed text-gray-800">{si.address}</p>
+                      ) : !isPickup ? (
+                        <p className="text-gray-400 italic">Endereço não informado</p>
+                      ) : null}
+                      <div className={((hasAddress || si.cpf) && (si.cpf || freteLabel) ? 'mt-3 pt-3 border-t border-gray-100 ' : '') + 'grid grid-cols-1 sm:grid-cols-2 gap-3'}>
+                        {si.cpf && (
+                          <div>
+                            <p className="text-[10px] uppercase text-gray-400 font-bold mb-0.5">CPF / CNPJ</p>
+                            <p className="font-medium">{si.cpf}</p>
+                          </div>
+                        )}
+                        {freteLabel && (
+                          <div>
+                            <p className="text-[10px] uppercase text-gray-400 font-bold mb-0.5">Envio</p>
+                            <p className="font-bold text-[var(--color-primary)]">{freteLabel}</p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               <div className="space-y-3 border-t border-gray-100 pt-4">
                 <p className="text-[10px] uppercase font-bold text-gray-500">Itens do Pedido</p>
@@ -994,10 +1009,28 @@ export function Orders({ initialMode }: OrdersProps) {
                     )}
                   </div>
                 ))}
+                <div className="pt-2 space-y-1 text-sm text-gray-600">
+                  {selectedOrder.subtotal != null && Math.abs(selectedOrder.subtotal - selectedOrder.total) > 0.005 && (
+                    <div className="flex justify-between"><span>Subtotal</span><span>{formatPrice(selectedOrder.subtotal)}</span></div>
+                  )}
+                  {(selectedOrder.discount || 0) > 0 && (
+                    <div className="flex justify-between text-emerald-700"><span>Desconto</span><span>- {formatPrice(selectedOrder.discount || 0)}</span></div>
+                  )}
+                  {(selectedOrder.shippingMode || selectedOrder.shippingInfo?.mode) && (selectedOrder.shippingMode || selectedOrder.shippingInfo?.mode) !== 'retirada' && (
+                    <div className="flex justify-between"><span>Frete</span><span>{(selectedOrder.shippingMode || selectedOrder.shippingInfo?.mode) === 'gratis' ? 'Grátis' : formatPrice(Number(selectedOrder.shippingCost ?? selectedOrder.shippingInfo?.shippingCost ?? selectedOrder.shippingInfo?.cost ?? 0))}</span></div>
+                  )}
+                </div>
                 <div className="flex justify-between items-center pt-2 font-bold text-lg">
                   <span className="text-gray-900">Total</span>
                   <span className="text-[var(--color-primary)]">{formatPrice(selectedOrder.total)}</span>
                 </div>
+                {(selectedOrder.paymentMethod || selectedOrder.paidAt) && (
+                  <p className="text-xs text-gray-500 pt-1">
+                    {selectedOrder.paymentMethod ? 'Forma de pagamento: ' + selectedOrder.paymentMethod : ''}
+                    {selectedOrder.paymentMethod && selectedOrder.paidAt ? ' · ' : ''}
+                    {selectedOrder.paidAt ? 'Pago em ' + new Date(selectedOrder.paidAt).toLocaleDateString('pt-BR') : ''}
+                  </p>
+                )}
               </div>
 
               {(selectedOrder.receipt || localStatus === 'Pago' || localStatus === 'Enviado' || localStatus === 'Orçamento') ? (
@@ -1012,8 +1045,8 @@ export function Orders({ initialMode }: OrdersProps) {
                         {localStatus === 'Orçamento'
                           ? 'Pronto para visualizar ou enviar via WhatsApp'
                           : selectedOrder.receipt 
-                            ? `Armazenado neste pedido em ${selectedOrder.receipt.date}` 
-                            : 'Pronto para visualizar (será salvo automaticamente ao salvar o pedido como "Enviado")'}
+                            ? `Recibo gerado em ${selectedOrder.receipt.date}` 
+                            : 'Será gerado ao salvar o pedido como Pago ou Enviado'}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -1077,7 +1110,7 @@ export function Orders({ initialMode }: OrdersProps) {
                 
                 <div className="flex flex-col sm:flex-row gap-4">
                   <div className="space-y-1 flex-1">
-                    <label className="text-[10px] uppercase font-bold text-gray-500">Pagamento</label>
+                    <label className="text-[10px] uppercase font-bold text-gray-500">Situação do pedido</label>
                     <div className="flex flex-wrap gap-2">
                       {(['Pendente', 'Pago', 'Enviado', 'Cancelado', 'Orçamento'] as OrderStatus[]).map(status => (
                         <button
@@ -1095,8 +1128,8 @@ export function Orders({ initialMode }: OrdersProps) {
                     </div>
                   </div>
 
-                  <div className="space-y-1 flex-1">
-                    <label className="text-[10px] uppercase font-bold text-gray-500">Código de Rastreio</label>
+                  <div className={`space-y-1 flex-1 ${(selectedOrder.shippingMode || selectedOrder.shippingInfo?.mode) === 'retirada' ? 'hidden' : ''}`}>
+                    <label className="text-[10px] uppercase font-bold text-gray-500">Código de Rastreio (Correios)</label>
                     <div className="flex gap-2">
                       <input 
                         type="text" 
@@ -1143,10 +1176,21 @@ export function Orders({ initialMode }: OrdersProps) {
                 </div>
 
                 <div className="space-y-1 pt-2">
-                  <label className="text-[10px] uppercase font-bold text-gray-500">Anotações Internas (Visível apenas para você)</label>
-                  <textarea 
+                  <label className="text-[10px] uppercase font-bold text-gray-500">Observações para o cliente</label>
+                  <textarea
                     value={localNotes}
                     onChange={(e) => setLocalNotes(e.target.value)}
+                    placeholder="Aparece no recibo e na mensagem de WhatsApp. Ex: prazo de entrega, instruções de retirada..."
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none resize-y min-h-[64px] text-gray-800"
+                  />
+                  <p className="text-[11px] text-gray-400">O cliente vê este texto.</p>
+                </div>
+
+                <div className="space-y-1 pt-2">
+                  <label className="text-[10px] uppercase font-bold text-gray-500">Anotações internas (só a equipe vê)</label>
+                  <textarea 
+                    value={localInternal}
+                    onChange={(e) => setLocalInternal(e.target.value)}
                     placeholder="Ex: Cliente pediu para embalar para presente..."
                     className="w-full bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm focus:border-yellow-400 outline-none resize-y min-h-[80px] text-gray-800 placeholder-yellow-600/50"
                   />
@@ -1155,6 +1199,9 @@ export function Orders({ initialMode }: OrdersProps) {
 
             </div>
 
+            {!selectedOrder.closedAt && selectedOrder.status !== 'Orçamento' && selectedOrder.status !== 'Pendente' && !canClose(selectedOrder) && (
+              <p className="text-[11px] text-gray-400 pt-3 shrink-0">Para encerrar: o pedido precisa estar Pago ou Enviado e na etapa "Entregue" (salve antes), ou estar Cancelado.</p>
+            )}
             {/* Footer with Save/Cancel Buttons */}
             <div className="flex justify-between items-center gap-3 pt-4 border-t border-gray-100 shrink-0 mt-4">
               <div className="flex gap-2">
@@ -1224,10 +1271,17 @@ export function Orders({ initialMode }: OrdersProps) {
                   className="px-4 py-2 text-sm font-bold uppercase tracking-wider text-gray-500 hover:text-gray-900 transition-colors"
                   disabled={isSaving}
                 >
-                  Cancelar
+                  Fechar
                 </button>
                 <button
-                  onClick={handleSave}
+                  onClick={() => handleSave(false)}
+                  disabled={isSaving}
+                  className="px-4 py-2 text-sm font-bold uppercase tracking-wider border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 transition-all disabled:opacity-50"
+                >
+                  Salvar
+                </button>
+                <button
+                  onClick={() => handleSave(true)}
                   disabled={isSaving}
                   className="px-6 py-2 text-sm font-bold uppercase tracking-wider bg-gray-950 text-white rounded-xl hover:bg-gray-800 transition-all flex items-center gap-2 disabled:opacity-50"
                 >

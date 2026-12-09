@@ -21,7 +21,7 @@ export const PRODUCTION_STAGE_LABELS: Record<ProductionStage, string> = {
   'Em Produção': 'Na Impressora / Produção',
   'Acabamento': 'Acabamento & Embalagem',
   'Pronto': 'Pronto p/ Retirada / Envio',
-  'Entregue': 'Entregue / Enviado',
+  'Entregue': 'Entregue ao cliente',
 };
 
 // Old values the Kanban used to write into `status`.
