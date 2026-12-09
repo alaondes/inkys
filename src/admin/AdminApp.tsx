@@ -117,6 +117,9 @@ export function AdminApp() {
               products: true,
               customProducts: true,
               orders: true,
+              agenda: true,
+              quotes: true,
+              production: true,
               pos: true,
               avulsos: true,
               customers: true,
@@ -138,6 +141,9 @@ export function AdminApp() {
                 products: false,
                 customProducts: false,
                 orders: true,
+                agenda: false,
+                quotes: false,
+                production: false,
                 pos: true,
                 avulsos: false,
                 customers: false,
@@ -261,8 +267,8 @@ export function AdminApp() {
       activeBorder: 'border-blue-600',
       items: [
         { path: '/admin/pos', icon: Calculator, label: getLabel('/admin/pos', 'Novo Pedido / PDV'), permission: 'pos', badge: 'Rápido' },
-        { path: '/admin/agenda', icon: CalendarDays, label: getLabel('/admin/agenda', 'Agenda'), permission: 'orders' },
-        { path: '/admin/quotes', icon: FileText, label: getLabel('/admin/quotes', 'Orçamentos & Cotações'), permission: 'orders' },
+        { path: '/admin/agenda', icon: CalendarDays, label: getLabel('/admin/agenda', 'Agenda'), permission: 'agenda' },
+        { path: '/admin/quotes', icon: FileText, label: getLabel('/admin/quotes', 'Orçamentos & Cotações'), permission: 'quotes' },
         { path: '/admin/orders', icon: ShoppingBag, label: getLabel('/admin/orders', 'Pedidos Ativos'), permission: 'orders', badgeCount: pendingCount },
         { path: '/admin/coupons', icon: Ticket, label: getLabel('/admin/coupons', 'Cupons de Desconto'), permission: 'coupons' },
       ]
@@ -274,7 +280,7 @@ export function AdminApp() {
       color: 'text-amber-600 bg-amber-50 border-amber-200',
       activeBorder: 'border-amber-600',
       items: [
-        { path: '/admin/production', icon: Layers, label: getLabel('/admin/production', 'Fila de Impressão (Kanban)'), permission: 'orders' },
+        { path: '/admin/production', icon: Layers, label: getLabel('/admin/production', 'Fila de Impressão (Kanban)'), permission: 'production' },
         { path: '/admin/products', icon: Package, label: getLabel('/admin/products', 'Produtos & Catálogo'), permission: 'products' },
                 { path: '/admin/avulsos', icon: Layers, label: getLabel('/admin/avulsos', `Atendimento & ${settings?.posCustomItemLabel || 'Personalizáveis'}`), permission: 'avulsos' },
         { path: '/admin/kits', icon: Boxes, label: getLabel('/admin/kits', 'Kits e Combos'), permission: 'products' },
@@ -395,7 +401,7 @@ export function AdminApp() {
   const TAB_CANDIDATES = [
     { path: '/admin', label: 'Início', icon: Home, permission: 'overview' },
     { path: '/admin/orders', label: 'Pedidos', icon: ShoppingBag, permission: 'orders', badge: pendingCount },
-    { path: '/admin/production', label: 'Produção', icon: Printer, permission: 'orders' },
+    { path: '/admin/production', label: 'Produção', icon: Printer, permission: 'production' },
     { path: '/admin/pos', label: 'Vender', icon: Calculator, permission: 'pos' },
     { path: '/admin/products', label: 'Produtos', icon: Package, permission: 'products' },
   ];
@@ -590,14 +596,14 @@ export function AdminApp() {
               <Route path="/products" element={userPermissions?.products ? <Products /> : <AccessDenied />} />
               <Route path="/custom-products" element={userPermissions?.customProducts ? <CustomProductsAdmin /> : <AccessDenied />} />
               <Route path="/orders" element={userPermissions?.orders ? <Orders initialMode="table" /> : <AccessDenied />} />
-              <Route path="/production" element={userPermissions?.orders ? <Orders initialMode="kanban" /> : <AccessDenied />} />
-              <Route path="/quotes" element={userPermissions?.orders ? <Quotes /> : <AccessDenied />} />
+              <Route path="/production" element={userPermissions?.production ? <Orders initialMode="kanban" /> : <AccessDenied />} />
+              <Route path="/quotes" element={userPermissions?.quotes ? <Quotes /> : <AccessDenied />} />
               <Route path="/pos" element={userPermissions?.pos ? <Pos /> : <AccessDenied />} />
               <Route path="/avulsos" element={userPermissions?.avulsos ? <Avulsos /> : <AccessDenied />} />
               <Route path="/customers" element={userPermissions?.customers ? <Customers /> : <AccessDenied />} />
               <Route path="/coupons" element={userPermissions?.coupons ? <Coupons /> : <AccessDenied />} />
               <Route path="/financial" element={userPermissions?.financial ? <Financial /> : <AccessDenied />} />
-              <Route path="/agenda" element={userPermissions?.orders ? <Agenda permissions={userPermissions} /> : <AccessDenied />} />
+              <Route path="/agenda" element={userPermissions?.agenda ? <Agenda permissions={userPermissions} /> : <AccessDenied />} />
               <Route path="/kits" element={userPermissions?.products ? <Kits /> : <AccessDenied />} />
               <Route path="/materials" element={userPermissions?.products ? <Materials mode="materiais" /> : <AccessDenied />} />
               <Route path="/stock" element={userPermissions?.products ? <Materials mode="estoque" /> : <AccessDenied />} />

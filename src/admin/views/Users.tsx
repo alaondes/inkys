@@ -12,6 +12,9 @@ export interface UserPermissions {
   products: boolean;
   customProducts: boolean;
   orders: boolean;
+  agenda: boolean;
+  quotes: boolean;
+  production: boolean;
   pos: boolean;
   avulsos: boolean;
   customers: boolean;
@@ -37,7 +40,10 @@ const defaultPermissions: UserPermissions = {
   overview: false,
   products: false,
   customProducts: false,
-  orders: true, // Orders and POS/Quote default true for sellers
+  orders: true, // Orders and POS default true for sellers
+  agenda: false,
+  quotes: false,
+  production: false,
   pos: true,
   avulsos: false,
   customers: false,
@@ -55,6 +61,9 @@ const adminPermissions: UserPermissions = {
   products: true,
   customProducts: true,
   orders: true,
+  agenda: true,
+  quotes: true,
+  production: true,
   pos: true,
   avulsos: true,
   customers: true,
@@ -302,6 +311,9 @@ export function UsersView() {
                               products: 'Produtos',
                               customProducts: 'Personalizados',
                               orders: 'Pedidos',
+                              agenda: 'Agenda',
+                              quotes: 'Orçamentos',
+                              production: 'Produção',
                               pos: 'PDV',
                               avulsos: 'Avulsos',
                               customers: 'Clientes',
@@ -491,6 +503,9 @@ export function UsersView() {
                     { key: 'products', label: 'Produtos', desc: 'Cadastrar, editar ou excluir produtos de catálogo.' },
                     { key: 'customProducts', label: 'Personalizados', desc: 'Gerenciar moldes e opções de personalizados.' },
                     { key: 'orders', label: 'Pedidos', desc: 'Visualizar, atualizar status e imprimir pedidos.' },
+                    { key: 'agenda', label: 'Agenda', desc: 'Ver e criar tarefas e entregas na agenda.' },
+                    { key: 'quotes', label: 'Orçamentos & Cotações', desc: 'Ver a lista de orçamentos já feitos.' },
+                    { key: 'production', label: 'Fila de Impressão (Produção)', desc: 'Acompanhar o quadro de produção dos pedidos.' },
                     { key: 'pos', label: 'Novo Orçamento / Venda (PDV)', desc: 'Registrar novas vendas presenciais e orçamentos.' },
                     { key: 'avulsos', label: 'Avulsos', desc: 'Gerenciar itens avulsos de venda.' },
                     { key: 'customers', label: 'Clientes', desc: 'Visualizar estatísticas de clientes e excluir cadastros.' },
