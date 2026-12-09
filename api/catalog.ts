@@ -98,7 +98,12 @@ export default async function handler(req: any, res: any) {
 
     // s-maxage: Vercel's edge serves the same answer for CACHE_SECONDS.
     // stale-while-revalidate: after that it still answers instantly while fetching a fresh copy.
-    res.setHeader('Cache-Control', `public, max-age=60, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=86400`);
+    // Do Supabase (sem limite de leituras) o cache é curto, para o preço editado no painel aparecer logo.
+    // Do Firestore (cota diária limitada) continua longo, para não gastar leituras.
+    const cache = source === 'supabase'
+      ? 'public, max-age=0, s-maxage=20, stale-while-revalidate=40'
+      : `public, max-age=60, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=86400`;
+    res.setHeader('Cache-Control', cache);
     res.status(200).json({ products, settings, source, ...(source === 'firestore' && fallbackReason ? { fallbackReason } : {}), generatedAt: new Date().toISOString() });
   } catch (err: any) {
     console.error('catalog error', err);
