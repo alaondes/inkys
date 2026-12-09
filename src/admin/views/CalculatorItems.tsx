@@ -113,6 +113,7 @@ export function CalculatorItems() {
                   <div><p className={label}>{m.unit === 'unidade' ? 'Preço da unidade (R$)' : 'Preço por m² (R$)'}</p>
                     <input type="number" min={0} step="0.01" className={inputCls} value={m.pricePerM2 || ''} onChange={e => upM(i, { pricePerM2: e.target.value as any })} /></div>
                   <div className="flex items-end justify-end gap-1">
+                    <button title="Salvar alterações" disabled={!dirty || saving} onClick={save} className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-black transition-colors ${dirty ? 'bg-emerald-500 text-white hover:bg-emerald-600' : 'bg-slate-100 text-slate-400'}`}><Save size={16} /> Salvar</button>
                     <button title="Subir" className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200" onClick={() => { setDm(l => move(l, i, -1)); setDirty(true); }}><ArrowUp size={16} /></button>
                     <button title="Descer" className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200" onClick={() => { setDm(l => move(l, i, 1)); setDirty(true); }}><ArrowDown size={16} /></button>
                     <button title="Excluir" className="p-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100" onClick={async () => { if (await confirmDialog(`Excluir "${m.name || 'este material'}"?`)) { setDm(l => l.filter((_, k) => k !== i)); setDirty(true); } }}><Trash2 size={16} /></button>
@@ -139,7 +140,8 @@ export function CalculatorItems() {
                 <div><p className={label}>Preço (R$)</p>
                   <input type="number" min={0} step="0.01" disabled={f.type === 'free'} className={inputCls + ' disabled:opacity-40'} value={f.type === 'free' ? 0 : f.price || ''} onChange={e => upF(i, { price: e.target.value as any })} /></div>
                 <div className="col-span-2 sm:col-span-1 flex justify-end gap-1">
-                  <button title="Subir" className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200" onClick={() => { setDf(l => move(l, i, -1)); setDirty(true); }}><ArrowUp size={16} /></button>
+                  <button title="Salvar alterações" disabled={!dirty || saving} onClick={save} className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-black transition-colors ${dirty ? 'bg-emerald-500 text-white hover:bg-emerald-600' : 'bg-slate-100 text-slate-400'}`}><Save size={16} /> Salvar</button>
+                    <button title="Subir" className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200" onClick={() => { setDf(l => move(l, i, -1)); setDirty(true); }}><ArrowUp size={16} /></button>
                   <button title="Descer" className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200" onClick={() => { setDf(l => move(l, i, 1)); setDirty(true); }}><ArrowDown size={16} /></button>
                   <button title="Excluir" className="p-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100" onClick={() => { setDf(l => l.filter((_, k) => k !== i)); setDirty(true); }}><Trash2 size={16} /></button>
                 </div>
