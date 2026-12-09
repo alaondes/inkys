@@ -44,7 +44,11 @@ export async function moveOrderStock(order: any, products: any[], sign: 1 | -1):
     const ref = doc(db, 'materials', materialId);
     const snap = await getDoc(ref);
     if (!snap.exists()) continue;
-    await updateDoc(ref, { stock: increment(sign * qty), lastMovementAt: new Date().toISOString() });
+    const at = new Date().toISOString();
+    const before = Number(snap.data()?.stock) || 0;
+    const entry = { at, type: 'pedido', qty, delta: sign * qty, balance: before + sign * qty, reason: (sign === -1 ? 'Baixa do pedido ' : 'Devolução do pedido ') + order.id, by: '' };
+    const movements = [...((snap.data()?.movements as any[]) || []), entry].slice(-60);
+    await updateDoc(ref, { stock: increment(sign * qty), lastMovementAt: at, movements });
     n++;
   }
   if (n > 0) await updateDoc(doc(db, 'orders', order.id), { stockDeducted: sign === -1 });

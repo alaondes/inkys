@@ -73,7 +73,7 @@ export function AlertsBell() {
     { n: late, icon: Clock, tone: 'text-red-600 bg-red-50', text: `${late} entrega(s) atrasada(s)`, to: '/admin/orders' },
     { n: dueToday, icon: PackageCheck, tone: 'text-amber-600 bg-amber-50', text: `${dueToday} entrega(s) para hoje`, to: '/admin/orders' },
     { n: waitingPay, icon: ClipboardList, tone: 'text-blue-600 bg-blue-50', text: `${waitingPay} pedido(s) aguardando pagamento`, to: '/admin/orders' },
-    { n: lowStock, icon: Boxes, tone: 'text-amber-600 bg-amber-50', text: `${lowStock} material(is) precisando de compra`, to: '/admin/stock' },
+    { n: lowStock, icon: Boxes, tone: 'text-amber-600 bg-amber-50', text: `${lowStock} material(is) precisando de compra`, to: '/admin/materials' },
     { n: overduePay, icon: Wallet, tone: 'text-red-600 bg-red-50', text: `${overduePay} conta(s) a pagar vencida(s)`, to: '/admin/cash' },
   ].filter(i => i.n > 0);
   const total = items.reduce((s, i) => s + i.n, 0);

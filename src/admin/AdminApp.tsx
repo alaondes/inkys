@@ -284,8 +284,7 @@ export function AdminApp() {
         { path: '/admin/products', icon: Package, label: getLabel('/admin/products', 'Produtos & Catálogo'), permission: 'products' },
                 { path: '/admin/avulsos', icon: Layers, label: getLabel('/admin/avulsos', `Atendimento & ${settings?.posCustomItemLabel || 'Personalizáveis'}`), permission: 'avulsos' },
         { path: '/admin/kits', icon: Boxes, label: getLabel('/admin/kits', 'Kits e Combos'), permission: 'products' },
-        { path: '/admin/materials', icon: Package, label: getLabel('/admin/materials', 'Materiais'), permission: 'products' },
-        { path: '/admin/stock', icon: Layers, label: getLabel('/admin/stock', 'Estoque'), permission: 'products' },
+        { path: '/admin/materials', icon: Package, label: getLabel('/admin/materials', 'Materiais & Estoque'), permission: 'products' },
         { path: '/admin/suppliers', icon: Truck, label: getLabel('/admin/suppliers', 'Fornecedores'), permission: 'products' },
         { path: '/admin/custom-products', icon: Sparkles, label: getLabel('/admin/custom-products', 'Personalizados & Brindes'), permission: 'customProducts' },
       ]
@@ -605,8 +604,8 @@ export function AdminApp() {
               <Route path="/financial" element={userPermissions?.financial ? <Financial /> : <AccessDenied />} />
               <Route path="/agenda" element={userPermissions?.agenda ? <Agenda permissions={userPermissions} /> : <AccessDenied />} />
               <Route path="/kits" element={userPermissions?.products ? <Kits /> : <AccessDenied />} />
-              <Route path="/materials" element={userPermissions?.products ? <Materials mode="materiais" /> : <AccessDenied />} />
-              <Route path="/stock" element={userPermissions?.products ? <Materials mode="estoque" /> : <AccessDenied />} />
+              <Route path="/materials" element={userPermissions?.products ? <Materials /> : <AccessDenied />} />
+              <Route path="/stock" element={userPermissions?.products ? <Materials /> : <AccessDenied />} />
               <Route path="/suppliers" element={userPermissions?.products ? <Suppliers /> : <AccessDenied />} />
               <Route path="/calculators" element={userPermissions?.products ? <Calculators /> : <AccessDenied />} />
               <Route path="/help" element={<HelpView />} />
