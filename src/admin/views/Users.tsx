@@ -1,6 +1,6 @@
 import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState, useEffect } from 'react';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from '../../lib/db';
+import { collection, onSnapshot, doc, setDoc, addDoc, updateDoc, getDocs, deleteDoc, serverTimestamp } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
 import { sendPasswordResetEmail } from '../../lib/auth';
 import { db, auth } from '../../lib/banco';
@@ -156,6 +156,28 @@ export function UsersView() {
     }
   };
 
+  // Todo vendedor precisa de uma ficha no RH ligada ao e-mail dele: é ela que calcula a comissão e alimenta a "Minha área".
+  const garantirFichaNoRH = async (nome: string, mail: string) => {
+    try {
+      const norm = (v: string) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+      const snap = await getDocs(collection(db, 'hr_employees'));
+      const todos = snap.docs.map((d: any) => ({ id: d.id, ...d.data() })) as any[];
+      if (todos.some(x => String(x.email || '').trim().toLowerCase() === mail)) return;
+      const primeiro = norm(nome).split(' ')[0];
+      const semEmail = todos.filter(x => !String(x.email || '').trim() && norm(x.name).split(' ')[0] === primeiro);
+      if (semEmail.length === 1) {
+        await updateDoc(doc(db, 'hr_employees', semEmail[0].id), { email: mail });
+        toast.success('Ficha de ' + semEmail[0].name + ' no RH ligada a este e-mail. A comissão já conta automaticamente.');
+        return;
+      }
+      await addDoc(collection(db, 'hr_employees'), {
+        name: nome, cpf: '', phone: '', email: mail, roleTitle: 'Vendedor', department: 'Vendas', contractType: 'CLT',
+        admissionDate: new Date().toLocaleDateString('en-CA'), status: 'Ativo', baseSalary: 0, commissionPct: 0, createdAt: serverTimestamp()
+      });
+      toast.success('Ficha criada no RH. Defina o % de comissão em RH → Equipe para ela contar.', { duration: 6000 });
+    } catch (e) { console.warn('Não foi possível ligar o vendedor ao RH:', e); }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim()) {
@@ -206,10 +228,12 @@ export function UsersView() {
           createdAt: serverTimestamp()
         });
         toast.success("Usuário/Vendedor cadastrado com sucesso!");
+        if (role === 'vendedor') await garantirFichaNoRH(name.trim(), lowerEmail);
       } else {
         // Edit
         await setDoc(userDocRef, userData, { merge: true });
         toast.success("Usuário atualizado com sucesso!");
+        if (role === 'vendedor') await garantirFichaNoRH(name.trim(), lowerEmail);
       }
       setIsModalOpen(false);
     } catch (err: any) {
