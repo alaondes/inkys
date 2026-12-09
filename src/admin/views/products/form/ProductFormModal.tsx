@@ -37,6 +37,8 @@ const normalizePrices = (price: number, compareAt: number | undefined) => {
 interface ProductFormModalProps {
   /** Product being edited, or null to create one. */
   editingProduct: Product | null;
+  /** Product to copy into a brand-new one. */
+  duplicateFrom?: Product | null;
   /** Category preselected for a new product. */
   initialCategory: string;
   localProducts: Product[];
@@ -44,7 +46,7 @@ interface ProductFormModalProps {
   onClose: () => void;
 }
 
-export function ProductFormModal({ editingProduct, initialCategory, localProducts, setLocalProducts, onClose }: ProductFormModalProps) {
+export function ProductFormModal({ editingProduct, duplicateFrom, initialCategory, localProducts, setLocalProducts, onClose }: ProductFormModalProps) {
   const { setProducts, addProduct, updateProduct } = useProducts();
   const { settings, updateSettings } = useSettings();
   // Filled once, when the modal opens. Settings updates arriving while it is open
@@ -57,6 +59,16 @@ export function ProductFormModal({ editingProduct, initialCategory, localProduct
         selectedPackagingId: pkgId,
         colors: editingProduct.colors ? [...editingProduct.colors] : []
       };
+    }
+    if (duplicateFrom) {
+      const { id: _id, order: _order, ...rest } = duplicateFrom as any;
+      return {
+        ...rest,
+        name: `${duplicateFrom.name} (cópia)`,
+        sku: generateNextSku(duplicateFrom.category || '', settings, localProducts),
+        selectedPackagingId: rest.selectedPackagingId || (duplicateFrom.packagingCost === 0 ? 'none' : 'default'),
+        colors: duplicateFrom.colors ? [...duplicateFrom.colors] : []
+      } as ProductFormData;
     }
     return {
       ...EMPTY_PRODUCT,
@@ -147,7 +159,7 @@ export function ProductFormModal({ editingProduct, initialCategory, localProduct
     <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4">
       <div className="bg-white w-full max-w-xl rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 relative border border-gray-200 shadow-xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col">
         <div className="flex justify-between items-center mb-6 shrink-0 pb-2 border-b border-gray-100">
-          <h3 className="text-xl font-bold uppercase tracking-wider text-gray-900">{editingProduct ? 'Editar Produto' : 'Novo Produto'}</h3>
+          <h3 className="text-xl font-bold uppercase tracking-wider text-gray-900">{editingProduct ? 'Editar Produto' : duplicateFrom ? 'Duplicar Produto' : 'Novo Produto'}</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-900"><X size={24} /></button>
         </div>
 

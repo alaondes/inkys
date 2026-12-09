@@ -185,6 +185,11 @@ export function Avulsos() {
       return;
     }
     
+    if (!(Number(formData.price) > 0)) {
+      toast.error('Informe o preço de venda (maior que R$ 0,00) para o item aparecer no PDV com valor correto.');
+      return;
+    }
+
     const finalData = { ...formData, image: formData.image ? convertGoogleDriveUrl(formData.image) : '' };
 
     try {
@@ -326,6 +331,7 @@ export function Avulsos() {
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=2070&auto=format&fit=crop' }}
                       />
+                      {!(avulso.price > 0) && <span className="absolute bottom-2 left-2 bg-rose-600 text-white px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">Sem preço</span>}
                       {avulso.category && (
                         <span className="absolute top-2 left-2 bg-slate-900/80 backdrop-blur-sm text-white px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase">
                           {avulso.category}
@@ -576,29 +582,38 @@ export function Avulsos() {
                   })()}
 
                   <div className="space-y-1 col-span-2 sm:col-span-1">
+                    <label className="text-[10px] uppercase font-bold text-gray-500">Quantidade em Estoque</label>
+                    <input type="number" min="0" value={formData.stock !== undefined ? formData.stock : ''} onChange={e => setFormData({...formData, stock: e.target.value ? parseInt(e.target.value) : undefined})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" placeholder="Sem limite (ilimitado)" />
+                  </div>
+
+                  <div className="col-span-2">
+                    <details className="rounded-xl border border-gray-200 bg-gray-50/60 p-3">
+                      <summary className="text-xs font-bold text-gray-600 cursor-pointer select-none">Opções da loja online (avançado)</summary>
+                      <p className="text-[11px] text-gray-400 mt-1">Só são usadas se este item também for exibido na loja. No PDV e nos orçamentos, não influenciam.</p>
+                      <div className="grid grid-cols-2 gap-4 mt-3">
+                  <div className="space-y-1 col-span-2 sm:col-span-1">
                     <label className="text-[10px] uppercase font-bold text-gray-500">Desconto Pix (%)</label>
                     <input type="number" min="0" max="100" value={formData.pixDiscount !== undefined ? formData.pixDiscount : ''} onChange={e => setFormData({...formData, pixDiscount: e.target.value ? parseInt(e.target.value) : undefined})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" placeholder="Ex: 10" />
                   </div>
-                  
                   <div className="space-y-1 col-span-2 sm:col-span-1">
                     <label className="text-[10px] uppercase font-bold text-gray-500">Qtd. Parcelas (sem juros)</label>
                     <input type="number" min="1" max="12" value={formData.installments !== undefined ? formData.installments : ''} onChange={e => setFormData({...formData, installments: e.target.value ? parseInt(e.target.value) : undefined})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" placeholder="Ex: 2" />
                   </div>
-
-                  <div className="space-y-1 col-span-2 sm:col-span-1">
-                    <label className="text-[10px] uppercase font-bold text-gray-500">Quantidade em Estoque</label>
-                    <input type="number" min="0" value={formData.stock !== undefined ? formData.stock : ''} onChange={e => setFormData({...formData, stock: e.target.value ? parseInt(e.target.value) : undefined})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" placeholder="Sem limite (ilimitado)" />
-                  </div>
-                  
                   <div className="space-y-1 col-span-2 sm:col-span-1">
                     <label className="text-[10px] uppercase font-bold text-gray-500">Avaliação (Estrelas)</label>
                     <input type="number" min="1" max="5" step="0.1" value={formData.rating !== undefined ? formData.rating : ''} onChange={e => setFormData({...formData, rating: e.target.value ? parseFloat(e.target.value) : undefined})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" placeholder="Ex: 5" />
                   </div>
-                  
                   <div className="space-y-1 col-span-2 sm:col-span-1">
                     <label className="text-[10px] uppercase font-bold text-gray-500">Qtd. Avaliações</label>
                     <input type="number" min="0" value={formData.reviews !== undefined ? formData.reviews : ''} onChange={e => setFormData({...formData, reviews: e.target.value ? parseInt(e.target.value) : undefined})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" placeholder="Ex: 15" />
                   </div>
+                      </div>
+                    </details>
+                  </div>
+                  
+
+                  
+                  
                   
                   <div className="col-span-2 bg-gray-50 border border-gray-200 rounded-xl p-4 flex items-center justify-between">
                     <div>

@@ -1,4 +1,4 @@
-import { Edit2, Trash2, PieChart, RefreshCw, Eye, EyeOff } from 'lucide-react';
+import { Edit2, Trash2, PieChart, RefreshCw, Eye, EyeOff, Copy } from 'lucide-react';
 import { formatPrice, Product } from '../../../data/products';
 import { useSettings } from '../../../context/SettingsContext';
 import { calculateActualProductProfitability } from '../../../lib/pricingUtils';
@@ -10,6 +10,9 @@ export interface ProductListActions {
   onShowProfit: (product: Product) => void;
   onRecalculatePrice: (product: Product) => void;
   onToggleHidden: (product: Product) => void;
+  onDuplicate: (product: Product) => void;
+  selectedIds: Set<string>;
+  onToggleSelect: (id: string) => void;
   confirmDeleteId: string | null;
   onAskDelete: (id: string) => void;
   onConfirmDelete: (id: string) => void;
@@ -90,7 +93,7 @@ export function ProductMobileList({ products, onEdit, onShowProfit, onToggleHidd
 }
 
 /** Desktop: clean cards grid. */
-export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice, onToggleHidden, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
+export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice, onToggleHidden, onDuplicate, selectedIds, onToggleSelect, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
   const profitOf = useProfitability();
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -109,6 +112,9 @@ export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice
                 <span className="absolute top-2 left-2 bg-slate-900/80 backdrop-blur-sm text-white px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase">
                   {product.category}
                 </span>
+                <label className="absolute bottom-2 right-2 w-7 h-7 rounded-lg bg-white/90 border border-slate-300 flex items-center justify-center cursor-pointer shadow-xs" title="Selecionar para editar em lote">
+                  <input type="checkbox" className="w-4 h-4 accent-blue-600" checked={selectedIds.has(product.id)} onChange={() => onToggleSelect(product.id)} />
+                </label>
                 {product.hidden && (
                   <span className="absolute bottom-2 left-2 bg-slate-800 text-white px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase flex items-center gap-1"><EyeOff size={11} /> Oculto na loja</span>
                 )}
@@ -151,6 +157,14 @@ export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice
               </button>
               <button
                 type="button"
+                onClick={() => onDuplicate(product)}
+                className="p-2 bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-xl transition-all"
+                title="Duplicar produto"
+              >
+                <Copy size={15} />
+              </button>
+              <button
+                type="button"
                 onClick={() => onShowProfit(product)}
                 className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl transition-all"
                 title="Ver DRE"
@@ -187,7 +201,7 @@ export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice
 }
 
 /** Desktop: table view. */
-export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePrice, onToggleHidden, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
+export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePrice, onToggleHidden, onDuplicate, selectedIds, onToggleSelect, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
   const profitOf = useProfitability();
   return (
     <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden overflow-x-auto">
@@ -210,6 +224,7 @@ export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePric
               <tr key={product.id} className={`border-b border-slate-100 hover:bg-slate-50/50 transition-colors ${product.hidden ? 'opacity-60' : ''}`}>
                 <td className="p-4">
                   <div className="flex items-center gap-3">
+                    <input type="checkbox" className="w-4 h-4 accent-blue-600 shrink-0" checked={selectedIds.has(product.id)} onChange={() => onToggleSelect(product.id)} title="Selecionar para editar em lote" />
                     <div className="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
                       <img
                         src={smallImageUrl(productThumb(product))}
@@ -247,6 +262,9 @@ export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePric
                   <div className="flex justify-end gap-1">
                     <button onClick={() => onToggleHidden(product)} className={`p-2 rounded-xl transition-colors ${product.hidden ? 'text-white bg-slate-800 hover:bg-slate-700' : 'text-slate-500 hover:bg-slate-100'}`} title={product.hidden ? 'Mostrar na loja' : 'Ocultar da loja'}>
                       {product.hidden ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                    <button onClick={() => onDuplicate(product)} className="p-2 text-slate-500 hover:bg-slate-100 rounded-xl transition-colors" title="Duplicar produto">
+                      <Copy size={15} />
                     </button>
                     <button onClick={() => onShowProfit(product)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors" title="Ver DRE">
                       <PieChart size={15} />

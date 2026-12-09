@@ -1,4 +1,5 @@
-import { Plus, Barcode, Tags, Image as ImageIcon, Wrench, Boxes } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Plus, Barcode, Tags, Image as ImageIcon, Wrench, Boxes, MoreHorizontal } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 interface ProductsHeaderProps {
@@ -13,6 +14,14 @@ interface ProductsHeaderProps {
 
 export function ProductsHeader({ productCount, bannerCount, showBanners, onToggleBanners, onOpenSkus, onOpenCategories, onNewProduct }: ProductsHeaderProps) {
   const navigate = useNavigate();
+  const [toolsOpen, setToolsOpen] = useState(false);
+  useEffect(() => {
+    if (!toolsOpen) return;
+    const close = () => setToolsOpen(false);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [toolsOpen]);
+  const item = 'w-full text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5';
   return (
     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 md:gap-4 lg:bg-white lg:border lg:border-slate-200/80 lg:p-6 lg:rounded-3xl lg:shadow-2xs">
       <div className="hidden lg:block">
@@ -36,26 +45,23 @@ export function ProductsHeader({ productCount, bannerCount, showBanners, onToggl
       </button>
 
       <div className="flex items-center gap-2 lg:flex-wrap w-full md:w-auto overflow-x-auto [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0 [&>*]:shrink-0">
-        <button
-          type="button"
-          onClick={onToggleBanners}
-          className={`px-3.5 py-2.5 rounded-2xl font-bold text-xs flex items-center gap-2 transition-all border ${
-            showBanners
-              ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
-              : 'bg-slate-100/80 text-slate-700 border-slate-200/80 hover:bg-slate-200/80'
-          }`}
-        >
-          <ImageIcon size={15} />
-          Banners ({bannerCount})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/admin/calculators')}
-          className="px-3.5 py-2.5 rounded-2xl font-bold text-xs bg-slate-100/80 text-slate-700 border border-slate-200/80 hover:bg-slate-200/80 flex items-center gap-2 transition-all"
-        >
-          <Wrench size={15} /> Mão de Obra
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setToolsOpen(v => !v); }}
+            className={`px-3.5 py-2.5 rounded-2xl font-bold text-xs flex items-center gap-2 transition-all border ${showBanners ? 'bg-amber-500 text-white border-amber-600' : 'bg-slate-100/80 text-slate-700 border-slate-200/80 hover:bg-slate-200/80'}`}
+          >
+            <MoreHorizontal size={15} /> Ferramentas
+          </button>
+          {toolsOpen && (
+            <div className="absolute right-0 top-full mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl z-30 py-1 overflow-hidden" onClick={e => e.stopPropagation()}>
+              <button type="button" className={item} onClick={() => { setToolsOpen(false); onOpenCategories(); }}><Tags size={15} /> Categorias e temas</button>
+              <button type="button" className={item} onClick={() => { setToolsOpen(false); onOpenSkus(); }}><Barcode size={15} /> Padrão de SKUs</button>
+              <button type="button" className={item} onClick={() => { setToolsOpen(false); onToggleBanners(); }}><ImageIcon size={15} /> Banners da página de produtos ({bannerCount})</button>
+              <button type="button" className={item} onClick={() => { setToolsOpen(false); navigate('/admin/calculators'); }}><Wrench size={15} /> Calculadora de mão de obra</button>
+            </div>
+          )}
+        </div>
 
         <button
           type="button"
@@ -63,22 +69,6 @@ export function ProductsHeader({ productCount, bannerCount, showBanners, onToggl
           className="px-3.5 py-2.5 rounded-2xl font-bold text-xs bg-slate-100/80 text-slate-700 border border-slate-200/80 hover:bg-slate-200/80 flex items-center gap-2 transition-all"
         >
           <Boxes size={15} /> Novo Kit
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenSkus}
-          className="px-3.5 py-2.5 rounded-2xl font-bold text-xs bg-slate-100/80 text-slate-700 border border-slate-200/80 hover:bg-slate-200/80 flex items-center gap-2 transition-all"
-        >
-          <Barcode size={15} /> SKUs
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenCategories}
-          className="px-3.5 py-2.5 rounded-2xl font-bold text-xs bg-amber-400 text-slate-900 hover:bg-amber-300 flex items-center gap-2 transition-all shadow-xs"
-        >
-          <Tags size={15} /> Categorias
         </button>
 
         <button
