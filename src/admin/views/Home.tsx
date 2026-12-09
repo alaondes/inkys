@@ -61,6 +61,7 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
   const { settings } = useSettings();
   const [orders, setOrders] = useState<HomeOrder[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [contas, setContas] = useState<any[]>([]);
 
   const brandBg = settings?.headerColor || '#FACC15';
   const brandText = settings?.headerTextColor || '#111827';
@@ -91,6 +92,20 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
     });
     return () => unsubscribe();
   }, []);
+
+  // Contas a pagar/receber (Caixa) para o aviso de vencimentos; só quem tem acesso ao financeiro vê.
+  useEffect(() => {
+    if (!permissions?.financial) return;
+    const unsub = subscribeShared('finance_pending', (snap) => setContas(snap.docs.map(d => ({ id: d.id, ...d.data() }))), () => {});
+    return () => unsub();
+  }, [permissions?.financial]);
+  const hojeISO = new Date().toLocaleDateString('en-CA');
+  const limite7 = new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-CA');
+  const abertas = contas.filter(c => !c.paid && c.dueDate);
+  const vencidasPagar = abertas.filter(c => c.type === 'despesa' && c.dueDate < hojeISO);
+  const vencidasReceber = abertas.filter(c => c.type === 'receita' && c.dueDate < hojeISO);
+  const vencem7 = abertas.filter(c => c.type === 'despesa' && c.dueDate >= hojeISO && c.dueDate <= limite7);
+  const somaC = (l: any[]) => l.reduce((n, c) => n + (Number(c.amount) || 0), 0);
 
   const stats = useMemo(() => {
     const now = new Date();
@@ -152,6 +167,18 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
           <span className="opacity-80">Em {monthName}: <strong>{formatPrice(stats.month)}</strong></span>
         </div>
       </section>
+
+      {permissions?.financial && (vencidasPagar.length + vencidasReceber.length + vencem7.length) > 0 && (
+        <button onClick={() => navigate('/admin/cash')} className="w-full text-left bg-rose-50 border border-rose-200 rounded-3xl px-5 py-4 flex items-center gap-3 active:scale-[0.99] transition-transform">
+          <span className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0"><Wallet size={18} /></span>
+          <span className="flex-1 text-sm font-bold text-rose-800 leading-snug">
+            {vencidasPagar.length > 0 && <span className="block">{vencidasPagar.length} conta(s) a pagar vencida(s): {formatPrice(somaC(vencidasPagar))}</span>}
+            {vencem7.length > 0 && <span className="block">{vencem7.length} conta(s) a pagar vencem em até 7 dias: {formatPrice(somaC(vencem7))}</span>}
+            {vencidasReceber.length > 0 && <span className="block">{vencidasReceber.length} conta(s) a receber vencida(s): {formatPrice(somaC(vencidasReceber))}</span>}
+          </span>
+          <ChevronRight size={18} className="text-rose-400 shrink-0" />
+        </button>
+      )}
 
       {/* What needs attention */}
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">

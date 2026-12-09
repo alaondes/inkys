@@ -285,7 +285,7 @@ export function Financial() {
           <div className="flex items-center gap-2.5 text-emerald-600 font-extrabold text-xs uppercase tracking-wider mb-1">
             <DollarSign size={20} className="bg-emerald-100 p-1 rounded-lg" /> Módulo Financeiro
           </div>
-          <h2 className="text-2xl font-black text-gray-900 tracking-tight">Gestão Financeira e Precificação</h2>
+          <h2 className="text-2xl font-black text-gray-900 tracking-tight">Precificação, Pagamentos e Frete</h2>
           <p className="text-gray-500 text-sm mt-0.5">
             Gerencie precificação com custos fixos, métodos de pagamento e regras de frete da sua loja.
           </p>

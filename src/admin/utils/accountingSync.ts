@@ -121,7 +121,7 @@ export async function syncOrderToAccounting(order: OrderForSync): Promise<{ succ
     const revenuePayload = {
       id: revenueEntryId,
       date: todayStr,
-      description: `Venda e-Commerce / Ordem #${order.id} (${order.customer})`,
+      description: `${(order as any).trackToken ? 'Venda loja online' : 'Venda balcão (PDV)'} / Ordem #${order.id} (${order.customer})`,
       type: 'receita',
       category: '3.1 Vendas de Impressões & Comunicação Visual',
       amount: Number(order.total) || 0,

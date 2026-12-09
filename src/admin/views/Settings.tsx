@@ -1217,7 +1217,7 @@ setFooterSettings({ ...footerSettings, footerLogoUrl: resized });
                   badgeColor: 'bg-emerald-600 text-white',
                   items: [
                     { key: '/admin', defaultLabel: 'Painel & Resumo', path: '/admin' },
-                    { key: '/admin/financial', defaultLabel: 'Fluxo de Caixa', path: '/admin/financial' },
+                    { key: '/admin/financial', defaultLabel: 'Precificação, Pagamentos e Frete', path: '/admin/financial' },
                     { key: '/admin/accounting', defaultLabel: 'Contabilidade & DRE', path: '/admin/accounting' },
                     { key: '/admin/documents', defaultLabel: 'Notas & Documentos (NFe)', path: '/admin/documents' },
                     { key: '/admin/settings', defaultLabel: 'Configurações', path: '/admin/settings' },

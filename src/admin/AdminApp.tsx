@@ -312,8 +312,8 @@ export function AdminApp() {
       items: [
         { path: '/admin/calculators', icon: Calculator, label: getLabel('/admin/calculators', 'Calculadoras'), permission: 'products' },
         { path: '/admin/reports', icon: LayoutDashboard, label: getLabel('/admin/reports', 'Relatórios & Gráficos'), permission: 'overview' },
-        { path: '/admin/cash', icon: DollarSign, label: getLabel('/admin/cash', 'Caixa: Receber e Pagar'), permission: 'financial' },
-        { path: '/admin/financial', icon: DollarSign, label: getLabel('/admin/financial', 'Fluxo de Caixa'), permission: 'financial' },
+        { path: '/admin/cash', icon: DollarSign, label: getLabel('/admin/cash', 'Caixa (Receber e Pagar)'), permission: 'financial' },
+        { path: '/admin/financial', icon: DollarSign, label: getLabel('/admin/financial', 'Precificação, Pagamentos e Frete'), permission: 'financial' },
         { path: '/admin/accounting', icon: BookOpen, label: getLabel('/admin/accounting', 'Contabilidade & DRE'), permission: 'accounting' },
         { path: '/admin/documents', icon: FileText, label: getLabel('/admin/documents', 'Notas & Documentos (NFe)'), permission: 'documents' },
       ]

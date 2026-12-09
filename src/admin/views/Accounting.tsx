@@ -133,61 +133,6 @@ const INITIAL_CHART_ACCOUNTS: ChartAccount[] = [
   { id: 'acc_4_5', code: '4.5', name: 'Impostos e Taxas sobre Vendas (DAS)', type: 'despesa', isActive: true },
 ];
 
-// Initial Entries Seed
-const INITIAL_ENTRIES: AccountingEntry[] = [
-  {
-    id: 'ent_101',
-    date: new Date(Date.now() - 2 * 86400000).toISOString().split('T')[0],
-    description: 'Venda de Banners e Cartões de Visita (Pedido #1042)',
-    type: 'receita',
-    category: '3.1 Vendas de Impressões & Comunicação Visual',
-    amount: 1450.00,
-    debitAccount: '1.1.02 Bancos Conta Movimento (PIX)',
-    creditAccount: '3.1 Vendas de Impressões',
-    paymentMethod: 'PIX',
-    documentRef: 'ORD-1042',
-    isAutoSynced: true
-  },
-  {
-    id: 'ent_102',
-    date: new Date(Date.now() - 5 * 86400000).toISOString().split('T')[0],
-    description: 'Compra de Insumos: 10 Rolos de Lona Vinílica 440g',
-    type: 'despesa',
-    category: '4.1 Custo dos Insumos e Materiais Vendidos (CPV)',
-    amount: 620.00,
-    debitAccount: '4.1 CPV',
-    creditAccount: '1.1.02 Bancos Conta Movimento (PIX)',
-    paymentMethod: 'PIX',
-    documentRef: 'NF-88219',
-    isAutoSynced: false
-  },
-  {
-    id: 'ent_103',
-    date: new Date(Date.now() - 10 * 86400000).toISOString().split('T')[0],
-    description: 'Pagamento de Salários e Comissões da Equipe (RH)',
-    type: 'despesa',
-    category: '4.2 Despesas com Pessoal e Comissões (RH)',
-    amount: 3200.00,
-    debitAccount: '4.2 Despesas Pessoal',
-    creditAccount: '1.1.02 Bancos Conta Movimento',
-    paymentMethod: 'Transferência',
-    documentRef: 'RH-FOLHA-08',
-    isAutoSynced: true
-  },
-  {
-    id: 'ent_104',
-    date: new Date(Date.now() - 12 * 86400000).toISOString().split('T')[0],
-    description: 'Conta de Energia Elétrica da Moss (Setor Produtivo)',
-    type: 'despesa',
-    category: '4.3 Despesas Operacionais e Aluguel',
-    amount: 480.50,
-    debitAccount: '4.3 Despesas Operacionais',
-    creditAccount: '1.1.02 Bancos',
-    paymentMethod: 'Boleto',
-    documentRef: 'ENERGIA-08',
-    isAutoSynced: false
-  }
-];
 
 export function AccountingView() {
   const [activeTab, setActiveTab] = useState<'dre' | 'ledger' | 'chart' | 'fiscal' | 'reports'>('dre');
@@ -264,19 +209,9 @@ export function AccountingView() {
   // Load Firestore data with localStorage seed control
   useEffect(() => {
     // 1. Entries
-    const unsubEntries = subscribeShared('accounting_entries', async (snapshot) => {
-      const hasSeeded = localStorage.getItem('accounting_entries_seeded_v1');
-      if (snapshot.empty && !hasSeeded) {
-        localStorage.setItem('accounting_entries_seeded_v1', 'true');
-        try {
-          await Promise.all(INITIAL_ENTRIES.map(e => setDoc(doc(db, 'accounting_entries', e.id), e)));
-        } catch (err) {
-          console.warn("Seeding accounting entries failed:", err);
-        }
-      } else {
-        const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as AccountingEntry[];
-        setEntries(list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
-      }
+    const unsubEntries = subscribeShared('accounting_entries', (snapshot) => {
+      const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as AccountingEntry[];
+      setEntries(list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
     });
 
     // 2. Chart of Accounts

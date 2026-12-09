@@ -121,6 +121,13 @@ export function Orders({ initialMode }: OrdersProps) {
   const [dateFilter, setDateFilter] = useState<'Todos' | 'Hoje' | 'EstaSemana' | 'EsteMes'>('Todos');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  // Atalho vindo do Caixa ("Receber"): abre direto o pedido.
+  useEffect(() => {
+    const id = (location.state as any)?.openOrderId;
+    if (!id || orders.length === 0) return;
+    const o = orders.find(x => x.id === id);
+    if (o) { setSelectedOrder(o); window.history.replaceState({}, document.title); }
+  }, [orders, location.state]);
   const [showReceiptPreview, setShowReceiptPreview] = useState(false);
   const { settings } = useSettings();
 
