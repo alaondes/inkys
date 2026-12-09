@@ -9,10 +9,13 @@ interface CommandPaletteProps {
   onClose: () => void;
   onOpenCalculator: () => void;
   onOpenExpense: () => void;
+  /** Permissões do usuário: a busca só mostra o que ele pode abrir. */
+  permissions?: Record<string, boolean> | null;
 }
 
-export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpense }: CommandPaletteProps) {
+export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpense, permissions }: CommandPaletteProps) {
   const navigate = useNavigate();
+  const can = (key?: string) => !key || !!permissions?.[key];
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -48,8 +51,8 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
         const term = searchTerm.toLowerCase();
 
         // Query orders
-        const ordersSnap = await getDocs(query(collection(db, 'orders'), limit(15)));
-        ordersSnap.docs.forEach(doc => {
+        const ordersSnap = can('orders') ? await getDocs(query(collection(db, 'orders'), limit(15))) : { docs: [] as any[] };
+        ordersSnap.docs.forEach((doc: any) => {
           const data = doc.data();
           if (
             doc.id.toLowerCase().includes(term) || 
@@ -66,8 +69,8 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
         });
 
         // Query products
-        const productsSnap = await getDocs(query(collection(db, 'products'), limit(15)));
-        productsSnap.docs.forEach(doc => {
+        const productsSnap = can('products') ? await getDocs(query(collection(db, 'products'), limit(15))) : { docs: [] as any[] };
+        productsSnap.docs.forEach((doc: any) => {
           const data = doc.data();
           if (data.name && data.name.toLowerCase().includes(term)) {
             results.push({
@@ -90,13 +93,14 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
 
     const timer = setTimeout(fetchResults, 300);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, permissions]);
 
   if (!isOpen) return null;
 
-  const quickActions = [
+  const quickActions: { id: string; permission: string; title: string; icon: any; color: string; action: () => void }[] = [
     {
       id: 'act-pos',
+      permission: 'pos',
       title: 'Criar Novo Pedido / Lançar Venda (PDV)',
       icon: ShoppingCart,
       color: 'text-blue-600 bg-blue-50',
@@ -107,6 +111,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
     },
     {
       id: 'act-quotes',
+      permission: 'quotes',
       title: 'Gestão de Orçamentos & Cotações',
       icon: FileText,
       color: 'text-amber-600 bg-amber-50',
@@ -117,6 +122,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
     },
     {
       id: 'act-calc',
+      permission: 'products',
       title: 'Calcular Orçamento Interativo (m²)',
       icon: Calculator,
       color: 'text-emerald-600 bg-emerald-50',
@@ -127,6 +133,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
     },
     {
       id: 'act-nfe',
+      permission: 'documents',
       title: 'Emitir Nota Fiscal / Documento (NFe)',
       icon: FileText,
       color: 'text-indigo-600 bg-indigo-50',
@@ -137,6 +144,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
     },
     {
       id: 'act-kanban',
+      permission: 'production',
       title: 'Fila de Produção (Kanban de Impressão)',
       icon: Layers,
       color: 'text-amber-600 bg-amber-50',
@@ -147,6 +155,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
     },
     {
       id: 'act-dre',
+      permission: 'accounting',
       title: 'Ver DRE & Balancete Financeiro',
       icon: TrendingUp,
       color: 'text-emerald-600 bg-emerald-50',
@@ -157,6 +166,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
     },
     {
       id: 'act-expense',
+      permission: 'financial',
       title: 'Registrar Despesa do Caixa',
       icon: DollarSign,
       color: 'text-rose-600 bg-rose-50',
@@ -167,6 +177,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
     },
     {
       id: 'act-customer',
+      permission: 'customers',
       title: 'Cadastrar Novo Cliente',
       icon: UserPlus,
       color: 'text-purple-600 bg-purple-50',
@@ -177,6 +188,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
     },
     {
       id: 'act-product',
+      permission: 'products',
       title: 'Cadastrar Novo Produto / Mídia',
       icon: Package,
       color: 'text-sky-600 bg-sky-50',
@@ -188,7 +200,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
   ];
 
   const filteredActions = quickActions.filter(act => 
-    act.title.toLowerCase().includes(searchTerm.toLowerCase())
+    can(act.permission) && act.title.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (

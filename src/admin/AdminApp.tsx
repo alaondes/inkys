@@ -738,6 +738,7 @@ export function AdminApp() {
             onClose={() => setIsCommandPaletteOpen(false)}
             onOpenCalculator={() => setIsCalculatorOpen(true)}
             onOpenExpense={() => setIsExpenseModalOpen(true)}
+            permissions={userPermissions}
           />
 
           <CalculationWizardModal
