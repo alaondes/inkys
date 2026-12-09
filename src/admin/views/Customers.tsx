@@ -281,7 +281,7 @@ export function Customers() {
                 {c.orderCount} pedido(s)
               </span>
               <span className="text-[11px] text-slate-400 font-medium">
-                Última compra {c.lastOrderDate.toLocaleDateString('pt-BR')}
+                {c.lastOrderDate.getTime() > 0 ? 'Última compra ' + c.lastOrderDate.toLocaleDateString('pt-BR') : 'Sem compras'}
               </span>
             </div>
           </button>
@@ -330,7 +330,7 @@ export function Customers() {
                     <span className="bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full">{c.orderCount}</span>
                   </td>
                   <td className="p-4 text-sm font-bold text-[var(--color-primary)] text-right">{formatPrice(c.totalSpent)}</td>
-                  <td className="p-4 text-sm text-gray-500 text-right">{c.lastOrderDate.toLocaleDateString('pt-BR')}</td>
+                  <td className="p-4 text-sm text-gray-500 text-right">{c.lastOrderDate.getTime() > 0 ? c.lastOrderDate.toLocaleDateString('pt-BR') : '—'}</td>
                 </tr>
               ))}
               {filtered.length === 0 && (
