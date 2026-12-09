@@ -9,6 +9,8 @@
 // Products are publicly readable in firestore.rules, so this uses the Firestore REST API with no
 // credentials (no environment variables needed).
 
+import { sb, sbConfig, revive } from './_lib/supabase.js';
+
 const PROJECT_ID = 'inkys-1ce80';
 const DATABASE_ID = 'ai-studio-inkyscatlogo-4cbfc1a5-15ef-4f8c-8f9d-c3d7b22d0d15';
 const CACHE_SECONDS = 300;
@@ -37,22 +39,46 @@ function decodeFields(fields: Record<string, any>) {
   return out;
 }
 
+// Produtos vindos do Supabase (sem limite diário de leituras). Se o Supabase não estiver configurado,
+// estiver vazio ou falhar, quem chama cai para o Firestore, como era antes.
+async function productsFromSupabase(): Promise<any[] | null> {
+  if (!sbConfig()) return null;
+  try {
+    const rows: { id: string; data: any }[] = (await sb('products?select=id,data')) || [];
+    if (!rows.length) return null; // banco novo ainda vazio: não troca a loja por um catálogo vazio
+    return rows.map(r => ({ ...revive(r.data), id: r.id }));
+  } catch (err) {
+    console.warn('catalog: Supabase indisponível, usando Firestore:', err);
+    return null;
+  }
+}
+
+async function productsFromFirestore(): Promise<any[]> {
+  // runQuery (not the plain list call, which the database refuses without sign-in) returns every product.
+  const r = await fetch(`${BASE}:runQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'products' }] } }),
+  });
+  if (!r.ok) throw new Error(`Firestore ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const rows: any[] = await r.json();
+  const out: any[] = [];
+  for (const row of rows) {
+    const d = row.document;
+    if (!d) continue;
+    const id = String(d.name).split('/').pop();
+    out.push({ ...decodeFields(d.fields || {}), id });
+  }
+  return out;
+}
+
 export default async function handler(req: any, res: any) {
   try {
-    // runQuery (not the plain list call, which the database refuses without sign-in) returns every product.
-    const r = await fetch(`${BASE}:runQuery`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'products' }] } }),
-    });
-    if (!r.ok) throw new Error(`Firestore ${r.status}: ${(await r.text()).slice(0, 300)}`);
-    const rows: any[] = await r.json();
-    const products: any[] = [];
-    for (const row of rows) {
-      const d = row.document;
-      if (!d) continue;
-      const id = String(d.name).split('/').pop();
-      products.push({ ...decodeFields(d.fields || {}), id });
+    let source = 'supabase';
+    let products = await productsFromSupabase();
+    if (!products) {
+      source = 'firestore';
+      products = await productsFromFirestore();
     }
 
     products.sort((a, b) => {
@@ -70,7 +96,7 @@ export default async function handler(req: any, res: any) {
     // s-maxage: Vercel's edge serves the same answer for CACHE_SECONDS.
     // stale-while-revalidate: after that it still answers instantly while fetching a fresh copy.
     res.setHeader('Cache-Control', `public, max-age=60, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=86400`);
-    res.status(200).json({ products, settings, generatedAt: new Date().toISOString() });
+    res.status(200).json({ products, settings, source, generatedAt: new Date().toISOString() });
   } catch (err: any) {
     console.error('catalog error', err);
     // Short cache on errors so a quota problem doesn't get stuck at the edge for long.

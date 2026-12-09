@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Download, DatabaseBackup, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Download, DatabaseBackup, Loader2, CheckCircle2, AlertTriangle, UploadCloud } from 'lucide-react';
 import { collection, getDocs, Timestamp, GeoPoint, DocumentReference } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { useProducts } from '../../context/ProductContext';
+import { syncProducts } from '../../lib/supabaseSync';
 
 // Todas as coleções usadas pelo sistema. `pesada` = costuma ter muitos documentos (gasta mais leituras).
 const COLECOES: { id: string; nome: string; pesada?: boolean }[] = [
@@ -53,6 +55,42 @@ function paraJson(valor: any): any {
 }
 
 type Resultado = { id: string; nome: string; total: number; erro?: string };
+
+export function EnviarCatalogo() {
+  const { products } = useProducts();
+  const [enviando, setEnviando] = useState(false);
+  const enviar = async () => {
+    if (enviando) return;
+    if (!products.length) { toast.error('Nenhum produto carregado ainda.'); return; }
+    setEnviando(true);
+    const r = await syncProducts({ action: 'bulk', products });
+    setEnviando(false);
+    if (r.ok) toast.success(`Catálogo enviado ao Supabase: ${r.detalhe?.enviados ?? products.length} produtos.`);
+    else toast.error(`Não foi possível enviar: ${r.detalhe || 'erro'}`);
+  };
+  return (
+    <div className="space-y-3 max-w-xl pt-8 mt-8 border-t border-gray-100">
+      <div>
+        <h3 className="text-lg font-bold text-gray-900 uppercase tracking-wider mb-1 flex items-center gap-2">
+          <UploadCloud size={20} /> Catálogo no Supabase
+        </h3>
+        <p className="text-gray-500 text-sm">
+          A vitrine lê os produtos do Supabase. Cada edição de produto já é copiada para lá automaticamente.
+          Use este botão para reenviar todos os produtos de uma vez, se algo parecer desatualizado.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={enviar}
+        disabled={enviando}
+        className="flex items-center justify-center gap-2 w-full sm:w-auto bg-white text-gray-900 border border-gray-300 px-5 py-3 rounded-lg font-bold text-sm uppercase tracking-wider hover:bg-gray-50 transition-all disabled:opacity-60"
+      >
+        {enviando ? <Loader2 size={18} className="animate-spin" /> : <UploadCloud size={18} />}
+        {enviando ? 'Enviando…' : `Enviar catálogo (${products.length} produtos)`}
+      </button>
+    </div>
+  );
+}
 
 export function BackupPanel() {
   const [incluirPesadas, setIncluirPesadas] = useState(false);
