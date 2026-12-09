@@ -122,7 +122,7 @@ export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: Calcula
             </div>
             <div>
               <h2 className="text-lg font-black tracking-tight uppercase flex items-center gap-2 text-white">
-                Calculadora Interativa de m² & Impressos
+                Calcular Impressos
               </h2>
               <p className="text-xs text-slate-400 font-medium">
                 Passo a passo visual em 3 etapas
@@ -212,7 +212,7 @@ export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: Calcula
 
               {noMedia && (
                 <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center text-sm text-slate-500">
-                  Nenhum material cadastrado ainda.{' Cadastre em Produção → Itens da Calculadora.'}
+                  Nenhum material cadastrado ainda.{' Cadastre em Produção → Itens para Calcular Impressos.'}
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

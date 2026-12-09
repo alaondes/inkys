@@ -71,7 +71,7 @@ export function CalculatorItems() {
 
   return (
     <div className="space-y-4 lg:space-y-6 pb-24">
-      <PageHeader icon={Calculator} title="Itens da Calculadora (m²)" subtitle="Os materiais, fotos, preços e acabamentos que aparecem na Calculadora de m² e impressos."
+      <PageHeader icon={Calculator} title="Itens para Calcular Impressos" subtitle="Os materiais, fotos, preços e acabamentos que aparecem em Calcular Impressos."
         actions={<button className={btnGhost} onClick={restore}><RotateCcw size={16} /> Restaurar exemplos</button>} />
 
       {!customized && !dirty && (

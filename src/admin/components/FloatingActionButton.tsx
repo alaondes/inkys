@@ -45,7 +45,7 @@ export function FloatingActionButton({ onOpenCalculator, onOpenExpense, hideOnMo
             className="flex items-center gap-3 bg-white hover:bg-emerald-50 text-slate-900 border border-slate-200 shadow-xl px-4 py-2.5 rounded-2xl font-black text-xs transition-all hover:scale-105 group"
           >
             <span className="font-extrabold uppercase tracking-wider text-[11px] text-slate-700 group-hover:text-emerald-700">
-              Calcular Orçamento m²
+              Calcular Impressos
             </span>
             <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md">
               <Calculator size={16} />
