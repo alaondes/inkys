@@ -6,7 +6,7 @@ import {
   Users, History, Ticket, FileText, X, Sparkles, Calculator, Layers, Shield, DollarSign, 
   UserCheck, BookOpen, Search, Command, Plus, ChevronDown, ChevronRight, TrendingUp,
   Store, Truck, ArrowUpRight, CalendarDays, Building2, Boxes, HelpCircle, Lightbulb
-, LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid, ChevronsLeft, ChevronsRight } from 'lucide-react';
+, LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid, ChevronsLeft, ChevronsRight, Receipt } from 'lucide-react';
 import { collection, onSnapshot, query, where, doc, setDoc } from '../lib/db';
 import { db } from '../lib/banco';
 
@@ -29,6 +29,7 @@ import { Cash } from './views/Cash';
 import { Suppliers } from './views/Suppliers';
 import { Materials } from './views/Materials';
 import { Agenda } from './views/Agenda';
+import { Sales } from './views/Sales';
 import { Kits } from './views/Kits';
 import { Calculators } from './views/Calculators';
 import { Help as HelpView } from './views/Help';
@@ -270,6 +271,7 @@ export function AdminApp() {
         { path: '/admin/agenda', icon: CalendarDays, label: getLabel('/admin/agenda', 'Agenda'), permission: 'agenda' },
         { path: '/admin/quotes', icon: FileText, label: getLabel('/admin/quotes', 'Orçamentos & Cotações'), permission: 'quotes' },
         { path: '/admin/orders', icon: ShoppingBag, label: getLabel('/admin/orders', 'Pedidos Ativos'), permission: 'orders', badgeCount: pendingCount },
+        { path: '/admin/sales', icon: Receipt, label: getLabel('/admin/sales', 'Vendas Detalhadas (Lucro)'), permission: 'orders' },
         { path: '/admin/coupons', icon: Ticket, label: getLabel('/admin/coupons', 'Cupons de Desconto'), permission: 'coupons' },
       ]
     },
@@ -594,6 +596,7 @@ export function AdminApp() {
               <Route path="/reports" element={userPermissions?.overview ? <Overview /> : <AccessDenied />} />
               <Route path="/products" element={userPermissions?.products ? <Products /> : <AccessDenied />} />
               <Route path="/custom-products" element={userPermissions?.customProducts ? <CustomProductsAdmin /> : <AccessDenied />} />
+              <Route path="/sales" element={userPermissions?.orders ? <Sales /> : <AccessDenied />} />
               <Route path="/orders" element={userPermissions?.orders ? <Orders initialMode="table" /> : <AccessDenied />} />
               <Route path="/production" element={userPermissions?.production ? <Orders initialMode="kanban" /> : <AccessDenied />} />
               <Route path="/quotes" element={userPermissions?.quotes ? <Quotes /> : <AccessDenied />} />
