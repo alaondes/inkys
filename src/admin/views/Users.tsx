@@ -505,7 +505,7 @@ export function UsersView() {
                     { key: 'orders', label: 'Pedidos', desc: 'Visualizar, atualizar status e imprimir pedidos.' },
                     { key: 'agenda', label: 'Agenda', desc: 'Ver e criar tarefas e entregas na agenda.' },
                     { key: 'quotes', label: 'Orçamentos & Cotações', desc: 'Ver a lista de orçamentos já feitos.' },
-                    { key: 'production', label: 'Fila de Impressão (Produção)', desc: 'Acompanhar o quadro de produção dos pedidos.' },
+                    { key: 'production', label: 'Fila de Produção', desc: 'Acompanhar o quadro de produção dos pedidos.' },
                     { key: 'pos', label: 'Novo Orçamento / Venda (PDV)', desc: 'Registrar novas vendas presenciais e orçamentos.' },
                     { key: 'avulsos', label: 'Avulsos', desc: 'Gerenciar itens avulsos de venda.' },
                     { key: 'customers', label: 'Clientes', desc: 'Visualizar estatísticas de clientes e excluir cadastros.' },

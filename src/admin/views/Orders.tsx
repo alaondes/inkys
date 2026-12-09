@@ -192,6 +192,7 @@ export function Orders({ initialMode }: OrdersProps) {
           deliveryDate: data.deliveryDate || '',
           stockDeducted: !!data.stockDeducted,
           trackingCode: data.trackingCode,
+          trackToken: data.trackToken,
           items: data.items || [],
           shippingInfo: data.shippingInfo || null,
           notes: data.notes || '',
@@ -615,7 +616,7 @@ export function Orders({ initialMode }: OrdersProps) {
 
   return (
     <div className="space-y-4 lg:space-y-6">
-      <div className="hidden lg:grid grid-cols-4 gap-3">
+      <div className={`${viewMode === 'kanban' ? 'hidden' : 'hidden lg:grid'} grid-cols-4 gap-3`}>
         {kpis.map(k => (
           <button key={k.label} onClick={() => { setViewMode('table'); setStatusFilter(k.filter); }} className="text-left bg-white border border-slate-200/80 rounded-2xl p-4 hover:shadow-md hover:-translate-y-0.5 transition-all">
             <span className={`inline-block text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${k.tone}`}>{k.label}</span>
@@ -627,11 +628,11 @@ export function Orders({ initialMode }: OrdersProps) {
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 lg:gap-4">
         <div className="hidden lg:block">
           <h2 className="text-2xl font-black uppercase tracking-tight text-slate-900">
-            {viewMode === 'kanban' ? 'Fila de Impressão (Kanban)' : 'Pedidos Ativos & Vendas'}
+            {viewMode === 'kanban' ? 'Fila de Produção' : 'Pedidos Ativos & Vendas'}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5 font-medium">
             {viewMode === 'kanban' 
-              ? 'Acompanhe e mova os trabalhos de impressão pelas etapas da produção gráfica.'
+              ? 'Mova os pedidos pagos pelas etapas. O cliente vê o andamento na página de acompanhamento.'
               : 'Gerencie todos os pedidos de venda, consulte status e emita recibos de faturamento.'}
           </p>
         </div>

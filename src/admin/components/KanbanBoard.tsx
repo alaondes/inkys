@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { ArrowRight, ArrowLeft, Clock, CheckCircle2, AlertCircle, Printer, Scissors, PackageCheck, Image as ImageIcon, ChevronRight, User, DollarSign, ExternalLink } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, ArrowLeft, Clock, CheckCircle2, AlertCircle, Printer, Scissors, PackageCheck, Image as ImageIcon, ChevronRight, User, DollarSign, ExternalLink, MoreHorizontal, MessageCircle, Archive } from 'lucide-react';
 import { formatPrice } from '../../data/products';
-import { updateDoc, doc } from '../../lib/db';
+import { updateDoc, setDoc, doc } from '../../lib/db';
+import { smallImageUrl } from '../../lib/urlUtils';
 import { db } from '../../lib/banco';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
@@ -26,9 +27,39 @@ const STAGES: { id: ProductionStage; title: string; icon: any; color: string; ba
 // Finished orders pile up forever; show only the most recent ones in the last column.
 const MAX_DELIVERED_SHOWN = 15;
 
+// Prazo de entrega do pedido: mostra "Atrasado", "Entrega hoje" ou a data.
+function deadlineInfo(o: any) {
+  if (!o.deliveryDate) return null;
+  const today = new Date().toLocaleDateString('en-CA');
+  if (o.deliveryDate < today) {
+    const days = Math.max(1, Math.round((new Date(today).getTime() - new Date(o.deliveryDate).getTime()) / 86400000));
+    return { late: true, label: `Atrasado ${days} dia(s)`, cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+  }
+  const [y, m, d] = String(o.deliveryDate).split('-');
+  if (o.deliveryDate === today) return { late: false, label: 'Entrega hoje', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+  return { late: false, label: `Entrega ${d}/${m}`, cls: 'bg-slate-50 text-slate-600 border-slate-200' };
+}
+
+const waNumber = (phone?: string) => {
+  const d = (phone || '').replace(/\D/g, '');
+  return d ? (d.startsWith('55') || d.length > 11 ? d : '55' + d) : '';
+};
+const readyMessage = (o: any) => {
+  const first = String(o.customer || '').trim().split(' ')[0];
+  const retirada = /retirada/i.test(String(o.shippingMode || 'Retirada'));
+  return `Olá${first ? ', ' + first : ''}! Seu pedido #${String(o.id).slice(0, 8)} da Inkys está pronto 🎉 ${retirada ? 'Já pode retirar com a gente.' : 'Em breve enviaremos o código de rastreio.'}`;
+};
+
 export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
   const navigate = useNavigate();
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!menuId) return;
+    const close = () => setMenuId(null);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [menuId]);
   // On the phone only one stage is shown at a time, picked from the tabs above the cards.
   const [mobileStage, setMobileStage] = useState<ProductionStage>('Aguardando Arte');
 
@@ -39,7 +70,8 @@ export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
   });
   const countFor = (stage: ProductionStage) => boardOrders.filter(o => getProductionStage(o) === stage).length;
 
-  const handleMoveStage = async (orderId: string, currentStage: ProductionStage, direction: 'next' | 'prev') => {
+  const handleMoveStage = async (order: any, currentStage: ProductionStage, direction: 'next' | 'prev') => {
+    const orderId = order.id;
     const currentIndex = STAGES.findIndex(s => s.id === currentStage);
     if (currentIndex === -1) return;
 
@@ -54,10 +86,33 @@ export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
         productionStage: newStage,
         updatedAt: new Date().toISOString()
       });
+      // Mantém a página pública "Acompanhe seu pedido" em dia (só pedidos da loja têm link).
+      if (order.trackToken) {
+        setDoc(doc(db, 'order_tracking', String(order.trackToken)), {
+          status: order.status,
+          stage: newStage,
+          trackingCode: order.trackingCode || '',
+          updatedAt: new Date().toISOString()
+        }, { merge: true }).catch(e => console.warn('Tracking page not updated:', e?.message));
+      }
       toast.success(`Pedido movido para "${STAGES[targetIndex].title}"`);
     } catch (err) {
       console.error(err);
       toast.error("Erro ao mover o pedido.");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  // Tira o pedido entregue e pago do quadro (continua contando como faturamento).
+  const handleClose = async (order: any) => {
+    setUpdatingId(order.id);
+    try {
+      await updateDoc(doc(db, 'orders', order.id), { closedAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+      toast.success('Pedido encerrado. Ele está no filtro "Encerrados" de Pedidos.');
+    } catch (err) {
+      console.error(err);
+      toast.error('Erro ao encerrar o pedido.');
     } finally {
       setUpdatingId(null);
     }
@@ -115,7 +170,10 @@ export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
         {STAGES.map((stage, stageIdx) => {
           const StageIcon = stage.icon;
           const allStageOrders = boardOrders.filter(o => getProductionStage(o) === stage.id);
-          const stageOrders = stage.id === 'Entregue' ? allStageOrders.slice(0, MAX_DELIVERED_SHOWN) : allStageOrders;
+          const sortedOrders = stage.id === 'Entregue'
+            ? allStageOrders
+            : [...allStageOrders].sort((a, b) => (a.deliveryDate || '9999-12-31').localeCompare(b.deliveryDate || '9999-12-31'));
+          const stageOrders = stage.id === 'Entregue' ? sortedOrders.slice(0, MAX_DELIVERED_SHOWN) : sortedOrders;
 
           return (
             <div
@@ -172,6 +230,15 @@ export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
                         )}
                       </div>
 
+                      {/* Fotos dos itens (para saber o que imprimir) */}
+                      {order.items?.some((i: any) => i.image) && (
+                        <div className="flex gap-1.5">
+                          {order.items.filter((i: any) => i.image).slice(0, 4).map((i: any, k: number) => (
+                            <img key={k} src={smallImageUrl(i.image)} alt={i.name} loading="lazy" referrerPolicy="no-referrer" className="w-12 h-12 rounded-lg object-cover border border-slate-200 bg-slate-100" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                          ))}
+                        </div>
+                      )}
+
                       {/* Items Preview */}
                       <div className="bg-slate-50 p-2 rounded-xl text-[11px] text-slate-600 font-medium space-y-1 border border-slate-100">
                         {order.items?.slice(0, 2).map((item: any, idx: number) => (
@@ -188,6 +255,15 @@ export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
                           </span>
                         )}
                       </div>
+
+                      {order.notes && (
+                        <p className="text-[10px] text-slate-500 bg-amber-50/60 border border-amber-100 rounded-lg px-2 py-1 line-clamp-2" title={order.notes}>📝 {order.notes}</p>
+                      )}
+
+                      {stage.id !== 'Entregue' && (() => {
+                        const dl = deadlineInfo(order);
+                        return dl ? <span className={`inline-block text-[10px] font-black px-2 py-1 rounded-lg border ${dl.cls}`}>{dl.late ? '⚠ ' : ''}{dl.label}</span> : null;
+                      })()}
 
                       {/* Price & Delivery Badge */}
                       <div className="flex items-center justify-between pt-1">
@@ -222,37 +298,63 @@ export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
                         </div>
                       )}
 
-                      {/* Action Stage Switcher Buttons */}
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
-                        {stageIdx > 0 ? (
-                          <button
-                            onClick={() => handleMoveStage(order.id, stage.id, 'prev')}
-                            disabled={updatingId === order.id}
-                            className="px-3 py-2 lg:p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl lg:rounded-lg text-xs lg:text-[10px] font-bold transition-colors flex items-center gap-1"
-                            title="Voltar Etapa"
-                          >
-                            <ArrowLeft size={13} /> Voltar
-                          </button>
-                        ) : <div />}
-
-                        <button
-                          onClick={() => (onOpenOrder ? onOpenOrder(order) : navigate('/admin/orders'))}
-                          className="px-2 py-2 lg:p-0 text-xs lg:text-[10px] font-bold text-blue-600 hover:text-blue-800 hover:underline"
+                      {/* Avisar o cliente quando está pronto */}
+                      {stage.id === 'Pronto' && waNumber(order.phone) && (
+                        <a
+                          href={`https://wa.me/${waNumber(order.phone)}?text=${encodeURIComponent(readyMessage(order))}`}
+                          target="_blank" rel="noopener noreferrer"
+                          className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#25D366]/10 text-[#128C4A] text-xs lg:text-[11px] font-bold"
                         >
-                          Detalhes
-                        </button>
+                          <MessageCircle size={14} /> Avisar cliente no WhatsApp
+                        </a>
+                      )}
 
+                      {/* Ação principal + menu */}
+                      <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
                         {stageIdx < STAGES.length - 1 ? (
                           <button
-                            onClick={() => handleMoveStage(order.id, stage.id, 'next')}
+                            onClick={() => handleMoveStage(order, stage.id, 'next')}
                             disabled={updatingId === order.id}
-                            className="px-4 py-2 lg:p-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl lg:rounded-lg text-xs lg:text-[10px] font-bold transition-colors flex items-center gap-1 shadow-xs"
+                            className="flex-1 px-4 py-2.5 lg:py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs lg:text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
                             title="Avançar Etapa"
                           >
                             <span className="lg:hidden">{STAGES[stageIdx + 1].title}</span>
                             <span className="hidden lg:inline">Avançar</span> <ArrowRight size={13} />
                           </button>
-                        ) : <div />}
+                        ) : isPaidStatus(getPaymentStatus(order.status)) ? (
+                          <button
+                            onClick={() => handleClose(order)}
+                            disabled={updatingId === order.id}
+                            className="flex-1 px-4 py-2.5 lg:py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs lg:text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
+                            title="Tira o pedido do quadro. O faturamento continua contando."
+                          >
+                            <Archive size={13} /> Encerrar pedido
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => (onOpenOrder ? onOpenOrder(order) : navigate('/admin/orders'))}
+                            className="flex-1 px-4 py-2.5 lg:py-2 bg-slate-100 text-slate-700 rounded-xl text-xs lg:text-[11px] font-bold"
+                          >
+                            Detalhes
+                          </button>
+                        )}
+                        <div className="relative">
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setMenuId(menuId === order.id ? null : order.id); }}
+                            className="p-2.5 lg:p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600"
+                            aria-label="Mais ações"
+                          >
+                            <MoreHorizontal size={16} />
+                          </button>
+                          {menuId === order.id && (
+                            <div className="absolute right-0 bottom-full mb-1 w-44 bg-white border border-slate-200 rounded-2xl shadow-xl z-30 py-1 overflow-hidden" onClick={e => e.stopPropagation()}>
+                              <button className="w-full text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50" onClick={() => { setMenuId(null); onOpenOrder ? onOpenOrder(order) : navigate('/admin/orders'); }}>Ver detalhes</button>
+                              {stageIdx > 0 && (
+                                <button className="w-full text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50" onClick={() => { setMenuId(null); handleMoveStage(order, stage.id, 'prev'); }}>← Voltar etapa</button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                     </div>

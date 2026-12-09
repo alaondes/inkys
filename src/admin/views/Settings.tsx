@@ -1191,7 +1191,7 @@ setFooterSettings({ ...footerSettings, footerLogoUrl: resized });
                   accentBg: 'bg-amber-50/60 border-amber-200 text-amber-900',
                   badgeColor: 'bg-amber-600 text-white',
                   items: [
-                    { key: '/admin/production', defaultLabel: 'Fila de Impressão (Kanban)', path: '/admin/production' },
+                    { key: '/admin/production', defaultLabel: 'Fila de Produção', path: '/admin/production' },
                     { key: '/admin/products', defaultLabel: 'Produtos & Catálogo', path: '/admin/products' },
                                         { key: '/admin/avulsos', defaultLabel: `Atendimento & ${settings?.posCustomItemLabel || 'Personalizáveis'}`, path: '/admin/avulsos' },
                     { key: '/admin/custom-products', defaultLabel: 'Personalizados & Brindes', path: '/admin/custom-products' },

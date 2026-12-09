@@ -280,7 +280,7 @@ export function AdminApp() {
       color: 'text-amber-600 bg-amber-50 border-amber-200',
       activeBorder: 'border-amber-600',
       items: [
-        { path: '/admin/production', icon: Layers, label: getLabel('/admin/production', 'Fila de Impressão (Kanban)'), permission: 'production' },
+        { path: '/admin/production', icon: Layers, label: getLabel('/admin/production', 'Fila de Produção'), permission: 'production' },
         { path: '/admin/products', icon: Package, label: getLabel('/admin/products', 'Produtos & Catálogo'), permission: 'products' },
                 { path: '/admin/avulsos', icon: Layers, label: getLabel('/admin/avulsos', `Atendimento & ${settings?.posCustomItemLabel || 'Personalizáveis'}`), permission: 'avulsos' },
         { path: '/admin/kits', icon: Boxes, label: getLabel('/admin/kits', 'Kits e Combos'), permission: 'products' },
