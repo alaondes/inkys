@@ -9,7 +9,7 @@
 //   { action: 'delete', id }                 apaga um produto
 //   { action: 'bulk', products, prune? }     envia todos; prune=true remove do Supabase os que não estão na lista
 
-import { sb, sbConfig } from '../_lib/supabase.js';
+import { sb, sbConfig, redact } from '../_lib/supabase.js';
 
 // Chave pública da web do Firebase (a mesma que já vai no site). Serve para o Google confirmar o login.
 const WEB_API_KEY = 'AIzaSyB0zkgYZAg33H9AOXk2DT8GhPFLnoljXvo';
@@ -96,6 +96,6 @@ export default async function handler(req: any, res: any) {
   } catch (err: any) {
     const status = err?.status || 500;
     if (status >= 500) console.error('products/sync error', err);
-    return res.status(status).json({ error: String(err?.message || err) });
+    return res.status(status).json({ error: redact(err) });
   }
 }

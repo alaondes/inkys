@@ -9,7 +9,7 @@
 // Products are publicly readable in firestore.rules, so this uses the Firestore REST API with no
 // credentials (no environment variables needed).
 
-import { sb, sbConfig, revive } from './_lib/supabase.js';
+import { sb, sbConfig, revive, redact } from './_lib/supabase.js';
 
 const PROJECT_ID = 'inkys-1ce80';
 const DATABASE_ID = 'ai-studio-inkyscatlogo-4cbfc1a5-15ef-4f8c-8f9d-c3d7b22d0d15';
@@ -49,7 +49,7 @@ async function productsFromSupabase(): Promise<any[] | null> {
     if (!rows.length) { fallbackReason = 'tabela products vazia'; return null; } // banco novo ainda vazio: não troca a loja por um catálogo vazio
     return rows.map(r => ({ ...revive(r.data), id: r.id }));
   } catch (err: any) {
-    fallbackReason = String(err?.message || err).slice(0, 200);
+    fallbackReason = redact(err).slice(0, 200);
     console.warn('catalog: Supabase indisponível, usando Firestore:', err);
     return null;
   }

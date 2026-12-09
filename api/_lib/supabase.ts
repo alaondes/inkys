@@ -5,10 +5,25 @@
 //   SUPABASE_SERVICE_ROLE_KEY    chave secreta do projeto (nunca vai para o navegador)
 // Sem elas, quem chama volta a usar o Firestore.
 
+// Remove qualquer espaço ou quebra de linha que tenha vindo junto ao colar a chave/endereço.
+const clean = (v: string | undefined) => (v || '').replace(/\s+/g, '');
+
 export function sbConfig(): { url: string; key: string } | null {
-  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const url = clean(process.env.SUPABASE_URL).replace(/\/+$/, '');
+  const key = clean(process.env.SUPABASE_SERVICE_ROLE_KEY);
   return url && key ? { url, key } : null;
+}
+
+// Nunca deixa uma chave aparecer em mensagens de erro (que podem ir para respostas públicas ou logs).
+export function redact(message: unknown): string {
+  let m = String(message instanceof Error ? message.message : (message ?? ''));
+  const cfg = sbConfig();
+  if (cfg) m = m.split(cfg.key).join('[chave]');
+  m = m
+    .replace(/sb_secret_\S*/g, '[chave]')
+    .replace(/sb_publishable_\S*/g, '[chave]')
+    .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[chave]');
+  return m;
 }
 
 export async function sb(path: string, init: { method?: string; body?: any; prefer?: string } = {}) {
@@ -18,12 +33,17 @@ export async function sb(path: string, init: { method?: string; body?: any; pref
   // Chaves antigas (JWT) também vão em Authorization; as novas "sb_secret_..." só em apikey.
   if (cfg.key.startsWith('eyJ')) headers.Authorization = `Bearer ${cfg.key}`;
   if (init.prefer) headers.Prefer = init.prefer;
-  const r = await fetch(`${cfg.url}/rest/v1/${path}`, {
-    method: init.method || 'GET',
-    headers,
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  });
-  if (!r.ok) throw new Error(`Supabase ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  let r: Response;
+  try {
+    r = await fetch(`${cfg.url}/rest/v1/${path}`, {
+      method: init.method || 'GET',
+      headers,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+  } catch (e) {
+    throw new Error('Falha ao falar com o Supabase: ' + redact(e));
+  }
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${redact((await r.text()).slice(0, 300))}`);
   const text = await r.text();
   return text ? JSON.parse(text) : null;
 }
