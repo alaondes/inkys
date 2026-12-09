@@ -9,11 +9,10 @@
 //   { action: 'delete', id }                 apaga um produto
 //   { action: 'bulk', products, prune? }     envia todos; prune=true remove do Supabase os que não estão na lista
 
-import { initializeApp, getApps } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import { sb, sbConfig } from '../_lib/supabase.js';
 
-const PROJECT_ID = 'inkys-1ce80';
+// Chave pública da web do Firebase (a mesma que já vai no site). Serve para o Google confirmar o login.
+const WEB_API_KEY = 'AIzaSyB0zkgYZAg33H9AOXk2DT8GhPFLnoljXvo';
 
 function stripId(p: any) {
   const { id, ...rest } = p || {};
@@ -24,11 +23,16 @@ async function assertAdmin(req: any) {
   const header = String(req.headers?.authorization || '');
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) throw Object.assign(new Error('Sem login'), { status: 401 });
-  if (!getApps().length) initializeApp({ projectId: PROJECT_ID });
   let email = '';
   try {
-    const decoded = await getAuth().verifyIdToken(token);
-    email = String(decoded.email || '').toLowerCase();
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${WEB_API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: token }),
+    });
+    if (!r.ok) throw new Error('token recusado');
+    const j: any = await r.json();
+    email = String(j?.users?.[0]?.email || '').toLowerCase();
   } catch {
     throw Object.assign(new Error('Login inválido'), { status: 401 });
   }
