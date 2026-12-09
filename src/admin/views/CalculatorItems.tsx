@@ -152,11 +152,6 @@ export function CalculatorItems() {
         </div>
       )}
 
-      {/* Barra de salvar: acompanha a rolagem e fica acima do menu de baixo no celular */}
-      <div className={`sticky bottom-24 lg:bottom-4 z-30 rounded-2xl p-3 flex items-center justify-between gap-3 shadow-lg border ${dirty ? 'bg-amber-50 border-amber-300' : 'bg-white border-slate-200'}`}>
-        <span className={`text-sm font-semibold ${dirty ? 'text-amber-800' : 'text-slate-500'}`}>{dirty ? 'Alterações não salvas' : '✓ Tudo salvo'}</span>
-        <button className={btnPrimary} disabled={!dirty || saving} onClick={save}><Save size={16} /> {saving ? 'Salvando...' : 'Salvar alterações'}</button>
-      </div>
     </div>
   );
 }
