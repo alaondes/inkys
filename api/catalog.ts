@@ -74,6 +74,9 @@ async function productsFromFirestore(): Promise<any[]> {
   return out;
 }
 
+let settingsMemo: { value: any; at: number } | null = null;
+const SETTINGS_MEMO_MS = 120_000;
+
 export default async function handler(req: any, res: any) {
   try {
     let source = 'supabase';
@@ -90,18 +93,28 @@ export default async function handler(req: any, res: any) {
     });
 
     // Configurações da loja (banners, cores, menu…): também em cache, para visitantes não lerem o Firestore.
+    // Como o cache dos produtos agora é curto, as configurações ficam guardadas na memória da função por
+    // alguns minutos: assim o Firestore continua sendo lido poucas vezes por hora.
     let settings: any = null;
-    try {
-      const sr = await fetch(`${BASE}/config/settings`);
-      if (sr.ok) { const sd: any = await sr.json(); settings = decodeFields(sd.fields || {}); }
-    } catch { /* sem configurações: a loja usa o que já tem guardado */ }
+    if (settingsMemo && Date.now() - settingsMemo.at < SETTINGS_MEMO_MS) {
+      settings = settingsMemo.value;
+    } else {
+      try {
+        const sr = await fetch(`${BASE}/config/settings`);
+        if (sr.ok) {
+          const sd: any = await sr.json();
+          settings = decodeFields(sd.fields || {});
+          settingsMemo = { value: settings, at: Date.now() };
+        } else if (settingsMemo) settings = settingsMemo.value;
+      } catch { settings = settingsMemo ? settingsMemo.value : null; /* sem configurações: a loja usa o que já tem guardado */ }
+    }
 
-    // s-maxage: Vercel's edge serves the same answer for CACHE_SECONDS.
-    // stale-while-revalidate: after that it still answers instantly while fetching a fresh copy.
-    // Do Supabase (sem limite de leituras) o cache é curto, para o preço editado no painel aparecer logo.
+    // s-maxage: a Vercel entrega a mesma resposta durante esse tempo.
+    // Do Supabase (sem limite de leituras) o cache é curto e SEM "tolerância" de resposta velha,
+    // para o preço editado no painel aparecer logo (no máximo ~10 segundos).
     // Do Firestore (cota diária limitada) continua longo, para não gastar leituras.
     const cache = source === 'supabase'
-      ? 'public, max-age=0, s-maxage=20, stale-while-revalidate=40'
+      ? 'public, max-age=0, s-maxage=10'
       : `public, max-age=60, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=86400`;
     res.setHeader('Cache-Control', cache);
     res.status(200).json({ products, settings, source, ...(source === 'firestore' && fallbackReason ? { fallbackReason } : {}), generatedAt: new Date().toISOString() });
