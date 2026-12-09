@@ -15,6 +15,7 @@ import { subscribeShared } from '../hooks/sharedSnapshot';
 import { moveOrderStock } from '../utils/materialStock';
 import { syncOrderToAccounting } from '../utils/accountingSync';
 import { buildReceipt } from '../utils/orderStatus';
+import { couponProblem, couponDiscount } from '../../lib/coupon';
 
 export function Pos() {
   const { products } = useProducts();
@@ -267,11 +268,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
 
   const subtotal = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
   const pixDiscountAmount = applyPixDiscount ? subtotal * (settings.pixDiscount || 0) : 0;
-  const couponDiscountAmount = appliedCoupon
-    ? (appliedCoupon.type === 'percentage'
-        ? subtotal * Math.min(100, Math.max(0, Number(appliedCoupon.value) || 0)) / 100
-        : Math.min(subtotal, Number(appliedCoupon.value) || 0))
-    : 0;
+  const couponDiscountAmount = appliedCoupon ? couponDiscount(appliedCoupon, subtotal) : 0;
   const discountAmount = pixDiscountAmount + (extraDiscount || 0) + couponDiscountAmount;
 
   // Mesmas regras de validação da loja online.
@@ -282,10 +279,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
       const snap = await getDocs(query(collection(db, 'coupons'), where('code', '==', code)));
       if (snap.empty) { toast.error('Cupom inválido ou não encontrado.'); return; }
       const c: any = snap.docs[0].data();
-      if (!c.active) { toast.error('Este cupom está inativo.'); return; }
-      if (c.expiresAt && new Date(c.expiresAt + 'T23:59:59') < new Date()) { toast.error('Este cupom expirou.'); return; }
-      if (c.maxUses && (c.usedCount || 0) >= c.maxUses) { toast.error('Este cupom já atingiu o limite de usos.'); return; }
-      if (c.minPurchase && subtotal < c.minPurchase) { toast.error('Compra mínima do cupom: ' + formatPrice(c.minPurchase)); return; }
+      const problem = couponProblem(c, subtotal);
+      if (problem) { toast.error(problem); return; }
       setAppliedCoupon({ id: snap.docs[0].id, ...c });
       toast.success('Cupom aplicado!');
     } catch (e) {
@@ -311,6 +306,21 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
     if (!customerInfo.name) {
       toast.error("Informe o nome do cliente.");
       return;
+    }
+    // Cupom de um uso por cliente: confere se este e-mail/telefone já usou.
+    if (appliedCoupon?.onePerCustomer && status !== 'Orçamento') {
+      try {
+        const digits = (v: string) => String(v || '').replace(/\D/g, '');
+        const em = String(customerInfo.email || '').trim().toLowerCase();
+        const ph = digits(customerInfo.phone);
+        const snap = await getDocs(query(collection(db, 'orders'), where('couponId', '==', String(appliedCoupon.id))));
+        const already = snap.docs.some((d: any) => {
+          const o = d.data();
+          if (d.id === editingOrderId || o.status === 'Cancelado') return false;
+          return (em && String(o.email || '').trim().toLowerCase() === em) || (ph.length >= 8 && digits(o.phone) === ph);
+        });
+        if (already) { toast.error('Este cupom vale um uso por cliente e este cliente já usou.'); return; }
+      } catch (e) { console.warn('Não foi possível conferir o uso do cupom:', e); }
     }
 
     setIsSaving(true);

@@ -22,6 +22,43 @@ async function getRow(table: string, id: string) {
   return rows?.[0] as { id: string; data: any } | undefined;
 }
 
+// Confere o cupom no servidor (a loja também confere, mas o navegador não é confiável).
+async function couponProblem(couponId: string, items: any[], email: string, phone: string, claimed: number): Promise<string | null> {
+  if (!couponId) return null;
+  const row = await getRow('coupons', couponId);
+  if (!row) return 'Cupom não encontrado. Remova o cupom e tente de novo.';
+  const c = row.data || {};
+  const today = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10); // horário de Brasília
+  const sub = items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.quantity) || 1), 0);
+  if (!c.active) return 'Este cupom está inativo.';
+  if (c.startsAt && today < c.startsAt) return 'Este cupom ainda não está valendo.';
+  if (c.expiresAt && today > c.expiresAt) return 'Este cupom expirou.';
+  if (c.maxUses && (Number(c.usedCount) || 0) >= Number(c.maxUses)) return 'Este cupom já atingiu o limite de usos.';
+  if (c.minPurchase && sub < Number(c.minPurchase)) return 'A compra não atinge o valor mínimo do cupom.';
+  const v = Number(c.value) || 0;
+  let allowed = c.type === 'percentage' ? (sub * Math.min(100, Math.max(0, v))) / 100 : Math.min(sub, v);
+  if (c.type === 'percentage' && Number(c.maxDiscount) > 0) allowed = Math.min(allowed, Number(c.maxDiscount));
+  if (claimed > allowed + 0.05) return 'O desconto do cupom não confere. Remova o cupom e aplique de novo.';
+  if (c.onePerCustomer) {
+    const em = email.trim().toLowerCase();
+    const ph = phone.replace(/\D/g, '');
+    if (em || ph.length >= 8) {
+      const code = String(c.code || '').toUpperCase();
+      const a1 = await sb(`orders?data->>coupon=eq.${q(code)}&select=id,data&limit=500`);
+      const a2 = await sb(`orders?data->shippingInfo->>coupon=eq.${q(code)}&select=id,data&limit=500`);
+      const used = [...(a1 || []), ...(a2 || [])].some((r: any) => {
+        const o = r.data || {};
+        if (o.status === 'Cancelado') return false;
+        const oe = String(o.email || o.shippingInfo?.email || '').trim().toLowerCase();
+        const op = String(o.phone || o.shippingInfo?.phone || '').replace(/\D/g, '');
+        return (em && oe === em) || (ph.length >= 8 && op === ph);
+      });
+      if (used) return 'Este cupom vale um uso por cliente e você já usou.';
+    }
+  }
+  return null;
+}
+
 // Confere se cada item do carrinho existe e tem estoque suficiente. Devolve o primeiro problema, se houver.
 async function stockProblem(items: any[]): Promise<string | null> {
   for (const it of items) {
@@ -92,6 +129,8 @@ export default async function handler(req: any, res: any) {
       const items = Array.isArray(body.items) ? body.items.slice(0, 100) : [];
       const problem = await stockProblem(items);
       if (problem) return res.status(409).json({ error: problem });
+      const cProblem = await couponProblem(String(body.couponId || ''), items, String(body.email || ''), String(body.phone || ''), Number(body.couponDiscount) || 0);
+      if (cProblem) return res.status(409).json({ error: cProblem });
       const orderId = await rpc('next_order_id', { p_status: 'Pendente', p_store: String(body.storeName || 'Inkys').slice(0, 40) });
       return res.status(200).json({ orderId });
     }
@@ -109,6 +148,8 @@ export default async function handler(req: any, res: any) {
       const items = order.items as any[];
       const problem = await stockProblem(items);
       if (problem) throw fail(409, problem);
+      const cProblem = await couponProblem(String(body.couponId || ''), items, String(order.email || order.shippingInfo?.email || ''), String(order.phone || order.shippingInfo?.phone || ''), Number(order.shippingInfo?.couponDiscount) || 0);
+      if (cProblem) throw fail(409, cProblem);
 
       const now = new Date();
       const firstName = String(order.customer || '').trim().split(' ')[0] || '';

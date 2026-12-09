@@ -299,7 +299,7 @@ export function Storefront() {
         const idResp = await fetch('/api/store', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ a: 'order-id', storeName: settings.storeName, items: cleanItems.map((i: any) => ({ id: i.id, name: i.name, quantity: i.quantity })) })
+          body: JSON.stringify({ a: 'order-id', storeName: settings.storeName, items: cleanItems.map((i: any) => ({ id: i.id, name: i.name, quantity: i.quantity, price: i.price })), couponId: data.couponId || undefined, couponDiscount: Number(data.couponDiscount) || 0, email: data.email || '', phone: data.phone || '' })
         });
         const idJson = await idResp.json().catch(() => ({}));
         if (idResp.status === 409) { toast.error(idJson.error || 'Produto sem estoque suficiente.'); return; }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { couponProblem, couponDiscount } from '../lib/coupon';
 import { CartItem } from '../storefront/Storefront';
 import { CheckoutData } from '../utils/whatsapp';
 import { maskCEP, validateEmail, validateCPF } from '../utils/validation';
@@ -145,26 +146,12 @@ export function CheckoutPage({
       }
 
       const c = cj.coupon;
-      if (!c.active) {
-        toast.error('Este cupom está inativo.');
-        return;
-      }
-      
-      if (c.expiresAt && new Date(c.expiresAt + 'T23:59:59') < new Date()) {
-        toast.error('Este cupom expirou.');
+      const problem = couponProblem(c, cartTotal);
+      if (problem) {
+        toast.error(problem);
         return;
       }
 
-      if (c.maxUses && (c.usedCount || 0) >= c.maxUses) {
-        toast.error('Este cupom já atingiu o limite de usos.');
-        return;
-      }
-
-      if (c.minPurchase && cartTotal < c.minPurchase) {
-        toast.error(`Este cupom exige compra mínima de R$ ${c.minPurchase.toFixed(2).replace('.', ',')}`);
-        return;
-      }
-      
       setAppliedCoupon(c);
       toast.success('Cupom aplicado com sucesso!');
     } catch (e) {
@@ -191,10 +178,8 @@ export function CheckoutPage({
     );
   }
 
-  const cartTotalWithDiscount = appliedCoupon 
-    ? (appliedCoupon.type === 'percentage' 
-        ? cartTotal * (1 - Math.min(100, Math.max(0, appliedCoupon.value)) / 100) 
-        : Math.max(0, cartTotal - appliedCoupon.value))
+  const cartTotalWithDiscount = appliedCoupon
+    ? Math.max(0, cartTotal - couponDiscount(appliedCoupon, cartTotal))
     : cartTotal;
 
   // Same rule as the order saved in Storefront.tsx: 10% off on PIX, after the coupon, before shipping.

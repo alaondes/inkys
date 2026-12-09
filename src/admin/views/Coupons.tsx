@@ -1,242 +1,255 @@
-import { confirmDialog } from '../../lib/confirmDialog';
-import React, { useState, useEffect } from 'react';
-import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc } from '../../lib/db';
-import { subscribeShared } from '../hooks/sharedSnapshot';
-import { db } from '../../lib/banco';
-import { Plus, Trash2, Edit2, Ticket, CheckCircle2, PauseCircle } from 'lucide-react';
-import { PageHeader, StatCard, StatGrid, EmptyState } from '../components/ui';
-import { formatPrice } from '../../data/products';
+import React, { useEffect, useMemo, useState } from 'react';
+import { collection, addDoc, updateDoc, deleteDoc, doc } from '../../lib/db';
+import { Plus, Trash2, Edit2, Ticket, CheckCircle2, ShoppingBag, TrendingUp, Search, MoreHorizontal, Copy, Files, Tag } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { db } from '../../lib/banco';
+import { confirmDialog } from '../../lib/confirmDialog';
+import { formatPrice } from '../../data/products';
 import { logAudit } from '../utils/audit';
+import { useSettings } from '../../context/SettingsContext';
+import { useProducts } from '../../context/ProductContext';
+import { defaultPricingRules, calculateEffectiveFixedCostPct } from '../../lib/pricingUtils';
+import { computeSale } from '../utils/saleProfit';
+import { PageHeader, StatCard, StatGrid, EmptyState, Pill } from '../components/ui';
+import { Modal, Field, inputCls, btnPrimary, btnGhost } from '../components/Modal';
+import { useCollection } from '../hooks/useCollection';
 
-const isExpired = (c: any) => !!c.expiresAt && new Date(c.expiresAt + 'T23:59:59') < new Date();
-const isExhausted = (c: any) => !!c.maxUses && (c.usedCount || 0) >= c.maxUses;
-const couponState = (c: any) => !c.active ? { label: 'Inativo', cls: 'bg-gray-100 text-gray-500' }
-  : isExpired(c) ? { label: 'Expirado', cls: 'bg-amber-100 text-amber-700' }
-  : isExhausted(c) ? { label: 'Esgotado', cls: 'bg-amber-100 text-amber-700' }
-  : { label: 'Ativo', cls: 'bg-green-100 text-green-700' };
-const usageText = (c: any) => `${c.usedCount || 0}${c.maxUses ? '/' + c.maxUses : ''} uso(s)${c.expiresAt ? ' · até ' + c.expiresAt.split('-').reverse().join('/') : ''}`;
+const today = () => new Date().toLocaleDateString('en-CA');
+const fmtDate = (d: string) => d.split('-').reverse().join('/');
+const EMPTY = { code: '', type: 'percentage', value: 0, active: true, minPurchase: 0, maxUses: 0, expiresAt: '', startsAt: '', maxDiscount: 0, onePerCustomer: false };
+
+type State = 'ativo' | 'pausado' | 'agendado' | 'expirado' | 'esgotado';
+const stateOf = (c: any): State =>
+  !c.active ? 'pausado'
+  : c.startsAt && today() < c.startsAt ? 'agendado'
+  : c.expiresAt && today() > c.expiresAt ? 'expirado'
+  : c.maxUses && (c.usedCount || 0) >= c.maxUses ? 'esgotado'
+  : 'ativo';
+const STATE_LABEL: Record<State, { label: string; tone: 'green' | 'slate' | 'amber' | 'red' | 'blue' }> = {
+  ativo: { label: 'Ativo', tone: 'green' }, pausado: { label: 'Pausado', tone: 'slate' }, agendado: { label: 'Agendado', tone: 'blue' },
+  expirado: { label: 'Expirado', tone: 'red' }, esgotado: { label: 'Esgotado', tone: 'amber' },
+};
+const describe = (c: any) => (c.type === 'percentage' ? `${c.value}% de desconto${c.maxDiscount ? ` (até ${formatPrice(c.maxDiscount)})` : ''}` : `${formatPrice(c.value)} de desconto`);
 
 export function Coupons() {
-  const [coupons, setCoupons] = useState<any[]>([]);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [formData, setFormData] = useState({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0, maxUses: 0, expiresAt: '' });
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const { settings } = useSettings();
+  const { products } = useProducts() as any;
+  const { items: coupons } = useCollection<any>('coupons');
+  const { items: orders } = useCollection<any>('orders');
+  const [form, setForm] = useState<any>(null);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<'todos' | State>('todos');
+  const [menuId, setMenuId] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = subscribeShared('coupons', (snapshot) => {
-      setCoupons(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    }, (e) => { console.warn("Firestore snapshot warning:", e.message); });
-    return () => unsubscribe();
-  }, []);
+    if (!menuId) return;
+    const close = () => setMenuId(null);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [menuId]);
 
-  const handleSave = async () => {
-    const loadToast = toast.loading('Salvando cupom...');
+  // Resultado real de cada cupom, calculado a partir dos pedidos que o usaram.
+  const stats = useMemo(() => {
+    const rules = { ...defaultPricingRules, ...(settings?.pricingRules || {}) };
+    const fixedPct = calculateEffectiveFixedCostPct(rules as any);
+    const byId: Record<string, any> = {};
+    (products || []).forEach((p: any) => { byId[String(p.id)] = p; });
+    const map: Record<string, { orders: number; paid: number; discount: number; revenue: number; net: number }> = {};
+    orders.forEach((o: any) => {
+      const code = String(o.coupon || o.shippingInfo?.coupon || '').toUpperCase();
+      if (!code) return;
+      const s = computeSale(o, byId, rules, fixedPct);
+      if (!s) return;
+      const m = (map[code] ||= { orders: 0, paid: 0, discount: 0, revenue: 0, net: 0 });
+      m.orders++;
+      if (s.paid) {
+        m.paid++;
+        m.discount += Number(o.couponDiscount ?? o.shippingInfo?.couponDiscount) || 0;
+        m.revenue += s.total;
+        m.net += s.net;
+      }
+    });
+    return map;
+  }, [orders, products, settings?.pricingRules]);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { todos: coupons.length };
+    coupons.forEach(x => { const s = stateOf(x); c[s] = (c[s] || 0) + 1; });
+    return c;
+  }, [coupons]);
+  const usedList = Object.values(stats);
+  const totalPaid = usedList.reduce((s, m) => s + m.paid, 0);
+  const totalDiscount = usedList.reduce((s, m) => s + m.discount, 0);
+  const totalNet = usedList.reduce((s, m) => s + m.net, 0);
+
+  const term = q.trim().toLowerCase();
+  const list = coupons
+    .filter(c => !term || String(c.code).toLowerCase().includes(term))
+    .filter(c => filter === 'todos' || stateOf(c) === filter)
+    .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+
+  const save = async () => {
+    const data = {
+      code: String(form.code).toUpperCase().trim().replace(/\s+/g, ''),
+      type: form.type,
+      value: Number(form.value) || 0,
+      active: !!form.active,
+      minPurchase: Number(form.minPurchase) || 0,
+      maxUses: Math.max(0, Math.floor(Number(form.maxUses) || 0)),
+      expiresAt: form.expiresAt || '',
+      startsAt: form.startsAt || '',
+      maxDiscount: form.type === 'percentage' ? Math.max(0, Number(form.maxDiscount) || 0) : 0,
+      onePerCustomer: !!form.onePerCustomer,
+    };
+    if (!data.code) return toast.error('O código do cupom é obrigatório.');
+    if (!(data.value > 0)) return toast.error('Informe um valor de desconto maior que zero.');
+    if (data.type === 'percentage' && data.value > 100) return toast.error('A porcentagem não pode passar de 100%.');
+    if (data.type === 'fixed' && data.minPurchase > 0 && data.value > data.minPurchase) return toast.error('O desconto em reais não pode ser maior que o valor mínimo da compra.');
+    if (data.startsAt && data.expiresAt && data.startsAt > data.expiresAt) return toast.error('A data de início não pode ser depois do fim.');
+    if (coupons.some(c => c.id !== form.id && String(c.code).toUpperCase() === data.code)) return toast.error('Já existe outro cupom com esse código.');
+    const label = data.type === 'percentage' ? data.value + '%' : 'R$ ' + data.value;
     try {
-      const dataToSave = {
-        code: formData.code.toUpperCase().trim(),
-        type: formData.type,
-        value: formData.value,
-        active: formData.active,
-        minPurchase: formData.minPurchase,
-        maxUses: Math.max(0, Math.floor(formData.maxUses || 0)),
-        expiresAt: formData.expiresAt || ''
-      };
-
-      if (!dataToSave.code) {
-        toast.error('O código do cupom é obrigatório.', { id: loadToast });
-        return;
-      }
-      if (!(dataToSave.value > 0)) {
-        toast.error('Informe um valor de desconto maior que zero.', { id: loadToast });
-        return;
-      }
-      if (dataToSave.type === 'percentage' && dataToSave.value > 100) {
-        toast.error('A porcentagem não pode passar de 100%.', { id: loadToast });
-        return;
-      }
-      if (!editingId && coupons.some(c => String(c.code).toUpperCase() === dataToSave.code)) {
-        toast.error('Já existe um cupom com esse código.', { id: loadToast });
-        return;
-      }
-
-      if (editingId) {
-        await updateDoc(doc(db, 'coupons', editingId), dataToSave);
-        logAudit('Editou cupom', dataToSave.code, `${dataToSave.type === 'percentage' ? dataToSave.value + '%' : 'R$ ' + dataToSave.value}`);
-        toast.success('Cupom atualizado com sucesso!', { id: loadToast });
+      if (form.id) {
+        await updateDoc(doc(db, 'coupons', form.id), data);
+        logAudit('Editou cupom', data.code, label);
+        toast.success('Cupom atualizado!');
       } else {
-        await addDoc(collection(db, 'coupons'), dataToSave);
-        logAudit('Criou cupom', dataToSave.code, `${dataToSave.type === 'percentage' ? dataToSave.value + '%' : 'R$ ' + dataToSave.value}`);
-        toast.success('Cupom criado com sucesso!', { id: loadToast });
+        await addDoc(collection(db, 'coupons'), { ...data, usedCount: 0 });
+        logAudit('Criou cupom', data.code, label);
+        toast.success('Cupom criado!');
       }
-      setIsModalOpen(false);
-      setEditingId(null);
-      setFormData({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0, maxUses: 0, expiresAt: '' });
-    } catch (e: any) {
-      console.error(e);
-      toast.error('Erro ao salvar cupom: ' + (e.message || 'Erro desconhecido'), { id: loadToast });
-    }
+      setForm(null);
+    } catch (e: any) { toast.error('Erro ao salvar cupom: ' + (e.message || 'desconhecido')); }
   };
 
-  const handleEdit = (c: any) => {
-    setFormData({ code: c.code, type: c.type, value: c.value, active: c.active, minPurchase: c.minPurchase || 0, maxUses: c.maxUses || 0, expiresAt: c.expiresAt || '' });
-    setEditingId(c.id);
-    setIsModalOpen(true);
+  const toggle = async (c: any) => {
+    try { await updateDoc(doc(db, 'coupons', c.id), { active: !c.active }); toast.success(c.active ? 'Cupom pausado.' : 'Cupom ativado.'); logAudit(c.active ? 'Pausou cupom' : 'Ativou cupom', c.code); }
+    catch (e: any) { toast.error('Erro: ' + e.message); }
   };
 
-  const handleDelete = async (id: string) => {
-    if (await confirmDialog('Tem certeza de que deseja excluir este cupom?')) {
-      const loadToast = toast.loading('Excluindo cupom...');
-      try {
-        await deleteDoc(doc(db, 'coupons', id));
-        logAudit('Excluiu cupom', String(coupons.find(c => c.id === id)?.code || id));
-        toast.success('Cupom excluído com sucesso!', { id: loadToast });
-      } catch (e: any) {
-        console.error(e);
-        toast.error('Erro ao excluir cupom: ' + (e.message || 'Erro desconhecido'), { id: loadToast });
-      }
-    }
+  const remove = async (c: any) => {
+    const st = stats[String(c.code).toUpperCase()];
+    const used = (c.usedCount || 0) > 0 || (st && st.orders > 0);
+    const aviso = used ? `\n\nAtenção: este cupom já foi usado${st ? ` em ${st.orders} pedido(s)` : ''}. Os pedidos continuam, mas o resultado do cupom deixa de aparecer aqui. Se só quer parar de usar, prefira "Pausar".` : '';
+    if (!(await confirmDialog(`Excluir o cupom ${c.code}?${aviso}`))) return;
+    try { await deleteDoc(doc(db, 'coupons', c.id)); logAudit('Excluiu cupom', String(c.code)); toast.success('Cupom excluído.'); }
+    catch (e: any) { toast.error('Erro ao excluir: ' + e.message); }
   };
+
+  const copy = (c: any) => navigator.clipboard?.writeText(c.code).then(() => toast.success(`Código ${c.code} copiado.`)).catch(() => toast.error('Não foi possível copiar.'));
+  const duplicate = (c: any) => setForm({ ...EMPTY, ...c, id: undefined, code: String(c.code) + '2', usedCount: undefined, active: false });
+
+  const Chip = ({ id, label }: { id: 'todos' | State; label: string }) => (
+    <button onClick={() => setFilter(id)} className={`px-4 py-2 rounded-full text-sm font-bold border whitespace-nowrap ${filter === id ? 'bg-[var(--color-primary)] text-white border-transparent' : 'bg-white text-slate-700 border-slate-200'}`}>{label}{counts[id] ? ` (${counts[id]})` : ''}</button>
+  );
+  const menuBtn = 'w-full text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2';
 
   return (
     <div className="space-y-4 lg:space-y-6">
-      <PageHeader
-        icon={Ticket}
-        title="Cupons de Desconto"
-        subtitle="Crie códigos de desconto para seus clientes usarem na compra."
-        actions={
-        <button onClick={() => { setEditingId(null); setFormData({ code: '', type: 'percentage', value: 0, active: true, minPurchase: 0, maxUses: 0, expiresAt: '' }); setIsModalOpen(true); }} className="w-full lg:w-auto justify-center bg-[var(--color-primary)] text-white px-4 py-3 lg:py-2 rounded-2xl lg:rounded-lg font-bold text-sm uppercase tracking-wider hover:brightness-110 flex items-center gap-2">
-          <Plus size={18} /> Novo Cupom
-        </button>
-        }
-      />
+      <PageHeader icon={Ticket} title="Cupons de Desconto" subtitle="Crie códigos de desconto e veja quanto cada um rendeu de verdade."
+        actions={<button className={btnPrimary} onClick={() => setForm({ ...EMPTY })}><Plus size={18} /> Novo cupom</button>} />
 
       <StatGrid>
-        <StatCard icon={Ticket} tone="violet" label="Cupons" value={coupons.length} />
-        <StatCard icon={CheckCircle2} tone="green" label="Ativos" value={coupons.filter(c => c.active).length} />
-        <StatCard icon={PauseCircle} tone="slate" label="Inativos" value={coupons.filter(c => !c.active).length} />
+        <StatCard icon={CheckCircle2} tone="green" label="Cupons valendo" value={counts.ativo || 0} hint={`${coupons.length} cadastrado(s)`} />
+        <StatCard icon={ShoppingBag} tone="blue" label="Vendas com cupom" value={totalPaid} hint="pagas" />
+        <StatCard icon={Tag} tone="amber" label="Desconto dado" value={formatPrice(totalDiscount)} hint="em vendas pagas" />
+        <StatCard icon={TrendingUp} tone={totalNet >= 0 ? 'green' : 'red'} label="Lucro líquido com cupom" value={formatPrice(totalNet)} hint="já descontado o cupom" />
       </StatGrid>
 
-      {/* Phone: one card per coupon */}
-      <div className="lg:hidden space-y-2.5">
-        {coupons.map(c => (
-          <div key={c.id} className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4">
-            <div className="flex items-center gap-3">
-              <button onClick={() => handleEdit(c)} className="flex-1 min-w-0 text-left">
-                <span className="block text-base font-black text-slate-900 tracking-wide truncate">{c.code}</span>
-                <span className="block text-[11px] text-slate-500 font-medium">
-                  {c.type === 'percentage' ? `${c.value}% de desconto` : `${formatPrice(c.value)} de desconto`}
-                  {' · '}
-                  {c.minPurchase ? `mínimo ${formatPrice(c.minPurchase)}` : 'sem mínimo'}
-                </span>
-                <span className="block text-[11px] text-slate-400 font-medium">{usageText(c)}</span>
-              </button>
-              <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold ${couponState(c).cls}`}>
-                {couponState(c).label}
-              </span>
-            </div>
-            <div className="flex gap-2 mt-3">
-              <button onClick={() => handleEdit(c)} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-bold">
-                <Edit2 size={14} /> Editar
-              </button>
-              <button onClick={() => handleDelete(c.id)} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-red-50 text-red-600 text-xs font-bold">
-                <Trash2 size={14} /> Excluir
-              </button>
-            </div>
-          </div>
-        ))}
-        {coupons.length === 0 && (
-          <EmptyState icon={Ticket} title="Nenhum cupom cadastrado" text="Crie o primeiro cupom para oferecer descontos na loja." />
-        )}
+      <div className="relative">
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input className={inputCls + ' pl-9'} placeholder="Buscar cupom pelo código..." value={q} onChange={e => setQ(e.target.value)} />
+      </div>
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+        <Chip id="todos" label="Todos" /><Chip id="ativo" label="Ativos" /><Chip id="pausado" label="Pausados" /><Chip id="agendado" label="Agendados" /><Chip id="expirado" label="Expirados" /><Chip id="esgotado" label="Esgotados" />
       </div>
 
-      {/* Computer: table */}
-      <div className="hidden lg:block bg-white rounded-3xl overflow-hidden border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)]">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[600px]">
-            <thead>
-              <tr className="border-b border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500">
-                <th className="p-4 font-bold">Código</th>
-                <th className="p-4 font-bold">Desconto</th>
-                <th className="p-4 font-bold">Min. Compra</th>
-                <th className="p-4 font-bold">Usos / Validade</th>
-                <th className="p-4 font-bold">Status</th>
-                <th className="p-4 font-bold text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {coupons.map(c => (
-                <tr key={c.id}>
-                  <td className="p-4 font-bold text-gray-900">{c.code}</td>
-                  <td className="p-4 text-gray-500">{c.type === 'percentage' ? `${c.value}%` : formatPrice(c.value)}</td>
-                  <td className="p-4 text-gray-500">{c.minPurchase ? formatPrice(c.minPurchase) : 'Sem mínimo'}</td>
-                  <td className="p-4 text-gray-500 text-sm">{usageText(c)}</td>
-                  <td className="p-4">
-                    <span className={`px-2 py-1 rounded text-xs font-bold ${couponState(c).cls}`}>
-                      {couponState(c).label}
-                    </span>
-                  </td>
-                  <td className="p-4 text-right space-x-2">
-                    <button onClick={() => handleEdit(c)} className="text-gray-400 hover:text-gray-900"><Edit2 size={18} /></button>
-                    <button onClick={() => handleDelete(c.id)} className="text-red-400 hover:text-red-600"><Trash2 size={18} /></button>
-                  </td>
-                </tr>
-              ))}
-              {coupons.length === 0 && (
-                <tr><td colSpan={6} className="p-8 text-center text-gray-500">Nenhum cupom cadastrado.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {list.length === 0 ? (
+        <EmptyState icon={Ticket} title={coupons.length ? 'Nenhum cupom nesta lista' : 'Nenhum cupom cadastrado'}
+          text={coupons.length ? 'Troque o filtro ou a busca.' : 'Crie o primeiro cupom para oferecer desconto na loja e no PDV. Depois você vê aqui quanto ele vendeu e quanto sobrou de lucro.'}
+          action={<button className={btnPrimary} onClick={() => setForm({ ...EMPTY })}><Plus size={18} /> Criar cupom</button>} />
+      ) : (
+        <div className="grid gap-2.5 lg:grid-cols-2">
+          {list.map(c => {
+            const st = STATE_LABEL[stateOf(c)];
+            const r = stats[String(c.code).toUpperCase()];
+            return (
+              <div key={c.id} className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-base font-black text-slate-900 tracking-wide truncate">{c.code}</p>
+                    <p className="text-xs text-slate-500">{describe(c)}{c.minPurchase ? ` · mínimo ${formatPrice(c.minPurchase)}` : ''}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {c.usedCount || 0}{c.maxUses ? `/${c.maxUses}` : ''} uso(s)
+                      {c.startsAt ? ` · de ${fmtDate(c.startsAt)}` : ''}{c.expiresAt ? ` · até ${fmtDate(c.expiresAt)}` : ''}
+                      {c.onePerCustomer ? ' · 1 por cliente' : ''}
+                    </p>
+                  </div>
+                  <Pill tone={st.tone}>{st.label}</Pill>
+                  <div className="relative shrink-0">
+                    <button onClick={(e) => { e.stopPropagation(); setMenuId(menuId === c.id ? null : c.id); }} className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500" aria-label="Mais ações"><MoreHorizontal size={18} /></button>
+                    {menuId === c.id && (
+                      <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-slate-200 rounded-2xl shadow-xl z-30 py-1 overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <button className={menuBtn} onClick={() => { setMenuId(null); setForm({ ...EMPTY, ...c }); }}><Edit2 size={14} /> Editar</button>
+                        <button className={menuBtn} onClick={() => { setMenuId(null); copy(c); }}><Copy size={14} /> Copiar código</button>
+                        <button className={menuBtn} onClick={() => { setMenuId(null); duplicate(c); }}><Files size={14} /> Duplicar</button>
+                        <button className={menuBtn + ' !text-red-600'} onClick={() => { setMenuId(null); remove(c); }}><Trash2 size={14} /> Excluir</button>
+                      </div>
+                    )}
+                  </div>
+                </div>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4">
-          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 relative max-h-[92dvh] overflow-y-auto">
-            <h3 className="text-xl font-bold mb-4">{editingId ? 'Editar Cupom' : 'Novo Cupom'}</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="text-[10px] uppercase font-bold text-gray-500">Código</label>
-                <input type="text" value={formData.code} onChange={e => setFormData({...formData, code: e.target.value.toUpperCase()})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none uppercase" placeholder="Ex: PRIMEIRACOMPRA10" />
-              </div>
-              <div className="flex gap-4">
-                <div className="flex-1">
-                  <label className="text-[10px] uppercase font-bold text-gray-500">Tipo</label>
-                  <select value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none">
-                    <option value="percentage">Porcentagem (%)</option>
-                    <option value="fixed">Valor Fixo (R$)</option>
-                  </select>
+                <div className="grid grid-cols-3 gap-2 mt-3 text-center">
+                  <div className="bg-slate-50 rounded-xl py-2"><p className="text-[10px] text-slate-500 font-semibold">Vendas pagas</p><p className="text-sm font-black">{r?.paid || 0}</p></div>
+                  <div className="bg-slate-50 rounded-xl py-2"><p className="text-[10px] text-slate-500 font-semibold">Desconto dado</p><p className="text-sm font-black">{formatPrice(r?.discount || 0)}</p></div>
+                  <div className="bg-slate-50 rounded-xl py-2"><p className="text-[10px] text-slate-500 font-semibold">Lucro líquido</p><p className={`text-sm font-black ${(r?.net || 0) < 0 ? 'text-red-600' : 'text-emerald-600'}`}>{formatPrice(r?.net || 0)}</p></div>
                 </div>
-                <div className="flex-1">
-                  <label className="text-[10px] uppercase font-bold text-gray-500">Valor</label>
-                  <input type="number" min="0" value={formData.value || ''} onChange={e => setFormData({...formData, value: parseFloat(e.target.value) || 0})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" />
+
+                <div className="flex items-center gap-2 mt-3">
+                  <button onClick={() => toggle(c)} role="switch" aria-checked={!!c.active} className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${c.active ? 'bg-emerald-500' : 'bg-slate-300'}`}>
+                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full transition-transform ${c.active ? 'translate-x-5' : ''}`} />
+                  </button>
+                  <span className="text-xs font-semibold text-slate-600 flex-1">{c.active ? 'Cupom ligado' : 'Cupom pausado'}</span>
+                  <button onClick={() => setForm({ ...EMPTY, ...c })} className="px-4 py-2 rounded-2xl bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1.5"><Edit2 size={14} /> Editar</button>
                 </div>
               </div>
-              <div>
-                <label className="text-[10px] uppercase font-bold text-gray-500">Valor Mínimo de Compra (R$ 0 = Sem mínimo)</label>
-                <input type="number" min="0" value={formData.minPurchase || ''} onChange={e => setFormData({...formData, minPurchase: parseFloat(e.target.value) || 0})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" />
-              </div>
-              <div className="flex gap-4">
-                <div className="flex-1">
-                  <label className="text-[10px] uppercase font-bold text-gray-500">Limite de usos (0 = ilimitado)</label>
-                  <input type="number" min="0" step="1" value={formData.maxUses || ''} onChange={e => setFormData({...formData, maxUses: parseInt(e.target.value) || 0})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" />
-                </div>
-                <div className="flex-1">
-                  <label className="text-[10px] uppercase font-bold text-gray-500">Válido até (opcional)</label>
-                  <input type="date" value={formData.expiresAt} onChange={e => setFormData({...formData, expiresAt: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:border-[var(--color-primary)] outline-none" />
-                </div>
-              </div>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={formData.active} onChange={e => setFormData({...formData, active: e.target.checked})} className="accent-[var(--color-primary)] w-4 h-4" />
-                <span className="text-sm font-medium">Cupom Ativo</span>
-              </label>
-            </div>
-            <div className="flex justify-end gap-3 mt-6">
-              <button onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-gray-500 font-bold text-sm uppercase tracking-wider hover:bg-gray-100 rounded-lg">Cancelar</button>
-              <button onClick={handleSave} className="bg-[var(--color-primary)] text-white px-4 py-2 rounded-lg font-bold text-sm uppercase tracking-wider hover:brightness-110">Salvar</button>
-            </div>
-          </div>
+            );
+          })}
         </div>
+      )}
+
+      {form && (
+        <Modal title={form.id ? 'Editar cupom' : 'Novo cupom'} onClose={() => setForm(null)}
+          footer={<><button className={btnGhost} onClick={() => setForm(null)}>Cancelar</button><button className={btnPrimary} onClick={save}>{form.id ? 'Salvar' : 'Criar cupom'}</button></>}>
+          <Field label="Código do cupom" hint="O cliente digita este código. Sem espaços (ex.: NATAL10)."><input className={inputCls + ' uppercase font-bold tracking-wide'} value={form.code} onChange={e => setForm({ ...form, code: e.target.value.toUpperCase() })} autoFocus /></Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Tipo de desconto">
+              <select className={inputCls} value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
+                <option value="percentage">Porcentagem (%)</option><option value="fixed">Valor fixo (R$)</option>
+              </select>
+            </Field>
+            <Field label={form.type === 'percentage' ? 'Porcentagem' : 'Valor em reais'}><input type="number" min={0} step="0.01" className={inputCls} value={form.value || ''} onChange={e => setForm({ ...form, value: e.target.value })} /></Field>
+          </div>
+          {form.type === 'percentage' && (
+            <Field label="Desconto máximo (R$)" hint="Opcional. Ex.: 20% de desconto, no máximo R$ 30. Deixe vazio para não limitar."><input type="number" min={0} step="0.01" className={inputCls} value={form.maxDiscount || ''} onChange={e => setForm({ ...form, maxDiscount: e.target.value })} /></Field>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Compra mínima (R$)" hint="Vazio = sem mínimo."><input type="number" min={0} step="0.01" className={inputCls} value={form.minPurchase || ''} onChange={e => setForm({ ...form, minPurchase: e.target.value })} /></Field>
+            <Field label="Limite de usos" hint="Vazio = ilimitado."><input type="number" min={0} step="1" className={inputCls} value={form.maxUses || ''} onChange={e => setForm({ ...form, maxUses: e.target.value })} /></Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Vale a partir de" hint="Opcional."><input type="date" className={inputCls} value={form.startsAt || ''} onChange={e => setForm({ ...form, startsAt: e.target.value })} /></Field>
+            <Field label="Vale até" hint="Opcional."><input type="date" className={inputCls} value={form.expiresAt || ''} onChange={e => setForm({ ...form, expiresAt: e.target.value })} /></Field>
+          </div>
+          <label className="flex items-start gap-2 text-sm font-medium cursor-pointer">
+            <input type="checkbox" className="accent-[var(--color-primary)] w-4 h-4 mt-0.5" checked={!!form.onePerCustomer} onChange={e => setForm({ ...form, onePerCustomer: e.target.checked })} />
+            <span>Um uso por cliente <span className="block text-[11px] text-slate-400 font-normal">O mesmo e-mail ou telefone não consegue usar de novo.</span></span>
+          </label>
+          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+            <input type="checkbox" className="accent-[var(--color-primary)] w-4 h-4" checked={!!form.active} onChange={e => setForm({ ...form, active: e.target.checked })} />
+            Cupom ligado
+          </label>
+        </Modal>
       )}
     </div>
   );
