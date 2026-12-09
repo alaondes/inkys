@@ -31,6 +31,7 @@ import { Materials } from './views/Materials';
 import { Agenda } from './views/Agenda';
 import { Sales } from './views/Sales';
 import { MyArea } from './views/MyArea';
+import { CalculatorItems } from './views/CalculatorItems';
 import { Kits } from './views/Kits';
 import { Calculators } from './views/Calculators';
 import { Help as HelpView } from './views/Help';
@@ -288,6 +289,7 @@ export function AdminApp() {
                 { path: '/admin/avulsos', icon: Layers, label: getLabel('/admin/avulsos', `Atendimento & ${settings?.posCustomItemLabel || 'Personalizáveis'}`), permission: 'avulsos' },
         { path: '/admin/kits', icon: Boxes, label: getLabel('/admin/kits', 'Kits e Combos'), permission: 'products' },
         { path: '/admin/materials', icon: Package, label: getLabel('/admin/materials', 'Materiais & Estoque'), permission: 'products' },
+        { path: '/admin/calculator-items', icon: Calculator, label: getLabel('/admin/calculator-items', 'Itens da Calculadora (m²)'), permission: 'users' },
         { path: '/admin/suppliers', icon: Truck, label: getLabel('/admin/suppliers', 'Fornecedores'), permission: 'products' },
         { path: '/admin/custom-products', icon: Sparkles, label: getLabel('/admin/custom-products', 'Personalizados & Brindes'), permission: 'customProducts' },
       ]
@@ -599,6 +601,7 @@ export function AdminApp() {
               <Route path="/products" element={userPermissions?.products ? <Products /> : <AccessDenied />} />
               <Route path="/custom-products" element={userPermissions?.customProducts ? <CustomProductsAdmin /> : <AccessDenied />} />
               <Route path="/my-area" element={<MyArea />} />
+              <Route path="/calculator-items" element={userPermissions?.users ? <CalculatorItems /> : <AccessDenied />} />
               <Route path="/sales" element={userPermissions?.orders ? <Sales /> : <AccessDenied />} />
               <Route path="/orders" element={userPermissions?.orders ? <Orders initialMode="table" /> : <AccessDenied />} />
               <Route path="/production" element={userPermissions?.production ? <Orders initialMode="kanban" /> : <AccessDenied />} />
