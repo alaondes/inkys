@@ -30,6 +30,7 @@ import { Suppliers } from './views/Suppliers';
 import { Materials } from './views/Materials';
 import { Agenda } from './views/Agenda';
 import { Sales } from './views/Sales';
+import { MyArea } from './views/MyArea';
 import { Kits } from './views/Kits';
 import { Calculators } from './views/Calculators';
 import { Help as HelpView } from './views/Help';
@@ -298,6 +299,7 @@ export function AdminApp() {
       color: 'text-purple-600 bg-purple-50 border-purple-200',
       activeBorder: 'border-purple-600',
       items: [
+        { path: '/admin/my-area', icon: UserCheck, label: getLabel('/admin/my-area', 'Minha Área (Vendas e Comissão)'), permission: 'general' },
         { path: '/admin/customers', icon: Users, label: getLabel('/admin/customers', 'Cadastro de Clientes'), permission: 'customers' },
         { path: '/admin/hr', icon: UserCheck, label: getLabel('/admin/hr', 'RH, Equipe & Comissões'), permission: 'hr' },
         { path: '/admin/users', icon: Shield, label: getLabel('/admin/users', 'Vendedores & Usuários'), permission: 'users' },
@@ -596,6 +598,7 @@ export function AdminApp() {
               <Route path="/reports" element={userPermissions?.overview ? <Overview /> : <AccessDenied />} />
               <Route path="/products" element={userPermissions?.products ? <Products /> : <AccessDenied />} />
               <Route path="/custom-products" element={userPermissions?.customProducts ? <CustomProductsAdmin /> : <AccessDenied />} />
+              <Route path="/my-area" element={<MyArea />} />
               <Route path="/sales" element={userPermissions?.orders ? <Sales /> : <AccessDenied />} />
               <Route path="/orders" element={userPermissions?.orders ? <Orders initialMode="table" /> : <AccessDenied />} />
               <Route path="/production" element={userPermissions?.production ? <Orders initialMode="kanban" /> : <AccessDenied />} />
