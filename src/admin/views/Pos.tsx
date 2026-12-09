@@ -12,6 +12,9 @@ import { generateSequentialId } from '../../lib/firestoreUtils';
 import { useLocation } from 'react-router-dom';
 import { useCollection } from '../hooks/useCollection';
 import { subscribeShared } from '../hooks/sharedSnapshot';
+import { moveOrderStock } from '../utils/materialStock';
+import { syncOrderToAccounting } from '../utils/accountingSync';
+import { buildReceipt } from '../utils/orderStatus';
 
 export function Pos() {
   const { products } = useProducts();
@@ -44,6 +47,9 @@ Essa política nos permite manter um processo organizado, assegurar a disponibil
 Agradecemos pela compreensão, confiança e preferência. Estamos à disposição para esclarecer qualquer dúvida e tornar sua experiência a melhor possível.`);
   const [customersList, setCustomersList] = useState<any[]>([]);
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
+  const [alreadyPaid, setAlreadyPaid] = useState(false);
+  const [deliveryDate, setDeliveryDate] = useState('');
+  const [internalNotes, setInternalNotes] = useState('');
 
   React.useEffect(() => {
     const unsubscribe = subscribeShared('orders', (snapshot) => {
@@ -82,6 +88,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         doc: order.doc || order.shippingInfo?.cpf || ''
       });
       setNotes(order.notes || '');
+      setDeliveryDate(order.deliveryDate || '');
+      setInternalNotes(order.internalNotes || '');
       setPaymentPolicy(order.paymentPolicy || paymentPolicy);
       setShippingMode(order.shippingMode || 'retirada');
       setShippingCost(order.shippingCost || 0);
@@ -170,6 +178,9 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
 
   const addToCart = (product: any) => {
     const existing = cart.find(item => item.id === product.id);
+    if (product.stock !== undefined && product.stock !== null && product.stock <= (existing ? existing.quantity : 0)) {
+      toast(product.stock <= 0 ? `"${product.name}" está esgotado no estoque.` : `Estoque de "${product.name}": só ${product.stock} un.`, { icon: '⚠️' });
+    }
     if (existing) {
       setCart(cart.map(item => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item));
     } else {
@@ -289,6 +300,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
   }, [total, paymentMethod, paymentCondition]);
 
   const handleSave = async (status: 'Pendente' | 'Orçamento') => {
+    // "Já pago" só vale para venda (não para orçamento): o pedido já nasce como Pago.
+    const finalStatus: 'Pendente' | 'Orçamento' | 'Pago' = status === 'Pendente' && alreadyPaid ? 'Pago' : status;
     if (cart.length === 0) {
       toast.error("O carrinho está vazio.");
       return;
@@ -310,7 +323,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         discount: discountAmount,
         ...(appliedCoupon ? { coupon: appliedCoupon.code, couponId: appliedCoupon.id, couponDiscount: couponDiscountAmount } : {}),
         total,
-        status,
+        status: finalStatus,
+        deliveryDate: deliveryDate || '',
         items: cart.map(item => ({
           id: item.id,
           selectedColor: item.selectedColor,
@@ -340,6 +354,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
           cpf: customerInfo.doc || '',
         },
         notes,
+        internalNotes,
         paymentPolicy,
         paymentMethod,
         paymentConditions: (paymentMethod === 'Pix' || paymentMethod === 'Dinheiro') 
@@ -349,13 +364,24 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         downPayment,
       };
 
-      let finalId;
+      let finalId: string;
       if (editingOrderId) {
         finalId = editingOrderId;
-        await setDoc(doc(db, 'orders', finalId), { ...orderData, updatedAt: serverTimestamp() }, { merge: true });
       } else {
         finalId = await generateSequentialId(db, status, settings.storeName);
-        await setDoc(doc(db, 'orders', finalId), { ...orderData, createdAt: serverTimestamp() });
+      }
+      // Venda já paga: grava a data do pagamento e o recibo, como a tela de Pedidos faz ao marcar "Pago".
+      const paidAt = finalStatus === 'Pago' ? new Date().toISOString() : undefined;
+      const paidExtras = finalStatus === 'Pago' ? { paidAt, receipt: buildReceipt({ ...orderData, id: finalId }, 'Pago') } : {};
+      if (editingOrderId) {
+        await setDoc(doc(db, 'orders', finalId), { ...orderData, ...paidExtras, updatedAt: serverTimestamp() }, { merge: true });
+      } else {
+        await setDoc(doc(db, 'orders', finalId), { ...orderData, ...paidExtras, createdAt: serverTimestamp() });
+      }
+      if (finalStatus === 'Pago') {
+        // Baixa de materiais e lançamento na contabilidade, igual ao que acontece ao marcar Pago em Pedidos.
+        moveOrderStock({ ...orderData, id: finalId }, products as any[], -1).catch(e => console.warn('Estoque de materiais não atualizado:', e?.message));
+        syncOrderToAccounting({ ...(orderData as any), id: finalId, paidAt } as any).catch(e => console.warn('Contabilidade não atualizada:', e?.message));
       }
       
       // Conta o uso do cupom só em venda de verdade (não em orçamento) e só na primeira gravação.
@@ -377,7 +403,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         }, { merge: true });
       }
       
-      toast.success(status === 'Orçamento' ? "Orçamento gerado com sucesso!" : "Venda registrada com sucesso!");
+      toast.success(status === 'Orçamento' ? "Orçamento gerado com sucesso!" : finalStatus === 'Pago' ? "Venda registrada e paga!" : "Pedido registrado (a receber).");
       
       setSavedOrder({ ...orderData, id: finalId, displayDate: new Date().toLocaleDateString('pt-BR') });
       setShowReceiptPreview(true);
@@ -395,6 +421,9 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
     setCart([]);
     setCustomerInfo({ name: '', email: '', phone: '', doc: '' });
     setNotes('');
+    setAlreadyPaid(false);
+    setDeliveryDate('');
+    setInternalNotes('');
     setSavedOrder(null);
     setEditingOrderId(null);
     setAppliedCoupon(null);
@@ -554,6 +583,9 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
                 <div className="p-3">
                   <h3 className="text-xs font-semibold text-gray-800 line-clamp-2" title={product.name}>{product.name}</h3>
                   <div className="mt-2 text-sm font-bold text-[var(--color-primary)]">{formatPrice(product.price)}</div>
+                  {product.stock !== undefined && product.stock !== null && (
+                    <div className={`mt-1 text-[10px] font-bold uppercase ${product.stock > 0 ? 'text-gray-400' : 'text-rose-600'}`}>{product.stock > 0 ? `${product.stock} em estoque` : 'Esgotado'}</div>
+                  )}
                 </div>
               </div>
             ))}
@@ -566,7 +598,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         </div>
 
         {/* Right Side: Cart / Order Details */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 h-fit sticky top-6 space-y-6">
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 h-fit lg:sticky lg:top-6 lg:max-h-[calc(100dvh-9rem)] flex flex-col gap-4">
+          <div className="flex-1 min-h-0 lg:overflow-y-auto space-y-6 lg:pr-1">
           <div className="flex items-center gap-2 text-gray-800 font-bold border-b border-gray-100 pb-3">
             <ShoppingCart size={20} className="text-[var(--color-primary)]" />
             <h2>Resumo do Pedido</h2>
@@ -666,7 +699,85 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
               )}
             </div>
 
-            
+            <div className="space-y-3 pt-4 border-t border-gray-100">
+              <h3 className="text-[10px] uppercase tracking-wider text-gray-500 font-bold flex items-center gap-1.5"><User size={14} /> Cliente</h3>
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Nome do Cliente *"
+                  value={customerInfo.name}
+                  onFocus={() => setShowCustomerDropdown(true)}
+                  onChange={(e) => {
+                    setCustomerInfo({...customerInfo, name: e.target.value});
+                    setShowCustomerDropdown(true);
+                  }}
+                  onBlur={() => setTimeout(() => setShowCustomerDropdown(false), 200)}
+                  className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white transition-colors"
+                />
+                {showCustomerDropdown && customersList.filter(c => c.name.toLowerCase().includes(customerInfo.name.toLowerCase()) || (c.phone && c.phone.includes(customerInfo.name))).length > 0 && (
+                  <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                    {customersList
+                      .filter(c => c.name.toLowerCase().includes(customerInfo.name.toLowerCase()) || (c.phone && c.phone.includes(customerInfo.name)))
+                      .map((c, idx) => (
+                        <div 
+                          key={idx} 
+                          className="p-2 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-0"
+                          onClick={() => {
+                            setCustomerInfo({ ...customerInfo, name: c.name, phone: c.phone, email: c.email });
+                            setShowCustomerDropdown(false);
+                          }}
+                        >
+                          <div className="text-sm font-medium text-gray-800">{c.name}</div>
+                          {(c.phone || c.email) && (
+                            <div className="text-xs text-gray-500">{c.phone} {c.email ? `• ${c.email}` : ''}</div>
+                          )}
+                        </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  placeholder="Telefone / WhatsApp"
+                  value={customerInfo.phone}
+                  onChange={(e) => setCustomerInfo({...customerInfo, phone: e.target.value})}
+                  className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white transition-colors"
+                />
+                <input
+                  type="email"
+                  placeholder="E-mail (opcional)"
+                  value={customerInfo.email}
+                  onChange={(e) => setCustomerInfo({...customerInfo, email: e.target.value})}
+                  className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white transition-colors"
+                />
+              </div>
+              <textarea
+                placeholder="Observações para o cliente (aparecem no recibo e no WhatsApp)..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white transition-colors min-h-[60px] resize-y"
+              />
+              <textarea
+                placeholder="Política de Pagamento"
+                value={paymentPolicy}
+                onChange={(e) => setPaymentPolicy(e.target.value)}
+                className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white transition-colors min-h-[120px] resize-y mt-3"
+              />
+              <div className="space-y-1">
+                <label className="text-[10px] uppercase tracking-wider text-gray-500 font-bold block">Data de entrega combinada (opcional)</label>
+                <input type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white" />
+                <p className="text-[11px] text-gray-400">Aparece na Agenda e nos alertas.</p>
+              </div>
+              <textarea
+                placeholder="Anotação interna (só a equipe vê, não vai ao cliente)..."
+                value={internalNotes}
+                onChange={(e) => setInternalNotes(e.target.value)}
+                className="w-full text-sm bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 outline-none focus:border-yellow-400 min-h-[56px]"
+              />
+            </div>
+
+
             <div className="space-y-3 pt-4 border-t border-gray-100">
               <h3 className="text-[10px] uppercase tracking-wider text-gray-500 font-bold flex items-center gap-1.5"><Truck size={14} /> Entrega / Retirada</h3>
               <div className="flex p-1 bg-gray-100/80 rounded-lg">
@@ -1022,7 +1133,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
               />
             </div>
             <textarea
-              placeholder="Observações do pedido/orçamento..."
+              placeholder="Observações para o cliente (aparecem no recibo e no WhatsApp)..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white transition-colors min-h-[60px] resize-y"
@@ -1035,23 +1146,36 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
             />
           </div>
 
-          <div className="flex flex-col gap-2 pt-2">
-            <button
-              onClick={() => handleSave('Pendente')}
-              disabled={isSaving || cart.length === 0}
-              className="w-full flex items-center justify-center gap-2 bg-[var(--color-primary)] text-white py-3.5 rounded-xl font-bold text-sm hover:brightness-110 transition-all disabled:opacity-50 shadow-md hover:shadow-lg"
-            >
-              <Save size={18} />
-              Concluir Venda
-            </button>
-            <button
-              onClick={() => handleSave('Orçamento')}
-              disabled={isSaving || cart.length === 0}
-              className="w-full flex items-center justify-center gap-1.5 bg-transparent text-[var(--color-primary)] py-2.5 rounded-xl font-bold text-xs hover:bg-blue-50/50 transition-colors disabled:opacity-50"
-            >
-              <FileText size={14} />
-              Salvar como Orçamento
-            </button>
+          </div>
+
+          {/* Rodapé fixo: total sempre visível e botões de salvar */}
+          <div className="shrink-0 space-y-3 pt-4 border-t border-gray-100">
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm font-bold text-gray-700">Total</span>
+              <span className="text-2xl font-black text-[var(--color-primary)]">{formatPrice(total)}</span>
+            </div>
+            <label className="flex items-start gap-2 cursor-pointer text-xs text-gray-600">
+              <input type="checkbox" checked={alreadyPaid} onChange={(e) => setAlreadyPaid(e.target.checked)} className="mt-0.5 rounded w-4 h-4" />
+              <span><b className="text-gray-800">Já recebi o pagamento</b> (a venda é registrada como Paga, com recibo e lançamento na contabilidade).</span>
+            </label>
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={() => handleSave('Pendente')}
+                disabled={isSaving || cart.length === 0}
+                className="w-full flex items-center justify-center gap-2 bg-[var(--color-primary)] text-white py-3.5 rounded-xl font-bold text-sm hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Save size={18} />
+                {alreadyPaid ? 'Concluir venda paga' : 'Registrar pedido (a receber)'}
+              </button>
+              <button
+                onClick={() => handleSave('Orçamento')}
+                disabled={isSaving || cart.length === 0}
+                className="w-full flex items-center justify-center gap-1.5 bg-transparent text-[var(--color-primary)] py-2.5 rounded-xl font-bold text-xs hover:bg-blue-50/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <FileText size={14} />
+                Salvar como Orçamento
+              </button>
+            </div>
           </div>
         </div>
       </div>

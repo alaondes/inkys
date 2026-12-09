@@ -4,7 +4,7 @@ import { collection, onSnapshot, doc, deleteDoc, getDocs, setDoc } from '../../l
 import { subscribeShared } from '../hooks/sharedSnapshot';
 import { db } from '../../lib/banco';
 import { formatPrice } from '../../data/products';
-import { Search, XCircle, FileText, Printer, CheckCircle, Trash2, Users, ShoppingBag, TrendingUp, Wallet, Download, Trophy, AlertTriangle, UserPlus, UserCheck } from 'lucide-react';
+import { Search, XCircle, FileText, Printer, CheckCircle, Trash2, Users, ShoppingBag, TrendingUp, Wallet, Download, Trophy, AlertTriangle, UserPlus, UserCheck, Plus, Edit2, MessageCircle } from 'lucide-react';
 import { PageHeader, StatCard, StatGrid, EmptyState } from '../components/ui';
 import toast from 'react-hot-toast';
 import { useSettings } from '../../context/SettingsContext';
@@ -17,6 +17,38 @@ export function Customers() {
   const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
   const [selectedReceiptOrder, setSelectedReceiptOrder] = useState<any | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [form, setForm] = useState<{ id?: string; name: string; email: string; phone: string; notes: string } | null>(null);
+  const [savingForm, setSavingForm] = useState(false);
+
+  const waLink = (phone?: string) => {
+    const d = (phone || '').replace(/\D/g, '');
+    if (!d) return '';
+    return 'https://wa.me/' + (d.startsWith('55') || d.length > 11 ? d : '55' + d);
+  };
+  const openNew = () => setForm({ name: '', email: '', phone: '', notes: '' });
+  const openEdit = (c: any) => setForm({ id: c.id, name: c.name || '', email: c.email || '', phone: c.phone || '', notes: c.notes || '' });
+
+  const saveCustomer = async () => {
+    if (!form) return;
+    const name = form.name.trim();
+    if (!name) { toast.error('Informe o nome do cliente.'); return; }
+    const email = form.email.trim().toLowerCase();
+    const phone = form.phone.trim();
+    const id = (form.id || email || phone.replace(/\D/g, '') || name.toLowerCase()).replace(/\//g, '_');
+    setSavingForm(true);
+    try {
+      // deleted:false também reativa um cliente que tenha sido excluído antes.
+      await setDoc(doc(db, 'customers', id), { name, email, phone, notes: form.notes.trim(), deleted: false, updatedAt: new Date().toISOString() }, { merge: true });
+      toast.success(form.id ? 'Cliente atualizado.' : 'Cliente cadastrado.');
+      setForm(null);
+      setSelectedCustomer(null);
+    } catch (e) {
+      console.error('Erro ao salvar cliente:', e);
+      toast.error('Não foi possível salvar o cliente.');
+    } finally {
+      setSavingForm(false);
+    }
+  };
 
   const executeDeleteCustomer = async (customer: any, deleteOrders: boolean = false) => {
     try {
@@ -80,6 +112,8 @@ export function Customers() {
           email: cust.email || '',
           name: cust.name || 'Cliente',
           phone: cust.phone || '',
+          notes: cust.notes || '',
+          registered: true,
           totalSpent: 0,
           orderCount: 0,
           lastOrderDate: cust.updatedAt?.toDate ? cust.updatedAt.toDate() : new Date(0)
@@ -120,8 +154,9 @@ export function Customers() {
 
         if (orderDate > c.lastOrderDate) {
           c.lastOrderDate = orderDate;
-          if (order.customer) c.name = order.customer;
-          if (order.phone) c.phone = order.phone;
+          // Cliente cadastrado: nome e telefone vêm do cadastro (que o lojista pode editar), não do último pedido.
+          if (order.customer && !c.registered) c.name = order.customer;
+          if (order.phone && !c.registered) c.phone = order.phone;
         }
       });
       
@@ -174,7 +209,6 @@ export function Customers() {
   const nowD = new Date();
   const activeCount = customers.filter(c => c.orderCount > 0 && (nowD.getTime() - c.lastOrderDate.getTime()) / 86400000 <= 90).length;
   const newInMonth = customers.filter(c => c.firstOrderDate && c.firstOrderDate.getMonth() === nowD.getMonth() && c.firstOrderDate.getFullYear() === nowD.getFullYear()).length;
-  const topCustomers = customers.filter(c => c.totalSpent > 0).slice(0, 5);
   const withPending = customers.filter(c => (c.pendingTotal || 0) > 0).sort((a, b) => b.pendingTotal - a.pendingTotal);
 
   const exportCsv = () => {
@@ -188,7 +222,7 @@ export function Customers() {
 
   return (
     <div className="space-y-4 lg:space-y-6">
-      <PageHeader icon={Users} title="Clientes" subtitle="Quem já comprou na sua loja e quanto cada cliente gastou." actions={<button onClick={exportCsv} className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-700 text-sm font-bold"><Download size={16} /> Exportar</button>} />
+      <PageHeader icon={Users} title="Clientes" subtitle="Quem já comprou na sua loja e quanto cada cliente gastou." actions={<div className="flex items-center gap-2"><button onClick={openNew} className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-900 text-sm font-black"><Plus size={16} /> Novo cliente</button><button onClick={exportCsv} className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200 text-slate-700 text-sm font-bold"><Download size={16} /> Exportar</button></div>} />
 
       <StatGrid>
         <StatCard icon={Users} tone="blue" label="Total de clientes" value={customers.length} />
@@ -199,20 +233,14 @@ export function Customers() {
         <StatCard icon={Wallet} tone="green" label="Total vendido" value={formatPrice(totalSold)} />
       </StatGrid>
 
-      <div className="grid lg:grid-cols-2 gap-3">
-        <div className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4">
-          <p className="flex items-center gap-2 font-black text-slate-900 mb-2"><Trophy size={18} className="text-amber-500" /> Melhores clientes</p>
-          {topCustomers.length === 0 ? <p className="text-sm text-slate-400 py-3 text-center">Nenhum cliente com pedidos ainda</p> : topCustomers.map((c, i) => (
-            <button key={i} onClick={() => setSelectedCustomer(c)} className="w-full flex items-center gap-3 py-2 text-left"><span className="w-6 text-sm font-black text-slate-400">{i + 1}º</span><span className="flex-1 min-w-0 text-sm font-bold truncate">{c.name}</span><b className="text-sm text-emerald-600">{formatPrice(c.totalSpent)}</b></button>
-          ))}
-        </div>
+      {withPending.length > 0 && (
         <div className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4">
           <p className="flex items-center gap-2 font-black text-slate-900 mb-2"><AlertTriangle size={18} className="text-amber-500" /> Clientes com pendências</p>
-          {withPending.length === 0 ? <p className="text-sm text-slate-400 py-3 text-center">Nenhum cliente com pendências</p> : withPending.map((c, i) => (
+          {withPending.map((c, i) => (
             <button key={i} onClick={() => setSelectedCustomer(c)} className="w-full flex items-center gap-3 py-2 text-left"><span className="flex-1 min-w-0 text-sm font-bold truncate">{c.name}</span><b className="text-sm text-amber-700">{formatPrice(c.pendingTotal)}</b></button>
           ))}
         </div>
-      </div>
+      )}
 
       <div className="bg-white border border-slate-200/80 px-3.5 py-3 lg:p-4 rounded-2xl flex items-center gap-2.5 lg:gap-3">
         <Search className="text-gray-400 shrink-0" size={18} />
@@ -284,10 +312,20 @@ export function Customers() {
                   className="hover:bg-pink-50/10 cursor-pointer transition-colors"
                 >
                   <td className="p-4">
-                    <div className="font-bold text-gray-900">{c.name}</div>
+                    <div className="font-bold text-gray-900 flex items-center gap-1.5">
+                      {c.totalSpent > 0 && customers.indexOf(c) < 3 && <Trophy size={14} className="text-amber-500 shrink-0" aria-label={'Top ' + (customers.indexOf(c) + 1)} />}
+                      {c.name}
+                    </div>
                     <div className="text-xs text-gray-500">{c.email}</div>
                   </td>
-                  <td className="p-4 text-sm text-gray-500">{c.phone}</td>
+                  <td className="p-4 text-sm text-gray-500">
+                    <span className="inline-flex items-center gap-2">
+                      {c.phone}
+                      {waLink(c.phone) && (
+                        <a href={waLink(c.phone)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Chamar no WhatsApp" className="text-[#25D366] hover:text-[#1DA851]"><MessageCircle size={16} /></a>
+                      )}
+                    </span>
+                  </td>
                   <td className="p-4 text-sm font-bold text-center">
                     <span className="bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full">{c.orderCount}</span>
                   </td>
@@ -313,7 +351,14 @@ export function Customers() {
                 <h3 className="text-xl font-bold uppercase tracking-wider text-gray-900">
                   Histórico de Pedidos
                 </h3>
-                <p className="text-sm text-gray-500">{selectedCustomer.name} ({selectedCustomer.email})</p>
+                <p className="text-sm text-gray-500">{selectedCustomer.name}{selectedCustomer.email ? ` (${selectedCustomer.email})` : ''}</p>
+                <div className="flex flex-wrap items-center gap-2 mt-3">
+                  <button type="button" onClick={() => openEdit(selectedCustomer)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50"><Edit2 size={13} /> Editar</button>
+                  {waLink(selectedCustomer.phone) && (
+                    <a href={waLink(selectedCustomer.phone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1DA851] text-white text-xs font-bold"><MessageCircle size={13} /> WhatsApp</a>
+                  )}
+                </div>
+                {selectedCustomer.notes && <p className="text-xs text-gray-600 bg-yellow-50 border border-yellow-200 rounded-lg p-2 mt-3 whitespace-pre-line"><b>Anotação:</b> {selectedCustomer.notes}</p>}
               </div>
               <button 
                 onClick={() => setSelectedCustomer(null)} 
@@ -594,6 +639,41 @@ export function Customers() {
               </div>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {form && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center sm:p-4 text-gray-900">
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 sm:p-6 border border-gray-200 shadow-xl max-h-[92dvh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-5">
+              <h3 className="text-lg font-bold uppercase tracking-wider">{form.id ? 'Editar cliente' : 'Novo cliente'}</h3>
+              <button onClick={() => setForm(null)} className="text-gray-400 hover:text-gray-900" aria-label="Fechar"><XCircle size={24} /></button>
+            </div>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-[10px] uppercase font-bold text-gray-500">Nome *</label>
+                <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm outline-none focus:border-[var(--color-primary)]" autoFocus />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[10px] uppercase font-bold text-gray-500">Telefone / WhatsApp</label>
+                  <input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm outline-none focus:border-[var(--color-primary)]" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] uppercase font-bold text-gray-500">E-mail</label>
+                  <input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm outline-none focus:border-[var(--color-primary)]" />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] uppercase font-bold text-gray-500">Anotação (só a equipe vê)</label>
+                <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={3} placeholder="Ex: prefere retirar na loja, aniversário em março..." className="w-full bg-yellow-50 border border-yellow-200 rounded-lg p-2.5 text-sm outline-none focus:border-yellow-400 resize-y" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <button onClick={() => setForm(null)} disabled={savingForm} className="px-4 py-2 text-sm font-bold uppercase tracking-wider text-gray-500 hover:text-gray-900">Cancelar</button>
+              <button onClick={saveCustomer} disabled={savingForm} className="px-5 py-2 text-sm font-bold uppercase tracking-wider bg-gray-950 text-white rounded-xl hover:bg-gray-800 disabled:opacity-50">{savingForm ? 'Salvando...' : 'Salvar'}</button>
+            </div>
           </div>
         </div>
       )}

@@ -117,7 +117,7 @@ export function Orders({ initialMode }: OrdersProps) {
     if (viewMode === 'kanban') setStatusFilter('Todos');
   }, [viewMode]);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'Todos' | 'Encerrados'>('Todos');
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'Todos' | 'Encerrados' | 'Atrasados'>('Todos');
   const [dateFilter, setDateFilter] = useState<'Todos' | 'Hoje' | 'EstaSemana' | 'EsteMes'>('Todos');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -215,6 +215,15 @@ export function Orders({ initialMode }: OrdersProps) {
   }, []);
 
   const [sortBy, setSortBy] = useState<'recentes' | 'antigos' | 'maior' | 'menor' | 'cliente' | 'entrega_prox' | 'entrega_dist'>('recentes');
+  // Atrasado: tem data de entrega combinada já vencida e o pedido ainda não foi entregue, cancelado nem encerrado.
+  const todayISO = new Date().toLocaleDateString('en-CA');
+  const overdueDays = (o: Order): number => {
+    if (o.closedAt || !o.deliveryDate || o.deliveryDate >= todayISO) return 0;
+    if (o.status === 'Cancelado' || o.status === 'Orçamento' || o.productionStage === 'Entregue') return 0;
+    return Math.max(1, Math.round((new Date(todayISO).getTime() - new Date(o.deliveryDate).getTime()) / 86400000));
+  };
+  const isOverdue = (o: Order) => overdueDays(o) > 0;
+
   const filteredOrders = orders.filter(o => {
     // Closed ("encerrados") orders only show in their own filter; everywhere else (list and Kanban) they are hidden.
     if (statusFilter === 'Encerrados' ? !o.closedAt : !!o.closedAt) return false;
@@ -227,7 +236,7 @@ export function Orders({ initialMode }: OrdersProps) {
     const matchesSearch = o.id.toLowerCase().includes(search.toLowerCase()) || 
       o.customer.toLowerCase().includes(search.toLowerCase());
     
-    const matchesStatus = statusFilter === 'Todos' || statusFilter === 'Encerrados' || o.status === statusFilter;
+    const matchesStatus = statusFilter === 'Atrasados' ? isOverdue(o) : (statusFilter === 'Todos' || statusFilter === 'Encerrados' || o.status === statusFilter);
 
     let matchesDate = true;
     if (dateFilter !== 'Todos') {
@@ -564,8 +573,9 @@ export function Orders({ initialMode }: OrdersProps) {
     'Cancelado': 'Cancelado',
     'Orçamento': 'Orçamento',
   };
-  const STATUS_CHIPS: { value: OrderStatus | 'Todos' | 'Encerrados'; label: string }[] = [
+  const STATUS_CHIPS: { value: OrderStatus | 'Todos' | 'Encerrados' | 'Atrasados'; label: string }[] = [
     { value: 'Todos', label: 'Todos' },
+    { value: 'Atrasados', label: 'Atrasados' },
     { value: 'Pendente', label: 'A receber' },
     { value: 'Pago', label: 'Pagos' },
     { value: 'Enviado', label: 'Enviados' },
@@ -573,7 +583,8 @@ export function Orders({ initialMode }: OrdersProps) {
     { value: 'Cancelado', label: 'Cancelados' },
     { value: 'Encerrados', label: 'Encerrados' },
   ];
-  const countByStatus = (s: OrderStatus | 'Todos' | 'Encerrados') => {
+  const countByStatus = (s: OrderStatus | 'Todos' | 'Encerrados' | 'Atrasados') => {
+    if (s === 'Atrasados') return orders.filter(isOverdue).length;
     if (s === 'Encerrados') return orders.filter(o => !!o.closedAt).length;
     const open = orders.filter(o => !o.closedAt);
     return s === 'Todos' ? open.length : open.filter(o => o.status === s).length;
@@ -618,7 +629,7 @@ export function Orders({ initialMode }: OrdersProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 w-full lg:w-auto overflow-x-auto [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0 [&>*]:shrink-0">
+        <div className="flex items-center gap-2 w-full lg:w-auto justify-between lg:justify-end">
           {/* View Mode Switcher (the phone has its own Pedidos and Produção tabs) */}
           <div className="hidden lg:flex p-1 bg-slate-200/80 rounded-2xl border border-slate-300/80">
             <button
@@ -639,49 +650,24 @@ export function Orders({ initialMode }: OrdersProps) {
             </button>
           </div>
 
-          <div className="contents lg:hidden">
-          <button onClick={() => navigate('/admin/quotes')} className="text-xs font-black uppercase tracking-wider bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/80 px-4 py-2.5 rounded-2xl transition-colors shadow-xs flex items-center gap-1.5">
-            <FileText size={15} /> Ver Orçamentos
-          </button>
-
-          <button
-            onClick={handleSyncPaidOrders}
-            disabled={isSyncingAccounting}
-            title="Lança na Contabilidade a receita de todos os pedidos pagos ou enviados. Não duplica valores."
-            className="text-xs font-black uppercase tracking-wider bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/80 px-4 py-2.5 rounded-2xl transition-colors shadow-xs disabled:opacity-50"
-          >
-            {isSyncingAccounting ? 'Lançando...' : 'Pagos → Contabilidade'}
-          </button>
-
-          <button onClick={handlePrintPicking} className="text-xs font-black uppercase tracking-wider bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl transition-colors shadow-xs">
-            Romaneio
-          </button>
-
-          <button onClick={handleBatchShip} disabled={isBatchShipping} className="text-xs font-black uppercase tracking-wider bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl transition-colors shadow-xs disabled:opacity-50">
-            {isBatchShipping ? 'Enviando...' : 'Pagos → Enviados'}
-          </button>
-          </div>
-
-          <div className="hidden lg:block relative">
-            <button onClick={() => setMoreOpen(v => !v)} className="text-xs font-black uppercase tracking-wider bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl transition-colors shadow-xs flex items-center gap-1.5">
+          <div className="relative ml-auto">
+            <button onClick={() => setMoreOpen(v => !v)} className="text-xs font-black uppercase tracking-wider bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2.5 rounded-2xl transition-colors flex items-center gap-1.5">
               <MoreHorizontal size={16} /> Mais ações
             </button>
             {moreOpen && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setMoreOpen(false)} />
-                <div className="absolute right-0 top-full mt-2 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl z-40 py-1.5 overflow-hidden">
+                <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl z-40 py-1.5 overflow-hidden">
                   <button className={menuItem} onClick={() => { setMoreOpen(false); navigate('/admin/quotes'); }}>Ver orçamentos</button>
-                  <button className={menuItem} disabled={isSyncingAccounting} onClick={() => { setMoreOpen(false); handleSyncPaidOrders(); }}>Pagos → Contabilidade</button>
+                  <button className={menuItem} onClick={() => { setMoreOpen(false); handleExportCSV(); }}>Exportar lista (CSV)</button>
                   <button className={menuItem} onClick={() => { setMoreOpen(false); handlePrintPicking(); }}>Romaneio (imprimir)</button>
+                  <p className="px-4 pt-3 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400 border-t border-slate-100 mt-1">Ações em lote (alteram vários pedidos)</p>
+                  <button className={menuItem} disabled={isSyncingAccounting} onClick={() => { setMoreOpen(false); handleSyncPaidOrders(); }}>Pagos → Contabilidade</button>
                   <button className={menuItem} disabled={isBatchShipping} onClick={() => { setMoreOpen(false); handleBatchShip(); }}>Pagos → Enviados</button>
                 </div>
               </>
             )}
           </div>
-
-          <button onClick={handleExportCSV} className="text-xs font-black uppercase tracking-wider bg-amber-400 hover:bg-amber-300 text-slate-900 px-4 py-2.5 rounded-2xl transition-colors shadow-sm">
-            Exportar CSV
-          </button>
         </div>
       </div>
 
@@ -731,14 +717,15 @@ export function Orders({ initialMode }: OrdersProps) {
 
         {viewMode === 'table' && (
           <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0">
-            {STATUS_CHIPS.map(chip => {
+            {STATUS_CHIPS.filter(chip => chip.value !== 'Atrasados' || countByStatus('Atrasados') > 0 || statusFilter === 'Atrasados').map(chip => {
               const active = statusFilter === chip.value;
+              const late = chip.value === 'Atrasados';
               return (
                 <button
                   key={chip.value}
                   onClick={() => setStatusFilter(chip.value)}
                   className={`shrink-0 flex items-center gap-1.5 pl-3.5 pr-2 py-2 rounded-full text-xs font-bold border transition-colors ${
-                    active ? 'bg-amber-400 text-slate-900 border-amber-400 shadow-sm' : 'bg-white text-slate-700 border-amber-100'
+                    active ? (late ? 'bg-rose-500 text-white border-rose-500 shadow-sm' : 'bg-amber-400 text-slate-900 border-amber-400 shadow-sm') : (late ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-white text-slate-700 border-amber-100')
                   }`}
                 >
                   {chip.label}
@@ -780,6 +767,9 @@ export function Orders({ initialMode }: OrdersProps) {
               <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${statusConfig[order.status].bg} ${statusConfig[order.status].color}`}>
                 {PAYMENT_LABEL[order.status]}
               </span>
+              {isOverdue(order) && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">Atrasado {overdueDays(order)} dia(s)</span>
+              )}
               {order.status !== 'Cancelado' && order.status !== 'Orçamento' && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">
                   <Printer size={11} /> {PRODUCTION_STAGE_LABELS[order.productionStage] || order.productionStage}
@@ -815,6 +805,9 @@ export function Orders({ initialMode }: OrdersProps) {
                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${statusConfig[order.status].bg} ${statusConfig[order.status].color}`}>
                   <StatusIcon size={12} /> {order.status}
                 </span>
+                {isOverdue(order) && (
+                  <span className="text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full text-[10px] font-bold">Atrasado {overdueDays(order)} dia(s)</span>
+                )}
                 {(order.receipt || order.status === 'Pago' || order.status === 'Enviado') && (
                   <span className="text-green-700 bg-green-50 px-1.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-0.5"><FileText size={10} /> Recibo</span>
                 )}
