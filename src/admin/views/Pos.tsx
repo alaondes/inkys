@@ -75,11 +75,13 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
   }, []);
   const [isSaving, setIsSaving] = useState(false);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [quoteDays, setQuoteDays] = useState(7);
   
   React.useEffect(() => {
-    if (location.state?.editOrder) {
-      const order = location.state.editOrder;
-      setEditingOrderId(order.id);
+    if (location.state?.editOrder || location.state?.duplicateOrder) {
+      const isCopy = !location.state.editOrder;
+      const order = location.state.editOrder || location.state.duplicateOrder;
+      if (!isCopy) setEditingOrderId(order.id);
       setCart(order.items.map((i: any) => ({ ...i, id: i.id || Date.now().toString() + Math.random().toString() })));
       setCustomerInfo({
         name: order.customer || '',
@@ -325,6 +327,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         total,
         status: finalStatus,
         deliveryDate: deliveryDate || '',
+        // Orçamento: grava até quando vale (salvar de novo renova a validade).
+        ...(status === 'Orçamento' ? { validUntil: new Date(Date.now() + quoteDays * 86400000).toLocaleDateString('en-CA') } : {}),
         // Quem fez a venda (base da comissão no RH); só grava na criação, para não trocar o vendedor ao editar.
         ...(!editingOrderId ? { sellerEmail: (auth.currentUser?.email || '').toLowerCase() } : {}),
         items: cart.map(item => ({
@@ -1169,6 +1173,12 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
                 <Save size={18} />
                 {alreadyPaid ? 'Concluir venda paga' : 'Registrar pedido (a receber)'}
               </button>
+              <label className="flex items-center justify-between gap-2 text-xs text-gray-600 px-1">
+                <span>Validade do orçamento</span>
+                <select value={quoteDays} onChange={(e) => setQuoteDays(Number(e.target.value))} className="border border-gray-200 rounded-lg px-2 py-1 bg-white text-xs font-semibold">
+                  {[3, 7, 15, 30].map(d => <option key={d} value={d}>{d} dias</option>)}
+                </select>
+              </label>
               <button
                 onClick={() => handleSave('Orçamento')}
                 disabled={isSaving || cart.length === 0}

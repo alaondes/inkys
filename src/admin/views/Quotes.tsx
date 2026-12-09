@@ -1,18 +1,15 @@
-import { confirmDialog } from '../../lib/confirmDialog';
-import React, { useState, useEffect } from 'react';
-import { 
-  FileText, Search, Plus, CheckCircle2, XCircle, Clock, Copy, Printer, 
-  Send, ArrowRight, Trash2, Edit2, ShoppingBag, MessageCircle, AlertCircle, 
-  Sparkles, ExternalLink, Calendar, User, DollarSign, Calculator
-} from 'lucide-react';
-import { formatPrice } from '../../data/products';
-import { db } from '../../lib/banco';
-import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc, addDoc, serverTimestamp } from '../../lib/db';
+import React, { useEffect, useState } from 'react';
+import { FileText, Search, Plus, CheckCircle2, Clock, DollarSign, MessageCircle, MoreHorizontal, Edit2, Copy, XCircle, RotateCcw, Trash2, AlertCircle, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import { doc, updateDoc, deleteDoc } from '../../lib/db';
+import { db } from '../../lib/banco';
+import { formatPrice } from '../../data/products';
+import { confirmDialog } from '../../lib/confirmDialog';
 import { useSettings } from '../../context/SettingsContext';
-import { syncOrderToAccounting } from '../utils/accountingSync';
 import { subscribeShared } from '../hooks/sharedSnapshot';
+import { PageHeader, StatCard, StatGrid, EmptyState, Pill } from '../components/ui';
+import { Modal, inputCls, btnPrimary, btnGhost } from '../components/Modal';
 
 export interface QuoteItem {
   id?: string;
@@ -36,10 +33,30 @@ export interface Quote {
   notes?: string;
   validUntil?: string;
   createdAt?: any;
-  updatedAt?: any;
-  convertedToOrderId?: string;
   sellerName?: string;
+  /** Documento completo gravado no banco (usado para editar e duplicar no PDV). */
+  raw?: any;
 }
+
+const DAY = 86400000;
+const todayISO = () => new Date().toLocaleDateString('en-CA');
+const createdMs = (q: Quote) => {
+  const c: any = q.createdAt;
+  if (!c) return 0;
+  if (typeof c.seconds === 'number') return c.seconds * 1000;
+  if (typeof c.toMillis === 'function') return c.toMillis();
+  const t = Date.parse(c);
+  return isNaN(t) ? 0 : t;
+};
+const fmtDate = (iso?: string) => (iso ? iso.split('-').reverse().join('/') : '');
+const waNum = (phone?: string) => {
+  const d = (phone || '').replace(/\D/g, '');
+  return d ? (d.startsWith('55') || d.length > 11 ? d : '55' + d) : '';
+};
+const daysLeft = (q: Quote) => (q.validUntil ? Math.round((new Date(q.validUntil).getTime() - new Date(todayISO()).getTime()) / DAY) : null);
+const isExpired = (q: Quote) => q.status === 'Orçamento' && daysLeft(q) !== null && (daysLeft(q) as number) < 0;
+
+type Filter = 'abertos' | 'vencidos' | 'aprovados' | 'recusados' | 'todos';
 
 export function Quotes() {
   const navigate = useNavigate();
@@ -47,507 +64,266 @@ export function Quotes() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('Todos');
-  const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
-  const [isConverting, setIsConverting] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>('abertos');
+  const [selected, setSelected] = useState<Quote | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  // Load quotes from Firestore
   useEffect(() => {
-    // We listen to orders collection where status is 'Orçamento', 'Aprovado', 'Recusado', or 'Expirado'
+    if (!menuId) return;
+    const close = () => setMenuId(null);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [menuId]);
+
+  useEffect(() => {
+    // Orçamentos ficam na coleção de pedidos (status "Orçamento"). Os já aprovados continuam aqui, marcados como "Aprovado".
     const unsubscribe = subscribeShared('orders', (snapshot) => {
-      const docsData: Quote[] = [];
-      [...snapshot.docs].sort((a: any, b: any) => (b.data().createdAt?.toMillis?.() || 0) - (a.data().createdAt?.toMillis?.() || 0)).forEach((docSnap) => {
+      const list: Quote[] = [];
+      snapshot.docs.forEach((docSnap: any) => {
         const data = docSnap.data();
-        // Check if it is a quote (status === 'Orçamento' or has isQuote flag)
-        if (data.status === 'Orçamento' || data.status === 'Recusado' || data.status === 'Expirado' || data.isQuote) {
-          docsData.push({
-            id: docSnap.id,
-            customer: data.customer || 'Cliente não identificado',
-            email: data.email,
-            phone: data.phone,
-            cpfCnpj: data.cpfCnpj,
-            items: data.items || [],
-            total: data.total || 0,
-            discount: data.discount || 0,
-            subtotal: data.subtotal || data.total || 0,
-            status: data.status || 'Orçamento',
-            notes: data.notes || '',
-            validUntil: data.validUntil || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
-            createdAt: data.createdAt,
-            sellerName: data.sellerName || 'Vendedor Balcão'
-          });
-        }
+        const isQuote = data.status === 'Orçamento' || data.status === 'Recusado' || data.status === 'Expirado' || data.isQuote;
+        const converted = !!data.convertedFromQuote;
+        if (!isQuote && !converted) return;
+        list.push({
+          id: docSnap.id,
+          customer: data.customer || 'Cliente não identificado',
+          email: data.email,
+          phone: data.phone,
+          cpfCnpj: data.cpfCnpj,
+          items: data.items || [],
+          total: data.total || 0,
+          discount: data.discount || 0,
+          subtotal: data.subtotal || data.total || 0,
+          status: converted ? 'Aprovado' : (data.status || 'Orçamento'),
+          notes: data.notes || '',
+          validUntil: data.validUntil || '',
+          createdAt: data.createdAt,
+          sellerName: data.sellerName || '',
+          raw: { id: docSnap.id, ...data },
+        });
       });
-      setQuotes(docsData);
+      list.sort((a, b) => createdMs(b) - createdMs(a));
+      setQuotes(list);
       setLoading(false);
-    }, (err) => {
-      console.error("Erro ao carregar orçamentos:", err);
+    }, (err: any) => {
+      console.error('Erro ao carregar orçamentos:', err);
       setLoading(false);
     });
-
     return () => unsubscribe();
   }, []);
 
-  // Filtered quotes
-  const filteredQuotes = quotes.filter(q => {
-    const matchesSearch = 
-      q.id.toLowerCase().includes(search.toLowerCase()) ||
-      q.customer.toLowerCase().includes(search.toLowerCase()) ||
-      (q.phone && q.phone.includes(search));
+  const open = quotes.filter(q => q.status === 'Orçamento' && !isExpired(q));
+  const expired = quotes.filter(isExpired);
+  const approved = quotes.filter(q => q.status === 'Aprovado');
+  const refused = quotes.filter(q => q.status === 'Recusado' || q.status === 'Expirado');
+  const expiringSoon = open.filter(q => { const d = daysLeft(q); return d !== null && d <= 2; });
+  const openValue = open.reduce((s, q) => s + (q.total || 0), 0);
+  const decided = approved.length + refused.length + expired.length;
+  const conversion = decided > 0 ? Math.round((approved.length / decided) * 100) : null;
 
-    const matchesStatus = statusFilter === 'Todos' || q.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const term = search.trim().toLowerCase();
+  const list = quotes
+    .filter(q => !term || q.id.toLowerCase().includes(term) || q.customer.toLowerCase().includes(term) || (q.phone || '').includes(term))
+    .filter(q =>
+      filter === 'todos' ||
+      (filter === 'abertos' && q.status === 'Orçamento' && !isExpired(q)) ||
+      (filter === 'vencidos' && isExpired(q)) ||
+      (filter === 'aprovados' && q.status === 'Aprovado') ||
+      (filter === 'recusados' && (q.status === 'Recusado' || q.status === 'Expirado')));
 
-  // Metrics
-  const totalOpenQuotes = quotes.filter(q => q.status === 'Orçamento').length;
-  const totalValueOpen = quotes.filter(q => q.status === 'Orçamento').reduce((acc, q) => acc + (q.total || 0), 0);
-  const totalApproved = quotes.filter(q => q.status === 'Aprovado').length;
-
-  // 1-Click Convert Quote to Active Order
-  const handleConvertToOrder = async (quote: Quote) => {
-    if (!await confirmDialog(`Deseja APROVAR o orçamento #${quote.id.slice(0, 8)} e enviá-lo direto para os PEDIDOS DE PRODUÇÃO?`)) {
-      return;
-    }
-
-    setIsConverting(true);
+  // Aprovar: vira pedido "a receber". A receita só entra na Contabilidade quando o pedido for pago.
+  const approve = async (q: Quote) => {
+    if (!(await confirmDialog(`Aprovar o orçamento #${q.id.slice(0, 8)} e enviar para Pedidos?\n\nEle entra como "a receber". A receita só é lançada quando o pagamento for registrado.`))) return;
+    setBusy(true);
     try {
-      // Update quote status to 'Pendente' (which moves it into active production order queue)
-      const nowStr = new Date().toISOString();
-      await updateDoc(doc(db, 'orders', quote.id), {
+      const now = new Date().toISOString();
+      await updateDoc(doc(db, 'orders', q.id), {
         status: 'Pendente',
         isQuote: false,
-        approvedAt: nowStr,
-        updatedAt: nowStr,
-        notes: (quote.notes ? quote.notes + ' | ' : '') + 'Convertido de Orçamento em ' + new Date().toLocaleDateString('pt-BR')
+        convertedFromQuote: true,
+        approvedAt: now,
+        updatedAt: now,
+        notes: (q.notes ? q.notes + ' | ' : '') + 'Convertido de Orçamento em ' + new Date().toLocaleDateString('pt-BR'),
       });
-
-      // Synchronize with accounting if needed
-      await syncOrderToAccounting({
-        id: quote.id,
-        customer: quote.customer,
-        total: quote.total,
-        paymentMethod: 'A Combinar',
-        items: quote.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.price }))
-      });
-
-      toast.success("Orçamento APROVADO! Enviado com sucesso para a fila de Pedidos & Produção.");
-      setSelectedQuote(null);
+      toast.success('Orçamento aprovado! Ele está em Pedidos, aguardando pagamento.');
+      setSelected(null);
       navigate('/admin/orders');
     } catch (err) {
-      console.error("Erro ao converter orçamento:", err);
-      toast.error("Erro ao converter orçamento em pedido.");
+      console.error(err);
+      toast.error('Erro ao aprovar o orçamento.');
     } finally {
-      setIsConverting(false);
+      setBusy(false);
     }
   };
 
-  const handleUpdateStatus = async (quoteId: string, newStatus: 'Orçamento' | 'Aprovado' | 'Recusado' | 'Expirado') => {
+  const setStatus = async (q: Quote, status: 'Orçamento' | 'Recusado') => {
     try {
-      await updateDoc(doc(db, 'orders', quoteId), {
-        status: newStatus,
-        updatedAt: new Date().toISOString()
-      });
-      toast.success(`Status alterado para "${newStatus}"`);
+      await updateDoc(doc(db, 'orders', q.id), { status, updatedAt: new Date().toISOString() });
+      toast.success(status === 'Recusado' ? 'Orçamento marcado como recusado.' : 'Orçamento reaberto.');
     } catch (err) {
       console.error(err);
-      toast.error("Erro ao alterar status.");
+      toast.error('Erro ao alterar o status.');
     }
   };
 
-  const handleDeleteQuote = async (quoteId: string) => {
+  const remove = async (q: Quote) => {
+    if (!(await confirmDialog(`Excluir o orçamento #${q.id.slice(0, 8)} de ${q.customer}? Isso não pode ser desfeito.\n\nDica: se o cliente só recusou, use "Marcar como recusado" para guardar o histórico.`))) return;
     try {
-      await deleteDoc(doc(db, 'orders', quoteId));
-      toast.success("Orçamento excluído.");
-      if (selectedQuote?.id === quoteId) setSelectedQuote(null);
-      setConfirmDeleteId(null);
+      await deleteDoc(doc(db, 'orders', q.id));
+      toast.success('Orçamento excluído.');
+      if (selected?.id === q.id) setSelected(null);
     } catch (err) {
       console.error(err);
-      toast.error("Erro ao excluir orçamento.");
+      toast.error('Erro ao excluir o orçamento.');
     }
   };
 
-  const copyWhatsAppSummary = (quote: Quote) => {
-    const itemsText = quote.items.map(item => {
-      let detailStr = '';
-      if (item.details?.widthCm && item.details?.heightCm) {
-        detailStr = ` (${item.details.widthCm}x${item.details.heightCm}cm)`;
-      }
-      return `• ${item.quantity}x ${item.name}${detailStr} - ${formatPrice(item.price * item.quantity)}`;
+  const edit = (q: Quote) => navigate('/admin/pos', { state: { editOrder: q.raw } });
+  const duplicate = (q: Quote) => navigate('/admin/pos', { state: { duplicateOrder: q.raw } });
+
+  const sendWhatsApp = (q: Quote) => {
+    const itemsText = q.items.map(item => {
+      const d = item.details?.widthCm && item.details?.heightCm ? ` (${item.details.widthCm}x${item.details.heightCm}cm)` : '';
+      return `• ${item.quantity}x ${item.name}${d} - ${formatPrice(item.price * item.quantity)}`;
     }).join('\n');
-
-    const text = 
-      `*ORÇAMENTO #${quote.id.slice(0, 8)} - ${settings.storeName || 'Moss'}*\n\n` +
-      `👤 *Cliente:* ${quote.customer}\n` +
-      `📋 *Itens Solicitados:*\n${itemsText}\n\n` +
-      `💰 *VALOR TOTAL:* ${formatPrice(quote.total)}\n` +
-      `⏳ *Validade do Orçamento:* 7 dias\n\n` +
-      `Para aprovar a produção, basta responder este mensagem com "APROVADO"!`;
-
-    const cleanPhone = quote.phone ? quote.phone.replace(/\D/g, '') : '';
-    if (cleanPhone) {
-      window.open(`https://wa.me/55${cleanPhone}?text=${encodeURIComponent(text)}`, '_blank');
-    } else {
-      navigator.clipboard.writeText(text);
-      toast.success("Texto do orçamento copiado! Cole no WhatsApp do cliente.");
-    }
+    const validade = q.validUntil ? `⏳ *Válido até:* ${fmtDate(q.validUntil)}\n\n` : '\n';
+    const text =
+      `*ORÇAMENTO #${q.id.slice(0, 8)} - ${settings.storeName || 'Inkys'}*\n\n` +
+      `👤 *Cliente:* ${q.customer}\n` +
+      `📋 *Itens:*\n${itemsText}\n\n` +
+      `💰 *VALOR TOTAL:* ${formatPrice(q.total)}\n` +
+      validade +
+      `Para aprovar a produção, é só responder esta mensagem com "APROVADO"!`;
+    const num = waNum(q.phone);
+    if (num) window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+    else { navigator.clipboard?.writeText(text); toast.success('Sem telefone cadastrado: texto copiado. Cole no WhatsApp do cliente.'); }
   };
+
+  const statusPill = (q: Quote) => {
+    if (q.status === 'Aprovado') return <Pill tone="green">Aprovado</Pill>;
+    if (q.status === 'Recusado') return <Pill tone="red">Recusado</Pill>;
+    if (q.status === 'Expirado') return <Pill tone="slate">Expirado</Pill>;
+    if (isExpired(q)) return <Pill tone="red">Vencido</Pill>;
+    const d = daysLeft(q);
+    if (d === null) return <Pill tone="amber">Em aberto</Pill>;
+    if (d === 0) return <Pill tone="amber">Vence hoje</Pill>;
+    return <Pill tone={d <= 2 ? 'amber' : 'blue'}>{`Vence em ${d} dia(s)`}</Pill>;
+  };
+
+  const Chip = ({ id, label, count }: { id: Filter; label: string; count?: number }) => (
+    <button onClick={() => setFilter(id)} className={`px-4 py-2 rounded-full text-sm font-bold border whitespace-nowrap ${filter === id ? 'bg-[var(--color-primary)] text-white border-transparent' : 'bg-white text-slate-700 border-slate-200'}`}>{label}{count ? ` (${count})` : ''}</button>
+  );
+  const menuBtn = 'w-full text-left px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2';
+  const newQuote = () => navigate('/admin/pos', { state: { isQuoteMode: true } });
 
   return (
-    <div className="space-y-4 lg:space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-4 lg:space-y-6">
+      <PageHeader icon={FileText} title="Orçamentos" subtitle="Crie, envie ao cliente e transforme em pedido quando for aprovado."
+        actions={<button className={btnPrimary} onClick={newQuote}><Plus size={18} /> Novo orçamento</button>} />
 
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="hidden lg:block">
-          <h2 className="text-2xl font-black uppercase tracking-tight text-slate-900 flex items-center gap-2.5">
-            <FileText className="text-blue-600" size={26} /> Gestão de Orçamentos
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5 font-medium">
-            Crie, negocie e transforme cotações em pedidos de produção aprovados em 1 clique.
-          </p>
-        </div>
+      <StatGrid>
+        <StatCard icon={Clock} tone="amber" label="Em aberto" value={open.length} hint={expiringSoon.length ? `${expiringSoon.length} vencem em até 2 dias` : 'nenhum vence logo'} />
+        <StatCard icon={DollarSign} tone="blue" label="Valor em aberto" value={formatPrice(openValue)} hint="ainda sem resposta" />
+        <StatCard icon={CheckCircle2} tone="green" label="Viraram pedido" value={approved.length} hint={conversion !== null ? `${conversion}% dos decididos` : 'aparece ao aprovar o primeiro'} />
+      </StatGrid>
 
-        <button
-          onClick={() => navigate('/admin/pos', { state: { isQuoteMode: true } })}
-          className="w-full sm:w-auto justify-center bg-blue-600 hover:bg-blue-500 text-white px-5 py-3 sm:py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all shadow-md flex items-center gap-2"
-        >
-          <Plus size={16} /> Novo Orçamento (PDV)
-        </button>
+      <div className="relative">
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input className={inputCls + ' pl-9'} placeholder="Buscar por código, cliente ou telefone..." value={search} onChange={e => setSearch(e.target.value)} />
       </div>
 
-      {/* KPI Cards (three small tiles side by side on the phone) */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
-        <div className="bg-white border border-slate-200/80 p-3 sm:p-5 rounded-2xl sm:rounded-3xl shadow-2xs flex items-center justify-between">
-          <div className="min-w-0">
-            <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-slate-400 block">Em aberto</span>
-            <strong className="text-lg sm:text-2xl font-black text-slate-900 mt-1 block">{totalOpenQuotes}</strong>
-          </div>
-          <div className="hidden sm:flex w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 items-center justify-center font-bold">
-            <Clock size={22} />
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/80 p-3 sm:p-5 rounded-2xl sm:rounded-3xl shadow-2xs flex items-center justify-between">
-          <div className="min-w-0">
-            <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-slate-400 block">Valor cotado</span>
-            <strong className="text-sm sm:text-2xl font-black text-blue-600 mt-1 block truncate">{formatPrice(totalValueOpen)}</strong>
-          </div>
-          <div className="hidden sm:flex w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-200 items-center justify-center font-bold">
-            <DollarSign size={22} />
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200/80 p-3 sm:p-5 rounded-2xl sm:rounded-3xl shadow-2xs flex items-center justify-between">
-          <div className="min-w-0">
-            <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-slate-400 block">Viraram pedido</span>
-            <strong className="text-lg sm:text-2xl font-black text-emerald-600 mt-1 block">{totalApproved}</strong>
-          </div>
-          <div className="hidden sm:flex w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200 items-center justify-center font-bold">
-            <CheckCircle2 size={22} />
-          </div>
-        </div>
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+        <Chip id="abertos" label="Em aberto" count={open.length} />
+        <Chip id="vencidos" label="Vencidos" count={expired.length} />
+        <Chip id="aprovados" label="Aprovados" count={approved.length} />
+        <Chip id="recusados" label="Recusados" count={refused.length} />
+        <Chip id="todos" label="Todos" />
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="bg-white border border-slate-200/80 p-3 sm:p-4 rounded-2xl flex flex-col sm:flex-row items-center gap-3 shadow-2xs">
-        <div className="flex items-center gap-3 w-full sm:flex-1 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
-          <Search className="text-slate-400" size={18} />
-          <input 
-            type="text" 
-            placeholder="Buscar código, cliente ou telefone"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="bg-transparent border-none outline-none text-slate-900 text-sm sm:text-xs font-semibold w-full placeholder-slate-400"
-          />
-        </div>
-
-        <select 
-          value={statusFilter} 
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 text-xs font-bold text-slate-700 outline-none focus:border-blue-600 w-full sm:w-48"
-        >
-          <option value="Todos">Todos os Status</option>
-          <option value="Orçamento">Em Aberto</option>
-          <option value="Aprovado">Aprovados</option>
-          <option value="Recusado">Recusados</option>
-          <option value="Expirado">Expirados</option>
-        </select>
-      </div>
-
-      {/* Quotes Table */}
-      <div className="bg-white rounded-3xl overflow-hidden border border-slate-200/80 shadow-xs">
-        {loading ? (
-          <div className="p-12 text-center text-slate-400 font-bold text-xs">
-            Carregando orçamentos...
-          </div>
-        ) : filteredQuotes.length === 0 ? (
-          <div className="p-12 text-center text-slate-400 font-bold text-xs space-y-3">
-            <p>Nenhum orçamento encontrado.</p>
-            <button
-              onClick={() => navigate('/admin/pos', { state: { isQuoteMode: true } })}
-              className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs uppercase font-extrabold"
-            >
-              Criar Primeiro Orçamento
-            </button>
-          </div>
-        ) : (
-          <>
-          {/* Phone: one card per quote */}
-          <div className="lg:hidden divide-y divide-slate-100">
-            {filteredQuotes.map((quote) => (
-              <div key={quote.id} className="p-4">
-                <button onClick={() => setSelectedQuote(quote)} className="w-full text-left flex items-center gap-3">
-                  <span className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center text-base font-black shrink-0">
-                    {(quote.customer || '?').trim().charAt(0).toUpperCase() || '?'}
-                  </span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-bold text-slate-900 truncate">{quote.customer || 'Cliente'}</span>
-                    <span className="block text-[11px] text-slate-500 font-medium truncate">
-                      #{quote.id.slice(0, 8)} · {quote.createdAt?.seconds ? new Date(quote.createdAt.seconds * 1000).toLocaleDateString('pt-BR') : 'Recente'} · {quote.items?.length || 0} item(ns)
-                    </span>
-                  </span>
-                  <span className="text-base font-black text-slate-900 shrink-0">{formatPrice(quote.total)}</span>
-                </button>
-                <div className="flex items-center gap-1.5 mt-3 pl-14">
-                  {quote.status === 'Orçamento' && <span className="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-1 rounded-full">Em aberto</span>}
-                  {quote.status === 'Aprovado' && <span className="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2.5 py-1 rounded-full">Aprovado</span>}
-                  {quote.status === 'Recusado' && <span className="bg-rose-100 text-rose-800 text-[11px] font-bold px-2.5 py-1 rounded-full">Recusado</span>}
+      {loading ? (
+        <p className="text-center text-sm text-slate-400 py-10">Carregando orçamentos...</p>
+      ) : list.length === 0 ? (
+        <EmptyState icon={FileText} title={quotes.length ? 'Nenhum orçamento nesta lista' : 'Nenhum orçamento ainda'}
+          text={quotes.length ? 'Troque o filtro ou a busca para ver os outros.' : 'No PDV, monte o carrinho e toque em "Salvar como Orçamento". Ele aparece aqui com a validade.'}
+          action={<button className={btnPrimary} onClick={newQuote}><Plus size={18} /> Criar orçamento</button>} />
+      ) : (
+        <div className="grid gap-2.5 lg:grid-cols-2">
+          {list.map(q => {
+            const canAct = q.status === 'Orçamento' || q.status === 'Expirado' || q.status === 'Recusado';
+            return (
+              <div key={q.id} className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-4">
+                <div className="flex items-start gap-3">
+                  <button onClick={() => setSelected(q)} className="flex-1 min-w-0 text-left">
+                    <p className="font-black text-slate-900 truncate">{q.customer}</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      #{q.id.slice(0, 8)}{createdMs(q) ? ` · ${new Date(createdMs(q)).toLocaleDateString('pt-BR')}` : ''} · {q.items.length} item(ns)
+                    </p>
+                    <p className="text-[11px] text-slate-400 truncate">{q.items.map(i => i.name).join(', ')}</p>
+                  </button>
+                  <div className="text-right shrink-0">
+                    <p className="text-base font-black text-slate-900">{formatPrice(q.total)}</p>
+                    <div className="mt-1">{statusPill(q)}</div>
+                  </div>
+                  <div className="relative shrink-0">
+                    <button onClick={(e) => { e.stopPropagation(); setMenuId(menuId === q.id ? null : q.id); }} className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500" aria-label="Mais ações"><MoreHorizontal size={18} /></button>
+                    {menuId === q.id && (
+                      <div className="absolute right-0 top-full mt-1 w-52 bg-white border border-slate-200 rounded-2xl shadow-xl z-30 py-1 overflow-hidden" onClick={e => e.stopPropagation()}>
+                        <button className={menuBtn} onClick={() => { setMenuId(null); setSelected(q); }}><FileText size={14} /> Ver detalhes</button>
+                        {canAct && <button className={menuBtn} onClick={() => { setMenuId(null); edit(q); }}><Edit2 size={14} /> Editar no PDV</button>}
+                        <button className={menuBtn} onClick={() => { setMenuId(null); duplicate(q); }}><Copy size={14} /> Duplicar</button>
+                        {q.status === 'Orçamento' && <button className={menuBtn} onClick={() => { setMenuId(null); setStatus(q, 'Recusado'); }}><XCircle size={14} /> Marcar como recusado</button>}
+                        {(q.status === 'Recusado' || q.status === 'Expirado') && <button className={menuBtn} onClick={() => { setMenuId(null); setStatus(q, 'Orçamento'); }}><RotateCcw size={14} /> Reabrir</button>}
+                        {q.status !== 'Aprovado' && <button className={menuBtn + ' !text-red-600'} onClick={() => { setMenuId(null); remove(q); }}><Trash2 size={14} /> Excluir</button>}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="flex gap-2 mt-3">
-                  <button
-                    onClick={() => handleConvertToOrder(quote)}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold"
-                  >
-                    <CheckCircle2 size={14} /> Virar pedido
-                  </button>
-                  <button
-                    onClick={() => copyWhatsAppSummary(quote)}
-                    className="w-11 flex items-center justify-center rounded-2xl bg-slate-100 text-slate-700"
-                    aria-label="Enviar por WhatsApp"
-                  >
-                    <MessageCircle size={16} />
-                  </button>
-                  {confirmDeleteId === quote.id ? (
-                    <>
-                      <button onClick={() => handleDeleteQuote(quote.id)} className="px-3 rounded-2xl bg-red-600 text-white text-xs font-bold">Excluir</button>
-                      <button onClick={() => setConfirmDeleteId(null)} className="px-3 rounded-2xl bg-slate-200 text-slate-700 text-xs font-bold">Não</button>
-                    </>
+                  {q.status === 'Aprovado' ? (
+                    <button onClick={() => navigate('/admin/orders')} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-slate-100 text-slate-700 text-xs font-bold"><ExternalLink size={14} /> Ver em Pedidos</button>
                   ) : (
-                    <button
-                      onClick={() => setConfirmDeleteId(quote.id)}
-                      className="w-11 flex items-center justify-center rounded-2xl bg-rose-50 text-rose-600"
-                      aria-label="Excluir orçamento"
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                    <>
+                      <button onClick={() => approve(q)} disabled={busy} className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-50"><CheckCircle2 size={14} /> Aprovar e virar pedido</button>
+                      <button onClick={() => sendWhatsApp(q)} className="flex items-center justify-center gap-1.5 px-4 rounded-2xl bg-[#25D366]/10 text-[#128C4A] text-xs font-bold"><MessageCircle size={14} /> Enviar</button>
+                    </>
                   )}
                 </div>
               </div>
-            ))}
-          </div>
-
-          {/* Computer: table */}
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase text-slate-500 tracking-wider">
-                  <th className="p-4 pl-6">Código / Data</th>
-                  <th className="p-4">Cliente</th>
-                  <th className="p-4">Itens</th>
-                  <th className="p-4">Valor Total</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 pr-6 text-right">Ações Rápidas</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs font-medium">
-                {filteredQuotes.map((quote) => (
-                  <tr key={quote.id} className="hover:bg-slate-50/80 transition-colors group">
-                    <td className="p-4 pl-6">
-                      <span className="font-mono font-black text-blue-700 bg-blue-50 px-2 py-1 rounded-lg border border-blue-100 block w-max">
-                        #{quote.id.slice(0, 8)}
-                      </span>
-                      <span className="text-[10px] text-slate-400 block mt-1">
-                        {quote.createdAt?.seconds ? new Date(quote.createdAt.seconds * 1000).toLocaleDateString('pt-BR') : 'Recente'}
-                      </span>
-                    </td>
-
-                    <td className="p-4">
-                      <strong className="text-slate-900 block font-bold">{quote.customer}</strong>
-                      {quote.phone && <span className="text-[11px] text-slate-500 font-medium">{quote.phone}</span>}
-                    </td>
-
-                    <td className="p-4">
-                      <span className="text-slate-700 font-bold">
-                        {quote.items?.length || 0} item(ns)
-                      </span>
-                      <span className="text-[10px] text-slate-400 block truncate max-w-[180px]">
-                        {quote.items?.map(i => i.name).join(', ')}
-                      </span>
-                    </td>
-
-                    <td className="p-4">
-                      <strong className="text-slate-900 font-extrabold text-sm">
-                        {formatPrice(quote.total)}
-                      </strong>
-                    </td>
-
-                    <td className="p-4">
-                      {quote.status === 'Orçamento' && (
-                        <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-black uppercase px-2.5 py-1 rounded-full">
-                          Em Aberto
-                        </span>
-                      )}
-                      {quote.status === 'Aprovado' && (
-                        <span className="bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-black uppercase px-2.5 py-1 rounded-full">
-                          Aprovado
-                        </span>
-                      )}
-                      {quote.status === 'Recusado' && (
-                        <span className="bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-black uppercase px-2.5 py-1 rounded-full">
-                          Recusado
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="p-4 pr-6 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {/* 1-Click Convert to Order Button */}
-                        <button
-                          onClick={() => handleConvertToOrder(quote)}
-                          className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all shadow-xs flex items-center gap-1.5"
-                          title="Aprovar e Converter em Pedido de Produção"
-                        >
-                          <CheckCircle2 size={14} /> Converter em Pedido
-                        </button>
-
-                        <button
-                          onClick={() => copyWhatsAppSummary(quote)}
-                          className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors"
-                          title="Enviar por WhatsApp"
-                        >
-                          <MessageCircle size={15} />
-                        </button>
-
-                        <button
-                          onClick={() => setSelectedQuote(quote)}
-                          className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors"
-                          title="Ver Detalhes"
-                        >
-                          <FileText size={15} />
-                        </button>
-
-                        {confirmDeleteId === quote.id ? (
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => handleDeleteQuote(quote.id)}
-                              className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold rounded"
-                              title="Confirmar Exclusão"
-                            >
-                              Sim
-                            </button>
-                            <button
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="px-2 py-1 bg-gray-200 hover:bg-gray-300 text-gray-700 text-[10px] font-bold rounded"
-                              title="Cancelar"
-                            >
-                              Não
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => setConfirmDeleteId(quote.id)}
-                            className="p-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl transition-colors"
-                            title="Excluir"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          </>
-        )}
-      </div>
-
-      {/* Quote Details Modal */}
-      {selectedQuote && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4 animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92dvh] sm:max-h-[90vh] flex flex-col">
-            
-            <div className="bg-slate-900 text-white p-5 flex items-center justify-between">
-              <div>
-                <h3 className="font-extrabold uppercase tracking-tight text-white text-base">
-                  Orçamento #{selectedQuote.id.slice(0, 8)}
-                </h3>
-                <p className="text-xs text-slate-400 font-medium">Cliente: {selectedQuote.customer}</p>
-              </div>
-              <button onClick={() => setSelectedQuote(null)} className="text-slate-400 hover:text-white p-2">
-                ✕
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto space-y-5 flex-1">
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-2 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-500 font-bold uppercase">Telefone:</span>
-                  <strong className="text-slate-900">{selectedQuote.phone || 'Não informado'}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 font-bold uppercase">Atendente/Vendedor:</span>
-                  <strong className="text-slate-900">{selectedQuote.sellerName || 'Balcão'}</strong>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-700 mb-2">Itens Cotados:</h4>
-                <div className="space-y-2">
-                  {selectedQuote.items.map((item, idx) => (
-                    <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
-                      <div>
-                        <strong className="text-slate-900 block font-bold">{item.quantity}x {item.name}</strong>
-                        {item.details?.widthCm && (
-                          <span className="text-[10px] text-slate-500 block">
-                            Dimensões: {item.details.widthCm}x{item.details.heightCm}cm ({item.details.areaM2}m²)
-                          </span>
-                        )}
-                      </div>
-                      <strong className="text-slate-900 font-black">{formatPrice(item.price * item.quantity)}</strong>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-200 flex justify-between items-center">
-                <span className="text-xs font-bold uppercase text-slate-500">Valor Total do Orçamento:</span>
-                <strong className="text-2xl font-black text-emerald-600">{formatPrice(selectedQuote.total)}</strong>
-              </div>
-            </div>
-
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
-              <button
-                onClick={() => copyWhatsAppSummary(selectedQuote)}
-                className="px-4 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold uppercase rounded-xl transition-colors flex items-center gap-2"
-              >
-                <MessageCircle size={15} /> Copiar WhatsApp
-              </button>
-
-              <button
-                onClick={() => handleConvertToOrder(selectedQuote)}
-                className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase rounded-xl shadow-md transition-all flex items-center gap-2"
-              >
-                <CheckCircle2 size={16} /> Converter em Pedido
-              </button>
-            </div>
-
-          </div>
+            );
+          })}
         </div>
       )}
 
+      {selected && (
+        <Modal title={`Orçamento #${selected.id.slice(0, 8)}`} onClose={() => setSelected(null)}
+          footer={selected.status === 'Aprovado'
+            ? <button className={btnGhost} onClick={() => setSelected(null)}>Fechar</button>
+            : <><button className={btnGhost + ' flex items-center gap-2'} onClick={() => sendWhatsApp(selected)}><MessageCircle size={15} /> Enviar no WhatsApp</button><button className={btnPrimary} disabled={busy} onClick={() => approve(selected)}><CheckCircle2 size={16} /> Aprovar e virar pedido</button></>}>
+          <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 space-y-1.5 text-xs">
+            <div className="flex justify-between"><span className="text-slate-500 font-bold">Cliente</span><strong>{selected.customer}</strong></div>
+            <div className="flex justify-between"><span className="text-slate-500 font-bold">Telefone</span><strong>{selected.phone || 'Não informado'}</strong></div>
+            <div className="flex justify-between"><span className="text-slate-500 font-bold">Válido até</span><strong>{selected.validUntil ? fmtDate(selected.validUntil) : 'Sem validade definida'}</strong></div>
+            <div className="flex justify-between items-center"><span className="text-slate-500 font-bold">Situação</span>{statusPill(selected)}</div>
+          </div>
+          <div className="space-y-2">
+            {selected.items.map((item, idx) => (
+              <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
+                <div>
+                  <strong className="text-slate-900 block font-bold">{item.quantity}x {item.name}</strong>
+                  {item.details?.widthCm && <span className="text-[10px] text-slate-500 block">Dimensões: {item.details.widthCm}x{item.details.heightCm}cm ({item.details.areaM2}m²)</span>}
+                </div>
+                <strong className="font-black">{formatPrice(item.price * item.quantity)}</strong>
+              </div>
+            ))}
+          </div>
+          {selected.notes && <p className="text-xs text-slate-500 bg-amber-50/60 border border-amber-100 rounded-xl p-3 flex gap-2"><AlertCircle size={14} className="shrink-0 mt-0.5" />{selected.notes}</p>}
+          <div className="pt-3 border-t border-slate-200 flex justify-between items-center">
+            <span className="text-xs font-bold uppercase text-slate-500">Valor total</span>
+            <strong className="text-2xl font-black text-emerald-600">{formatPrice(selected.total)}</strong>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
