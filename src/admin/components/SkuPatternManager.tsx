@@ -3,8 +3,8 @@ import React, { useState } from 'react';
 import { X, Plus, Edit2, Trash2, CheckCircle, Barcode, Loader2, Play } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
 import { toast } from 'react-hot-toast';
-import { db } from '../../lib/firebase';
-import { doc, writeBatch } from 'firebase/firestore';
+import { db } from '../../lib/banco';
+import { doc, writeBatch } from '../../lib/db';
 import { Product } from '../../data/products';
 
 interface SkuPatternManagerProps {

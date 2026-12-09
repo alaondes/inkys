@@ -1,8 +1,8 @@
 import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState, useEffect } from 'react';
-import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
-import { db } from '../../lib/firebase';
+import { db } from '../../lib/banco';
 import { Plus, Trash2, Edit2, Ticket, CheckCircle2, PauseCircle } from 'lucide-react';
 import { PageHeader, StatCard, StatGrid, EmptyState } from '../components/ui';
 import { formatPrice } from '../../data/products';

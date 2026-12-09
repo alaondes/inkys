@@ -1,9 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Product, INITIAL_PRODUCTS } from '../data/products';
 import { logAudit } from '../admin/utils/audit';
-import { collection, onSnapshot, doc, writeBatch, getDocs, setDoc, deleteDoc } from 'firebase/firestore';
-import { db, auth } from '../lib/firebase';
-import { syncProducts } from '../lib/supabaseSync';
+import { collection, onSnapshot, doc, writeBatch, getDocs, setDoc, deleteDoc } from '../lib/db';
+import { db, auth } from '../lib/banco';
 import toast from 'react-hot-toast';
 
 export enum OperationType {
@@ -203,7 +202,6 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     const docRef = doc(productsRef, product.id);
     try {
       await setDoc(docRef, finalProduct);
-      void syncProducts({ action: 'upsert', product: finalProduct });
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, path, true);
     }
@@ -225,7 +223,6 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     const docRef = doc(db, 'products', product.id);
     try {
       await setDoc(docRef, product, { merge: true });
-      void syncProducts({ action: 'upsert', product });
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, path, true);
     }
@@ -247,7 +244,6 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     const docRef = doc(db, 'products', id);
     try {
       await deleteDoc(docRef);
-      void syncProducts({ action: 'delete', id });
       logAudit('Excluiu produto', id);
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path, true);
@@ -276,7 +272,6 @@ export function ProductProvider({ children }: { children: React.ReactNode }) {
     
     if (hasChanges) {
       batch.commit()
-        .then(() => { void syncProducts({ action: 'bulk', products: newProducts }); })
         .catch(error => handleFirestoreError(error, OperationType.WRITE, 'products (batch)', false));
     }
   };

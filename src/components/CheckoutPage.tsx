@@ -86,16 +86,14 @@ export function CheckoutPage({
           setCalculatingShipping(true);
           // Simulate shipping options calculation based on settings
           setTimeout(async () => {
-            const { doc, getDoc } = await import('firebase/firestore');
-            const { db } = await import('../lib/firebase');
             try {
-              const snap = await getDoc(doc(db, 'settings', 'general'));
+              const shipJson: any = await fetch('/api/store?a=shipping').then(r => r.json()).catch(() => ({}));
               let options = [
                 { id: 'pac', name: 'Correios PAC', days: 7, price: 15.90 },
                 { id: 'sedex', name: 'Correios Sedex', days: 3, price: 29.90 }
               ];
-              if (snap.exists() && snap.data()?.shipping) {
-                const s = snap.data().shipping;
+              if (shipJson?.shipping) {
+                const s = shipJson.shipping;
                 if (s.options && Array.isArray(s.options)) {
                   options = s.options.map((opt: any, idx: number) => ({
                     id: `custom-${idx}`,
@@ -139,18 +137,14 @@ export function CheckoutPage({
   const handleApplyCoupon = async () => {
     if (!couponCode.trim()) return;
     try {
-      const { collection, getDocs, query, where } = await import('firebase/firestore');
-      const { db } = await import('../lib/firebase');
-      const q = query(collection(db, 'coupons'), where('code', '==', couponCode.toUpperCase()));
-      const { withTimeout } = await import('../lib/firestoreUtils');
-      const snap = await withTimeout(getDocs(q));
-      
-      if (snap.empty) {
+      const resp = await fetch('/api/store?a=coupon&code=' + encodeURIComponent(couponCode.trim()));
+      const cj: any = await resp.json().catch(() => ({}));
+      if (!cj.coupon) {
         toast.error('Cupom inválido ou não encontrado.');
         return;
       }
-      
-      const c = snap.docs[0].data();
+
+      const c = cj.coupon;
       if (!c.active) {
         toast.error('Este cupom está inativo.');
         return;
@@ -171,7 +165,7 @@ export function CheckoutPage({
         return;
       }
       
-      setAppliedCoupon({ id: snap.docs[0].id, ...c });
+      setAppliedCoupon(c);
       toast.success('Cupom aplicado com sucesso!');
     } catch (e) {
       toast.error('Erro ao verificar cupom.');

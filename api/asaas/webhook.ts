@@ -9,59 +9,7 @@
 
 
 import nodemailer from 'nodemailer';
-import { initializeApp, cert, getApps } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-
-// ---- shared helpers (kept inline: Vercel cannot load shared files between functions here) ----
-// Shared helpers for the Vercel functions (the "_lib" folder is not exposed as an address).
-// Needs FIREBASE_SERVICE_ACCOUNT in Vercel (already used by the Asaas webhook).
-
-
-const PROJECT_ID = 'inkys-1ce80';
-const DATABASE_ID = 'ai-studio-inkyscatlogo-4cbfc1a5-15ef-4f8c-8f9d-c3d7b22d0d15';
-
-function app() {
-  if (getApps().length === 0) {
-    const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
-    if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT não configurada na Vercel');
-    const json = raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
-    const serviceAccount = JSON.parse(json);
-    initializeApp({ credential: cert(serviceAccount), projectId: serviceAccount.project_id || PROJECT_ID });
-  }
-  return getApps()[0];
-}
-
-const getDb = () => getFirestore(app(), DATABASE_ID);
-
-/**
- * Checks the "Authorization: Bearer <Firebase ID token>" header and confirms the person is a panel user
- * (a document in admin_users) with the admin role or the orders / pos permission.
- * The token is validated by Google's own endpoint (no extra library, which crashes on Vercel).
- * Returns the e-mail, or null when the request must be refused.
- */
-async function requirePanelUser(req: any): Promise<string | null> {
-  const header = String(req.headers?.authorization || '');
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return null;
-  try {
-    const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyB0zkgYZAg33H9AOXk2DT8GhPFLnoljXvo', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken: token })
-    });
-    if (!r.ok) return null;
-    const info: any = await r.json();
-    const email = String(info?.users?.[0]?.email || '').toLowerCase();
-    if (!email) return null;
-    const snap = await getDb().collection('admin_users').doc(email).get();
-    if (!snap.exists) return null;
-    const data: any = snap.data() || {};
-    if (data.role === 'admin' || data.permissions?.orders === true || data.permissions?.pos === true) return email;
-    return null;
-  } catch {
-    return null;
-  }
-}
+import { getRow, mergeRow, putRow } from '../_lib/panel.js';
 
 // E-mail templates and sending, shared by the order, status-update and Asaas webhook functions.
 // Everything that comes from an order is escaped before it goes into the HTML.
@@ -302,21 +250,19 @@ export default async function handler(req: any, res: any) {
     }
 
     // 3. Mark the order as paid.
-    const db = getDb();
-    const orderRef = db.collection('orders').doc(String(orderId));
-    const orderSnap = await orderRef.get();
-    if (!orderSnap.exists) {
-      console.warn(`Pedido ${orderId} não encontrado no Firestore.`);
+    const orderRow = await getRow('orders', String(orderId));
+    if (!orderRow) {
+      console.warn(`Pedido ${orderId} não encontrado no banco.`);
       return res.json({ received: true, warning: 'order not found' });
     }
-    const order: any = orderSnap.data();
+    const order: any = orderRow.data;
 
     if (order.status === 'Pago' || order.status === 'Enviado') {
       return res.json({ received: true, alreadyPaid: true });
     }
     if (order.status === 'Cancelado') {
       console.warn(`Pedido ${orderId} está cancelado, mas recebeu pagamento ${paymentId}. Confira no painel.`);
-      await orderRef.update({
+      await mergeRow('orders', String(orderId), {
         notes: `${order.notes ? order.notes + '\n' : ''}ATENÇÃO: pagamento ${paymentId} confirmado pelo Asaas com o pedido cancelado.`
       });
       return res.json({ received: true, warning: 'order cancelled' });
@@ -326,7 +272,7 @@ export default async function handler(req: any, res: any) {
     const paidAt = payment.clientPaymentDate || payment.paymentDate || payment.confirmedDate || nowIso.slice(0, 10);
     const total = Number(order.total) || Number(payment.value) || 0;
 
-    await orderRef.update({
+    await mergeRow('orders', String(orderId), {
       status: 'Pago',
       paidAt,
       asaasPaymentId: paymentId,
@@ -350,7 +296,7 @@ export default async function handler(req: any, res: any) {
     const date = String(paidAt).slice(0, 10);
     const cpv = calculateOrderCPV(order.items || []);
     const method = payment.billingType === 'CREDIT_CARD' ? 'Cartão de Crédito' : payment.billingType === 'BOLETO' ? 'Boleto' : 'PIX';
-    await db.collection('accounting_entries').doc(`ent_ord_${orderId}`).set({
+    await putRow('accounting_entries', `ent_ord_${orderId}`, {
       id: `ent_ord_${orderId}`,
       date,
       description: `Venda e-Commerce / Ordem #${orderId} (${order.customer || 'Cliente'})`,
@@ -364,7 +310,7 @@ export default async function handler(req: any, res: any) {
       notes: `Lançamento automático: pagamento confirmado pelo Asaas (cobrança ${paymentId}).`,
       isAutoSynced: true
     });
-    await db.collection('accounting_entries').doc(`ent_cpv_${orderId}`).set({
+    await putRow('accounting_entries', `ent_cpv_${orderId}`, {
       id: `ent_cpv_${orderId}`,
       date,
       description: `Baixa de Insumos (CPV por m²) - Ordem #${orderId}`,

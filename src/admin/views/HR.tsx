@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   collection, onSnapshot, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp, query, where, getDocs 
-} from 'firebase/firestore';
-import { db, auth } from '../../lib/firebase';
+} from '../../lib/db';
+import { db, auth } from '../../lib/banco';
 import { subscribeShared } from '../hooks/sharedSnapshot';
 
 enum OperationType {

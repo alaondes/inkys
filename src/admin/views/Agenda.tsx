@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, updateDoc } from '../../lib/db';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Truck, Wallet, Receipt, Cake, CheckSquare, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { db } from '../../lib/firebase';
+import { db } from '../../lib/banco';
 import { PageHeader } from '../components/ui';
 import { Modal, Field, inputCls, btnPrimary, btnGhost } from '../components/Modal';
 import { useCollection } from '../hooks/useCollection';

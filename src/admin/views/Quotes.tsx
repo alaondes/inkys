@@ -6,8 +6,8 @@ import {
   Sparkles, ExternalLink, Calendar, User, DollarSign, Calculator
 } from 'lucide-react';
 import { formatPrice } from '../../data/products';
-import { db } from '../../lib/firebase';
-import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../../lib/banco';
+import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc, addDoc, serverTimestamp } from '../../lib/db';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { useSettings } from '../../context/SettingsContext';

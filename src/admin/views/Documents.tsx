@@ -26,7 +26,7 @@ import {
 import { useSettings } from '../../context/SettingsContext';
 import { formatPrice } from '../../data/products';
 import { useProducts } from '../../context/ProductContext';
-import { db, auth } from '../../lib/firebase';
+import { db, auth } from '../../lib/banco';
 import { withTimeout, generateSequentialId } from '../../lib/firestoreUtils';
 import { 
   collection, 
@@ -39,7 +39,7 @@ import {
   deleteDoc, 
   doc,
   setDoc
-} from 'firebase/firestore';
+} from '../../lib/db';
 import toast from 'react-hot-toast';
 
 interface OrderItem {

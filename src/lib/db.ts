@@ -129,7 +129,9 @@ export class DocumentSnapshot {
   get(field: string) { return getPath(this._d, field); }
   get metadata() { return { fromCache: false, hasPendingWrites: false }; }
 }
-export class QuerySnapshot {
+export type DocumentData = Record<string, any>;
+
+export class QuerySnapshot<_T = DocumentData> {
   docs: DocumentSnapshot[];
   constructor(docs: DocumentSnapshot[], private _prev?: QuerySnapshot) { this.docs = docs; }
   get size() { return this.docs.length; }

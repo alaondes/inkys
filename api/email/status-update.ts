@@ -6,38 +6,7 @@
 // never to an address sent in the request. No service account is needed for this function.
 
 import nodemailer from 'nodemailer';
-
-const PROJECT_ID = 'inkys-1ce80';
-const DATABASE_ID = 'ai-studio-inkyscatlogo-4cbfc1a5-15ef-4f8c-8f9d-c3d7b22d0d15';
-const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents`;
-
-// Firestore REST returns typed values ({ stringValue: 'x' }); turn them back into plain JSON.
-function decode(value: any): any {
-  if (value == null) return null;
-  if ('stringValue' in value) return value.stringValue;
-  if ('integerValue' in value) return Number(value.integerValue);
-  if ('doubleValue' in value) return Number(value.doubleValue);
-  if ('booleanValue' in value) return value.booleanValue;
-  if ('nullValue' in value) return null;
-  if ('timestampValue' in value) return value.timestampValue;
-  if ('arrayValue' in value) return (value.arrayValue.values || []).map(decode);
-  if ('mapValue' in value) {
-    const out: any = {};
-    for (const [k, v] of Object.entries(value.mapValue.fields || {})) out[k] = decode(v);
-    return out;
-  }
-  return null;
-}
-
-/** Reads one order with the caller's own login token. Returns null when Firestore refuses or it does not exist. */
-async function readOrderAsUser(orderId: string, token: string): Promise<any | null> {
-  const r = await fetch(`${BASE}/orders/${encodeURIComponent(orderId)}`, { headers: { Authorization: 'Bearer ' + token } });
-  if (!r.ok) return null;
-  const doc: any = await r.json();
-  const out: any = {};
-  for (const [k, v] of Object.entries(doc.fields || {})) out[k] = decode(v);
-  return out;
-}
+import { panelUser, canOrders, getRow } from '../_lib/panel.js';
 
 // E-mail templates and sending, shared by the order, status-update and Asaas webhook functions.
 // Everything that comes from an order is escaped before it goes into the HTML.
@@ -192,9 +161,8 @@ async function sendStatusEmail(order: any, orderId: string, status: StatusKey, t
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
-  const header = String(req.headers?.authorization || '');
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return res.status(401).json({ error: 'Não autorizado' });
+  // Só quem está logado no painel com permissão de pedidos/PDV pode disparar o e-mail.
+  if (!(await panelUser(req, canOrders))) return res.status(401).json({ error: 'Não autorizado' });
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const orderId = String(body.orderId || body.order?.id || '').trim();
@@ -205,8 +173,8 @@ export default async function handler(req: any, res: any) {
   if (!mailConfigured()) return res.status(500).json({ error: 'Email credentials not configured' });
 
   try {
-    const order = await readOrderAsUser(orderId, token);
-    if (!order) return res.status(401).json({ error: 'Não autorizado ou pedido não encontrado' });
+    const order: any = (await getRow('orders', orderId))?.data;
+    if (!order) return res.status(404).json({ error: 'Pedido não encontrado' });
     if (!(order.email || order.shippingInfo?.email)) return res.status(400).json({ error: 'Customer email missing' });
 
     await sendStatusEmail(order, orderId, status, String(body.trackingCode || '').slice(0, 60));

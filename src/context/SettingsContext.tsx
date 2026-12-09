@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db, auth } from '../lib/firebase';
+import { doc, onSnapshot, setDoc } from '../lib/db';
+import { db, auth } from '../lib/banco';
 import toast from 'react-hot-toast';
 import { PricingRulesConfig, defaultPricingRules } from '../lib/pricingUtils';
 

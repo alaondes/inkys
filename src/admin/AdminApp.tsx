@@ -7,8 +7,8 @@ import {
   UserCheck, BookOpen, Search, Command, Plus, ChevronDown, ChevronRight, TrendingUp,
   Store, Truck, ArrowUpRight, CalendarDays, Building2, Boxes, HelpCircle, Lightbulb
 , LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid, ChevronsLeft, ChevronsRight } from 'lucide-react';
-import { collection, onSnapshot, query, where, doc, setDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { collection, onSnapshot, query, where, doc, setDoc } from '../lib/db';
+import { db } from '../lib/banco';
 
 const Overview = lazy(() => import('./views/Overview').then(m => ({ default: m.Overview })));
 import { Home as HomeView } from './views/Home';
@@ -38,8 +38,8 @@ const AccountingView = lazy(() => import('./views/Accounting').then(m => ({ defa
 import { Login } from './components/Login';
 import { useSettings } from '../context/SettingsContext';
 import { useProducts } from '../context/ProductContext';
-import { auth } from '../lib/firebase';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { auth } from '../lib/banco';
+import { onAuthStateChanged, signOut } from '../lib/auth';
 
 import { CommandPalette } from './components/CommandPalette';
 import { CalculationWizardModal } from './components/CalculationWizardModal';
@@ -195,7 +195,7 @@ export function AdminApp() {
         });
         setUnseenOrders(n => n + fresh.length);
       }
-    }, (e) => { console.warn("Firestore snapshot warning:", e.message); });
+    }, (e) => { console.warn("Aviso do tempo real:", e.message); });
     return () => unsubscribe();
   }, [isAuthenticated, userPermissions]);
 
@@ -233,7 +233,7 @@ export function AdminApp() {
         <Shield size={40} className="text-slate-400 mb-4" />
         <h1 className="text-lg font-black text-slate-800 mb-2">{accessError ? 'Não foi possível verificar o acesso' : 'Acesso não liberado'}</h1>
         <p className="text-sm text-slate-500 max-w-sm mb-6">
-          {accessError ? 'O banco de dados não respondeu (provavelmente o limite diário gratuito do Firestore foi atingido). Seu cadastro pode estar correto. Tente de novo mais tarde ou faça upgrade do plano no Firebase.' : auth.currentUser?.email ? <>O e-mail <b className="text-slate-700">{auth.currentUser.email}</b> não está cadastrado como usuário do painel. Entre com outra conta (Sair) ou peça ao administrador da loja para liberar este e-mail em Usuários.</> : "Este e-mail não está cadastrado como usuário do painel. Peça ao administrador da loja para liberar o seu acesso em Usuários."}
+          {accessError ? 'O banco de dados não respondeu. Seu cadastro pode estar correto. Confira a conexão e tente de novo em instantes.' : auth.currentUser?.email ? <>O e-mail <b className="text-slate-700">{auth.currentUser.email}</b> não está cadastrado como usuário do painel. Entre com outra conta (Sair) ou peça ao administrador da loja para liberar este e-mail em Usuários.</> : "Este e-mail não está cadastrado como usuário do painel. Peça ao administrador da loja para liberar o seu acesso em Usuários."}
         </p>
         <div className="flex gap-3">
           <Link to="/" className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-600 border border-slate-200 rounded-xl hover:bg-white">Voltar à loja</Link>

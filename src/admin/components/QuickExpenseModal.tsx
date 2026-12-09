@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, DollarSign, ArrowDownRight, Tag, Calendar, FileText, Check } from 'lucide-react';
-import { doc, setDoc } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { doc, setDoc } from '../../lib/db';
+import { db } from '../../lib/banco';
 import toast from 'react-hot-toast';
 
 // Maps the quick-expense categories to the chart of accounts used by the Accounting DRE.

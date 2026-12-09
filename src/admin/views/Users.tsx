@@ -1,12 +1,11 @@
 import { confirmDialog } from '../../lib/confirmDialog';
 import React, { useState, useEffect } from 'react';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, serverTimestamp } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
-import { sendPasswordResetEmail } from 'firebase/auth';
-import { db, auth } from '../../lib/firebase';
+import { sendPasswordResetEmail } from '../../lib/auth';
+import { db, auth } from '../../lib/banco';
 import { Shield, Plus, Trash2, Edit2, Check, X, Mail, User, Info, AlertTriangle, Key } from 'lucide-react';
 import toast from 'react-hot-toast';
-import firebaseConfig from '../../../firebase-applet-config.json';
 
 export interface UserPermissions {
   overview: boolean;
@@ -172,45 +171,21 @@ export function UsersView() {
 
     try {
       if (!editingUser) {
-        // Criar usuário na autenticação do Firebase sem deslogar o administrador atual usando a API REST
+        // Cria o login (e-mail + senha) no Supabase por uma função segura do servidor.
         const toastId = toast.loading("Criando credenciais de login...");
         try {
-          const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${firebaseConfig.apiKey}`, {
+          const token = await auth.currentUser?.getIdToken();
+          const res = await fetch('/api/admin/users', {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              email: lowerEmail,
-              password: password,
-              returnSecureToken: false
-            })
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+            body: JSON.stringify({ action: 'create', email: lowerEmail, password })
           });
-
-          const data = await res.json();
-          if (!res.ok) {
-            const errCode = data.error?.message;
-            if (errCode === 'EMAIL_EXISTS') {
-              toast.dismiss(toastId);
-              toast.success("O e-mail já existe na autenticação. Vinculando permissões...");
-            } else if (errCode === 'INVALID_EMAIL') {
-              toast.dismiss(toastId);
-              toast.error("E-mail inválido.");
-              return;
-            } else if (errCode === 'WEAK_PASSWORD') {
-              toast.dismiss(toastId);
-              toast.error("A senha digitada é muito fraca (mínimo 6 caracteres).");
-              return;
-            } else {
-              toast.dismiss(toastId);
-              toast.error(`Erro ao criar conta de login: ${errCode || 'Desconhecido'}`);
-              return;
-            }
-          } else {
-            toast.dismiss(toastId);
-          }
+          const data = await res.json().catch(() => ({}));
+          toast.dismiss(toastId);
+          if (!res.ok) { toast.error(data.error || 'Erro ao criar conta de login.'); return; }
+          if (data.existed) toast.success("O e-mail já tinha login. Vinculando permissões...");
         } catch (restErr: any) {
-          console.error("Auth REST API error:", restErr);
+          console.error("Erro ao criar login:", restErr);
           toast.dismiss(toastId);
           toast.error("Erro de conexão ao criar conta de login.");
           return;
@@ -238,6 +213,11 @@ export function UsersView() {
     if (await confirmDialog(`Tem certeza de que deseja excluir o usuário ${user.name}?`)) {
       try {
         await deleteDoc(doc(db, 'admin_users', user.id));
+        // Remove também o login (se falhar, o acesso já está bloqueado porque saiu da lista).
+        try {
+          const token = await auth.currentUser?.getIdToken();
+          await fetch('/api/admin/users', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'delete', email: user.email || user.id }) });
+        } catch { /* ignora */ }
         toast.success("Usuário excluído com sucesso!");
       } catch (err) {
         console.error(err);
@@ -265,9 +245,9 @@ export function UsersView() {
       <div className="bg-amber-50/50 border border-amber-200 p-4 rounded-2xl flex items-start gap-3.5">
         <Info className="text-amber-600 shrink-0 mt-0.5" size={20} />
         <div className="text-sm text-amber-800 leading-relaxed">
-          <strong className="font-bold">Como funciona a Autenticação no Firebase:</strong>
+          <strong className="font-bold">Como funciona o acesso:</strong>
           <p className="mt-1">
-            Para que o novo usuário ou vendedor consiga acessar o painel administrativo, além de cadastrá-lo aqui com as permissões devidas, você deve criar as credenciais de login no seu <strong className="font-bold">Console do Firebase</strong> (Menu Lateral &gt; <strong className="font-bold">Autenticação</strong> &gt; Aba <strong className="font-bold">Users</strong> &gt; Botão <strong className="font-bold">Add user</strong>), inserindo o <strong className="font-bold">mesmo E-mail</strong> cadastrado abaixo e a senha que ele usará.
+            Ao cadastrar um usuário ou vendedor aqui, o login (e-mail e senha) é criado automaticamente. Combine a senha com a pessoa e peça para ela trocá-la depois em Configurações &gt; Segurança.
           </p>
         </div>
       </div>

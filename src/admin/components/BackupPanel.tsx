@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Download, DatabaseBackup, Loader2, CheckCircle2, AlertTriangle, UploadCloud } from 'lucide-react';
-import { collection, getDocs, Timestamp, GeoPoint, DocumentReference } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
-import { useProducts } from '../../context/ProductContext';
-import { syncProducts } from '../../lib/supabaseSync';
+import { Download, DatabaseBackup, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { collection, getDocs, Timestamp, GeoPoint, DocumentReference } from '../../lib/db';
+import { db } from '../../lib/banco';
 
 // Todas as coleções usadas pelo sistema. `pesada` = costuma ter muitos documentos (gasta mais leituras).
 const COLECOES: { id: string; nome: string; pesada?: boolean }[] = [
@@ -30,6 +28,7 @@ const COLECOES: { id: string; nome: string; pesada?: boolean }[] = [
   { id: 'hr_employees', nome: 'RH: funcionários' },
   { id: 'hr_payrolls', nome: 'RH: folhas' },
   { id: 'hr_vacations', nome: 'RH: férias' },
+  { id: 'hr_time_records', nome: 'RH: ponto' },
   { id: 'admin_users', nome: 'Usuários do painel' },
   { id: 'config', nome: 'Configurações' },
   { id: 'settings', nome: 'Configurações (checkout)' },
@@ -37,7 +36,7 @@ const COLECOES: { id: string; nome: string; pesada?: boolean }[] = [
   { id: 'audit_logs', nome: 'Histórico de ações (auditoria)', pesada: true },
 ];
 
-// Converte tipos especiais do Firestore em JSON que dá para importar em qualquer outro banco.
+// Converte datas e tipos especiais em JSON que dá para importar em qualquer outro banco.
 function paraJson(valor: any): any {
   if (valor === null || valor === undefined) return valor ?? null;
   if (valor instanceof Timestamp) return { __tipo: 'timestamp', iso: valor.toDate().toISOString() };
@@ -55,42 +54,6 @@ function paraJson(valor: any): any {
 }
 
 type Resultado = { id: string; nome: string; total: number; erro?: string };
-
-export function EnviarCatalogo() {
-  const { products } = useProducts();
-  const [enviando, setEnviando] = useState(false);
-  const enviar = async () => {
-    if (enviando) return;
-    if (!products.length) { toast.error('Nenhum produto carregado ainda.'); return; }
-    setEnviando(true);
-    const r = await syncProducts({ action: 'bulk', products });
-    setEnviando(false);
-    if (r.ok) toast.success(`Catálogo enviado ao Supabase: ${r.detalhe?.enviados ?? products.length} produtos.`);
-    else toast.error(`Não foi possível enviar: ${r.detalhe || 'erro'}`);
-  };
-  return (
-    <div className="space-y-3 max-w-xl pt-8 mt-8 border-t border-gray-100">
-      <div>
-        <h3 className="text-lg font-bold text-gray-900 uppercase tracking-wider mb-1 flex items-center gap-2">
-          <UploadCloud size={20} /> Catálogo no Supabase
-        </h3>
-        <p className="text-gray-500 text-sm">
-          A vitrine lê os produtos do Supabase. Cada edição de produto já é copiada para lá automaticamente.
-          Use este botão para reenviar todos os produtos de uma vez, se algo parecer desatualizado.
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={enviar}
-        disabled={enviando}
-        className="flex items-center justify-center gap-2 w-full sm:w-auto bg-white text-gray-900 border border-gray-300 px-5 py-3 rounded-lg font-bold text-sm uppercase tracking-wider hover:bg-gray-50 transition-all disabled:opacity-60"
-      >
-        {enviando ? <Loader2 size={18} className="animate-spin" /> : <UploadCloud size={18} />}
-        {enviando ? 'Enviando…' : `Enviar catálogo (${products.length} produtos)`}
-      </button>
-    </div>
-  );
-}
 
 export function BackupPanel() {
   const [incluirPesadas, setIncluirPesadas] = useState(false);
@@ -126,7 +89,7 @@ export function BackupPanel() {
     const comErro = lista.filter(r => r.erro);
     const totalDocs = lista.reduce((s, r) => s + r.total, 0);
     if (Object.keys(dados).length === 0) {
-      toast.error('Não foi possível ler os dados (provável limite diário do Firestore). Tente de novo mais tarde.');
+      toast.error('Não foi possível ler os dados (confira a conexão). Tente de novo mais tarde.');
       return;
     }
 
@@ -167,7 +130,7 @@ export function BackupPanel() {
         <input type="checkbox" checked={incluirPesadas} onChange={e => setIncluirPesadas(e.target.checked)} className="mt-1" disabled={rodando} />
         <span>
           Incluir itens pesados (histórico de ações e cofre de XML).
-          <span className="block text-xs text-gray-400">Gasta mais leituras da cota diária do Firestore. Deixe desmarcado se o painel já está no limite.</span>
+          <span className="block text-xs text-gray-400">Esses itens são grandes e o backup demora mais com eles.</span>
         </span>
       </label>
 

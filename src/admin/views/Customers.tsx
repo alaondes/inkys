@@ -1,8 +1,8 @@
 import { convertGoogleDriveUrl } from '../../lib/urlUtils';
 import React, { useState, useEffect } from 'react';
-import { collection, onSnapshot, doc, deleteDoc, getDocs, setDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, deleteDoc, getDocs, setDoc } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
-import { db } from '../../lib/firebase';
+import { db } from '../../lib/banco';
 import { formatPrice } from '../../data/products';
 import { Search, XCircle, FileText, Printer, CheckCircle, Trash2, Users, ShoppingBag, TrendingUp, Wallet, Download, Trophy, AlertTriangle, UserPlus, UserCheck } from 'lucide-react';
 import { PageHeader, StatCard, StatGrid, EmptyState } from '../components/ui';
@@ -20,7 +20,7 @@ export function Customers() {
 
   const executeDeleteCustomer = async (customer: any, deleteOrders: boolean = false) => {
     try {
-      const { writeBatch } = await import('firebase/firestore');
+      const { writeBatch } = await import('../../lib/db');
       const batch = writeBatch(db);
       
       if (deleteOrders) {

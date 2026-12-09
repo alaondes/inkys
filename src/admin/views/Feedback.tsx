@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { addDoc, collection, onSnapshot, query, where } from 'firebase/firestore';
+import { addDoc, collection, onSnapshot, query, where } from '../../lib/db';
 import { Lightbulb, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { auth, db } from '../../lib/firebase';
+import { auth, db } from '../../lib/banco';
 import { PageHeader, SectionCard, Pill } from '../components/ui';
 import { inputCls, btnPrimary } from '../components/Modal';
 

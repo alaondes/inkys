@@ -1,5 +1,5 @@
-import { doc, setDoc, getDoc, getDocs, collection } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { doc, setDoc, getDoc, getDocs, collection } from '../../lib/db';
+import { db } from '../../lib/banco';
 import { materialUnitCost } from './materialStock';
 
 export interface OrderSyncItem {

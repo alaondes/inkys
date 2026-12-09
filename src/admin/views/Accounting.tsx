@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, setDoc as updateDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, setDoc as updateDoc } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
-import { db } from '../../lib/firebase';
+import { db } from '../../lib/banco';
 import {
   BookOpen,
   PieChart,

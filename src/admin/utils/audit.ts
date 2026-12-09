@@ -1,5 +1,5 @@
-import { addDoc, collection } from 'firebase/firestore';
-import { auth, db } from '../../lib/firebase';
+import { addDoc, collection } from '../../lib/db';
+import { auth, db } from '../../lib/banco';
 
 /** Registra quem fez o quê no painel. Nunca atrapalha a ação principal (falha em silêncio). */
 export function logAudit(action: string, target: string, detail = '') {

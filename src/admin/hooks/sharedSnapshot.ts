@@ -1,5 +1,5 @@
-import { collection, onSnapshot, QuerySnapshot, DocumentData } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { collection, onSnapshot, QuerySnapshot, DocumentData } from '../../lib/db';
+import { db } from '../../lib/banco';
 
 /**
  * Uma única escuta do Firestore por coleção, compartilhada entre as telas do painel.

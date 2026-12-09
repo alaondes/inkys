@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Command, ArrowRight, ShoppingCart, Calculator, FileText, Layers, TrendingUp, UserPlus, Package, DollarSign, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { collection, query, limit, getDocs } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { collection, query, limit, getDocs } from '../../lib/db';
+import { db } from '../../lib/banco';
 
 interface CommandPaletteProps {
   isOpen: boolean;

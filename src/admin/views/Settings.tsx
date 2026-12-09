@@ -7,12 +7,11 @@ import { useSettings } from '../../context/SettingsContext';
 import { useProducts } from '../../context/ProductContext';
 import { BannersTab } from '../components/BannersTab';
 import { CompanyTab } from '../components/CompanyTab';
-import { BackupPanel, EnviarCatalogo } from '../components/BackupPanel';
-import { auth } from '../../lib/firebase';
-import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
+import { BackupPanel } from '../components/BackupPanel';
+import { auth } from '../../lib/banco';
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from '../../lib/auth';
 import { calculateSuggestedPrice, defaultPricingRules, PricingRulesConfig } from '../../lib/pricingUtils';
 
-import { storage } from '../../lib/firebase';
 
 
 export function AdminSettings() {
@@ -984,7 +983,6 @@ export function AdminSettings() {
             </form>
 
             <BackupPanel />
-            <EnviarCatalogo />
           </div>
         )}
 

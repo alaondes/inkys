@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, setDoc, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, setDoc, updateDoc } from '../../lib/db';
 import { Package, Boxes, Plus, Search, Edit2, Trash2, TrendingUp, ShoppingCart, Clock, ArrowDownToLine, ArrowUpFromLine, MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { db } from '../../lib/firebase';
+import { db } from '../../lib/banco';
 import { formatPrice } from '../../data/products';
 import { confirmDialog } from '../../lib/confirmDialog';
 import { PageHeader, StatCard, StatGrid, EmptyState, Pill } from '../components/ui';

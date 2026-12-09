@@ -6,59 +6,7 @@
 
 
 import nodemailer from 'nodemailer';
-import { initializeApp, cert, getApps } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
-
-// ---- shared helpers (kept inline: Vercel cannot load shared files between functions here) ----
-// Shared helpers for the Vercel functions (the "_lib" folder is not exposed as an address).
-// Needs FIREBASE_SERVICE_ACCOUNT in Vercel (already used by the Asaas webhook).
-
-
-const PROJECT_ID = 'inkys-1ce80';
-const DATABASE_ID = 'ai-studio-inkyscatlogo-4cbfc1a5-15ef-4f8c-8f9d-c3d7b22d0d15';
-
-function app() {
-  if (getApps().length === 0) {
-    const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
-    if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT não configurada na Vercel');
-    const json = raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
-    const serviceAccount = JSON.parse(json);
-    initializeApp({ credential: cert(serviceAccount), projectId: serviceAccount.project_id || PROJECT_ID });
-  }
-  return getApps()[0];
-}
-
-const getDb = () => getFirestore(app(), DATABASE_ID);
-
-/**
- * Checks the "Authorization: Bearer <Firebase ID token>" header and confirms the person is a panel user
- * (a document in admin_users) with the admin role or the orders / pos permission.
- * The token is validated by Google's own endpoint (no extra library, which crashes on Vercel).
- * Returns the e-mail, or null when the request must be refused.
- */
-async function requirePanelUser(req: any): Promise<string | null> {
-  const header = String(req.headers?.authorization || '');
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return null;
-  try {
-    const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=AIzaSyB0zkgYZAg33H9AOXk2DT8GhPFLnoljXvo', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken: token })
-    });
-    if (!r.ok) return null;
-    const info: any = await r.json();
-    const email = String(info?.users?.[0]?.email || '').toLowerCase();
-    if (!email) return null;
-    const snap = await getDb().collection('admin_users').doc(email).get();
-    if (!snap.exists) return null;
-    const data: any = snap.data() || {};
-    if (data.role === 'admin' || data.permissions?.orders === true || data.permissions?.pos === true) return email;
-    return null;
-  } catch {
-    return null;
-  }
-}
+import { getRow, mergeRow } from '../_lib/panel.js';
 
 // E-mail templates and sending, shared by the order, status-update and Asaas webhook functions.
 // Everything that comes from an order is escaped before it goes into the HTML.
@@ -224,28 +172,27 @@ export default async function handler(req: any, res: any) {
   if (!mailConfigured()) return res.status(500).json({ error: 'Email credentials not configured' });
 
   try {
-    const ref = getDb().collection('orders').doc(orderId);
-    // The store saves the order without waiting, so give it a moment to arrive.
-    let snap = await ref.get();
-    for (let i = 0; i < 4 && !snap.exists; i++) {
+    // A loja grava o pedido pelo servidor antes de chamar aqui; mesmo assim damos uma folga de poucos segundos.
+    let row = await getRow('orders', orderId);
+    for (let i = 0; i < 4 && !row; i++) {
       await sleep(1500);
-      snap = await ref.get();
+      row = await getRow('orders', orderId);
     }
-    if (!snap.exists) return res.status(404).json({ error: 'Pedido não encontrado' });
+    if (!row) return res.status(404).json({ error: 'Pedido não encontrado' });
 
-    const order: any = snap.data();
+    const order: any = row.data;
     if (order.confirmationEmailSent) return res.json({ success: true, alreadySent: true });
     if (order.status !== 'Pendente') return res.status(403).json({ error: 'Pedido não está pendente' });
 
-    const created = order.date?.toDate ? order.date.toDate().getTime() : new Date(order.date || 0).getTime();
+    const created = new Date(order.date || 0).getTime();
     if (!created || Date.now() - created > MAX_AGE_MS) return res.status(403).json({ error: 'Pedido antigo demais' });
 
     // Claim it first so two quick calls cannot send twice.
-    await ref.update({ confirmationEmailSent: true });
+    await mergeRow('orders', orderId, { confirmationEmailSent: true });
     try {
       await sendOrderConfirmation(order, orderId);
     } catch (err) {
-      await ref.update({ confirmationEmailSent: false }).catch(() => {});
+      await mergeRow('orders', orderId, { confirmationEmailSent: false }).catch(() => {});
       throw err;
     }
     res.json({ success: true });

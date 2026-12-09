@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Lock, User, AlertTriangle, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../../lib/firebase';
+import { signInWithEmailAndPassword } from '../../lib/auth';
+import { auth } from '../../lib/banco';
 import { useSettings } from '../../context/SettingsContext';
 
 interface LoginProps {
@@ -29,7 +29,7 @@ export function Login({ onLogin }: LoginProps) {
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
         setError('E-mail ou senha incorretos.');
       } else {
-        setError('Ocorreu um erro ao fazer login. Certifique-se de que o provedor E-mail/Senha está ativo no Firebase.');
+        setError('Não foi possível entrar agora. Confira a conexão e tente de novo.');
       }
     } finally {
       setLoading(false);

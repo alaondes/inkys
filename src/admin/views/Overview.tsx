@@ -6,9 +6,9 @@ import {
   Sparkles, ArrowUpRight, ArrowDownRight, FileSpreadsheet,
   LayoutDashboard, BarChart3, PieChart
 } from 'lucide-react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
-import { db } from '../../lib/firebase';
+import { db } from '../../lib/banco';
 import { formatPrice } from '../../data/products';
 import { getPaymentStatus, isPaidStatus } from '../utils/orderStatus';
 import { useNavigate } from 'react-router-dom';

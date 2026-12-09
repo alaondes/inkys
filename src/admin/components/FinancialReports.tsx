@@ -13,8 +13,8 @@ import {
 import { formatPrice, Product } from '../../data/products';
 import { useSettings } from '../../context/SettingsContext';
 import { useProducts } from '../../context/ProductContext';
-import { db } from '../../lib/firebase';
-import { collection, onSnapshot, query, orderBy, doc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '../../lib/banco';
+import { collection, onSnapshot, query, orderBy, doc, updateDoc, addDoc, serverTimestamp } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
 import toast from 'react-hot-toast';
 

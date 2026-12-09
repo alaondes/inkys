@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
 import {
   Clock, Printer, PackageCheck, ChevronRight, ShoppingCart, ArrowDownRight,
   Package, Users, BookOpen, BarChart3, Wallet, ClipboardList
 } from 'lucide-react';
-import { db } from '../../lib/firebase';
+import { db } from '../../lib/banco';
 import { formatPrice } from '../../data/products';
 import { useSettings } from '../../context/SettingsContext';
 import { getPaymentStatus, getProductionStage, isPaidStatus, PaymentStatus, ProductionStage } from '../utils/orderStatus';

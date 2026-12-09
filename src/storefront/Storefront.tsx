@@ -220,52 +220,20 @@ export function Storefront() {
     if (cart.length === 0) return;
     
     const toast = (await import('react-hot-toast')).default;
-    const { db } = await import('../lib/firebase');
-    const { collection, addDoc, setDoc, updateDoc, getDoc, doc, writeBatch, increment, serverTimestamp } = await import('firebase/firestore');
 
     try {
-      // Confere o estoque atual: evita vender a mesma última unidade para dois clientes.
-      for (const item of cart) {
-        if (item.id && item.stock !== undefined) {
-          try {
-            const snap = await getDoc(doc(db, 'products', String(item.id)));
-            const current = snap.exists() ? snap.data().stock : undefined;
-            if (typeof current === 'number' && current < item.quantity) {
-              toast.error(current > 0
-                ? `"${item.name}": restam apenas ${current} unidade(s). Ajuste a quantidade no carrinho.`
-                : `"${item.name}" acabou de esgotar. Remova do carrinho para continuar.`);
-              return;
-            }
-          } catch (e) {
-            console.warn('Estoque não conferido:', e);
-          }
-        }
-      }
-
       const updatedCart = [...cart];
-      const batch = writeBatch(db);
-      
-      // Upload files and queue stock deduction
+
+      // Envia as imagens anexadas (o estoque é descontado pelo servidor ao registrar o pedido)
       for (let i = 0; i < updatedCart.length; i++) {
         const item = updatedCart[i];
         if (item.file) {
           const { resizeImage } = await import('../utils/image');
           const url = await resizeImage(item.file, 800, 800);
           updatedCart[i].fileUrl = url;
-          // Don't send File object to firestore
           delete updatedCart[i].file;
         }
-        
-        // Deduct stock
-        if (item.id && item.stock !== undefined) {
-          batch.update(doc(db, 'products', item.id), {
-            stock: increment(-item.quantity)
-          });
-        }
       }
-      
-      // Execute all stock deductions atomically
-      batch.commit().catch(e => console.error('Failed to deduct stock in batch', e));
 
       const subtotal = updatedCart.reduce((acc, item) => acc + item.price * item.quantity, 0);
       const discount = Number(data.couponDiscount) || 0;
@@ -326,10 +294,17 @@ export function Storefront() {
       if (data.landline) cleanShippingInfo.landline = data.landline;
       if (data.coupon) cleanShippingInfo.coupon = data.coupon;
 
-      const { generateSequentialId } = await import('../lib/firestoreUtils');
       let orderId = "";
       try {
-        orderId = await generateSequentialId(db, 'Pendente', settings.storeName);
+        const idResp = await fetch('/api/store', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ a: 'order-id', storeName: settings.storeName, items: cleanItems.map((i: any) => ({ id: i.id, name: i.name, quantity: i.quantity })) })
+        });
+        const idJson = await idResp.json().catch(() => ({}));
+        if (idResp.status === 409) { toast.error(idJson.error || 'Produto sem estoque suficiente.'); return; }
+        if (!idResp.ok || !idJson.orderId) throw new Error(idJson.error || 'sem número');
+        orderId = idJson.orderId;
       } catch (e) {
         console.warn("Failed to generate sequential ID, using fallback", e);
         orderId = `WEB-${Date.now().toString().slice(-6)}`;
@@ -384,7 +359,6 @@ export function Storefront() {
         phone: data.phone || '',
         total: finalTotal || 0,
         status: 'Pendente',
-        date: serverTimestamp(),
         items: cleanItems,
         shippingInfo: cleanShippingInfo
       };
@@ -395,39 +369,17 @@ export function Storefront() {
       }
 
       try {
-        // We don't await these so they don't block the WhatsApp redirect if offline, 
-        // Firestore will queue them and sync when online.
-        setDoc(doc(db, 'orders', orderId), orderData).catch(e => console.error("Error saving order:", e));
-        setDoc(doc(db, 'order_tracking', trackToken), {
-          orderId,
-          status: 'Pendente',
-          stage: 'Aguardando Arte / Aprovação',
-          trackingCode: '',
-          firstName: String(data.name || '').trim().split(' ')[0] || '',
-          items: cleanItems.map((i: any) => ({ name: i.name, quantity: i.quantity })),
-          total: finalTotal || 0,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        }).catch(e => console.warn("Tracking page not created:", e?.message));
-        
-        if (data.couponId) {
-          updateDoc(doc(db, 'coupons', String(data.couponId)), { usedCount: increment(1) })
-            .catch(e => console.warn("Coupon use not counted:", e?.message));
+        const { date: _ignored, ...orderForServer } = orderData;
+        const saveResp = await fetch('/api/store', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ a: 'order', orderId, trackToken, order: orderForServer, couponId: data.couponId || undefined })
+        });
+        if (!saveResp.ok) {
+          const j = await saveResp.json().catch(() => ({}));
+          throw new Error(j.error || 'Erro ao registrar o pedido');
         }
 
-        const identifier = data.email?.toLowerCase().trim() || data.phone?.trim() || data.name?.trim();
-        if (identifier) {
-          const cId = identifier.replace(/\//g, '_');
-          setDoc(doc(db, 'customers', cId), {
-            identifier,
-            name: data.name || 'Cliente Site',
-            email: data.email || '',
-            phone: data.phone || '',
-            doc: data.cpf || '',
-            updatedAt: serverTimestamp()
-          }, { merge: true }).catch(e => console.error("Error saving customer:", e));
-        }
-        
         // Aviso de nova compra no Telegram (não faz nada se não estiver configurado)
         fetch('/api/notify/order', {
           method: 'POST',

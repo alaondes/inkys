@@ -7,8 +7,8 @@
 // Before this, the Kanban wrote its column into `status`, so paid orders vanished from the board
 // and orders moved on the board stopped counting as revenue.
 
-import { doc, deleteDoc } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { doc, deleteDoc } from '../../lib/db';
+import { db } from '../../lib/banco';
 
 export type PaymentStatus = 'Pendente' | 'Pago' | 'Enviado' | 'Cancelado' | 'Orçamento';
 export type ProductionStage = 'Aguardando Arte' | 'Em Produção' | 'Acabamento' | 'Pronto' | 'Entregue';

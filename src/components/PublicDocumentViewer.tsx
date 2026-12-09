@@ -1,8 +1,8 @@
 import { convertGoogleDriveUrl } from '../lib/urlUtils';
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { doc, getDoc, collection, getDocs } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, getDoc, collection, getDocs } from '../lib/db';
+import { db } from '../lib/banco';
 import { Printer, FileText, Calendar, CheckCircle2, ChevronLeft, CreditCard, Clock, AlertCircle, Download } from 'lucide-react';
 import { formatPrice } from '../data/products';
 
@@ -92,21 +92,13 @@ export function PublicDocumentViewer() {
 
       try {
         // First try to load from 'documents'
-        const docRef = doc(db, 'documents', id);
-        const docSnap = await getDoc(docRef);
-
-        let activeSettings: any = null;
-        try {
-          const settingsSnap = await getDoc(doc(db, 'config', 'settings'));
-          if (settingsSnap.exists()) {
-            activeSettings = settingsSnap.data();
-          }
-        } catch (settingsErr) {
-          console.warn('Failed to load store settings:', settingsErr);
-        }
+        // O documento e as configurações da loja vêm do servidor (o visitante não acessa o banco direto).
+        const pj: any = await fetch('/api/store?a=doc&id=' + encodeURIComponent(id)).then(r => r.json()).catch(() => ({}));
+        const docSnap = { exists: () => !!pj.document };
+        const activeSettings: any = pj.settings || null;
 
         if (docSnap.exists()) {
-          setDocumentData({ id: docSnap.id, ...docSnap.data() });
+          setDocumentData(pj.document);
         } else {
           // If not in 'documents', try to load from 'orders'
           const orderRef = doc(db, 'orders', id);
@@ -187,11 +179,8 @@ Agradecemos pela confiança e preferência!`,
 
         // Load catalog products for fallback images
         try {
-          const productsSnap = await getDocs(collection(db, 'products'));
-          const productsList = productsSnap.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data()
-          }));
+          const catalog: any = await fetch('/api/catalog').then(r => r.json());
+          const productsList = Array.isArray(catalog.products) ? catalog.products : [];
           setCatalogProducts(productsList);
         } catch (err) {
           console.warn('Failed to load products for image mapping, using stored or default images.', err);

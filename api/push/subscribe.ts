@@ -5,8 +5,8 @@
 // Banco: Upstash Redis (Vercel Storage). Variáveis: KV_REST_API_URL/KV_REST_API_TOKEN ou UPSTASH_REDIS_REST_URL/TOKEN.
 
 import { createHash } from 'node:crypto';
+import { panelUser } from '../_lib/panel.js';
 
-const FIREBASE_WEB_KEY = 'AIzaSyB0zkgYZAg33H9AOXk2DT8GhPFLnoljXvo'; // chave pública do app web (a mesma do painel)
 const HASH_KEY = 'inkys:push_subs';
 // Aceita o valor mesmo se vier com o nome da variável, aspas ou espaços colados (erro comum ao copiar a linha inteira).
 const envKey = (v?: string) => String(v || '').trim().replace(/^[A-Z_]+s*=s*/, '').replace(/^["']|["']$/g, '').trim();
@@ -27,19 +27,9 @@ async function redis(cmd: any[]): Promise<any> {
 }
 
 async function panelEmail(req: any): Promise<string | null> {
-  const header = String(req.headers?.authorization || '');
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return null;
-  try {
-    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_WEB_KEY}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: token })
-    });
-    if (!r.ok) return null;
-    const info: any = await r.json();
-    const email = String(info?.users?.[0]?.email || '').toLowerCase();
-    const allowed = String(process.env.PUSH_ADMIN_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
-    return email && allowed.includes(email) ? email : null;
-  } catch { return null; }
+  const email = await panelUser(req);
+  const allowed = String(process.env.PUSH_ADMIN_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+  return email && allowed.includes(email) ? email : null;
 }
 
 function deviceLabel(req: any, endpoint: string) {

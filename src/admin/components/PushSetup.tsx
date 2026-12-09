@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BellRing, BellOff } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { auth } from '../../lib/firebase';
+import { auth } from '../../lib/banco';
 
 // Botão do topo: ativa (ou desativa) o aviso de nova compra neste aparelho, mesmo com o app fechado.
 type State = 'checking' | 'unsupported' | 'disabled' | 'off' | 'on' | 'denied';

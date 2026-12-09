@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { ArrowRight, ArrowLeft, Clock, CheckCircle2, AlertCircle, Printer, Scissors, PackageCheck, Image as ImageIcon, ChevronRight, User, DollarSign, ExternalLink } from 'lucide-react';
 import { formatPrice } from '../../data/products';
-import { updateDoc, doc } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { updateDoc, doc } from '../../lib/db';
+import { db } from '../../lib/banco';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { syncOrderToAccounting } from '../utils/accountingSync';

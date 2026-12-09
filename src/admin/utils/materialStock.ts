@@ -1,5 +1,5 @@
-import { doc, getDoc, increment, updateDoc } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { doc, getDoc, increment, updateDoc } from '../../lib/db';
+import { db } from '../../lib/banco';
 
 export interface MaterialUsage { materialId: string; qty: number }
 

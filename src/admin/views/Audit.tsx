@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { collection, getDocs, limit, orderBy, query } from '../../lib/db';
 import { Download, History, DatabaseBackup } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { db } from '../../lib/firebase';
+import { db } from '../../lib/banco';
 import { PageHeader } from '../components/ui';
 
 const BACKUP_COLLECTIONS = [

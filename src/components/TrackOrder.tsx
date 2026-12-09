@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
 import { Check, Package, Printer, Truck, Clock, XCircle, Home } from 'lucide-react';
-import { db } from '../lib/firebase';
 
 /** Página pública "Acompanhe seu pedido": só quem tem o link (código aleatório) consegue abrir. */
 export function TrackOrder() {
@@ -15,9 +13,10 @@ export function TrackOrder() {
     let alive = true;
     (async () => {
       try {
-        const snap = await getDoc(doc(db, 'order_tracking', String(token)));
+        const r = await fetch('/api/store?a=track&token=' + encodeURIComponent(String(token)));
+        const j: any = await r.json();
         if (!alive) return;
-        if (snap.exists()) { setData(snap.data()); setState('ok'); } else setState('missing');
+        if (j.tracking) { setData(j.tracking); setState('ok'); } else setState('missing');
       } catch {
         if (alive) setState('missing');
       }
