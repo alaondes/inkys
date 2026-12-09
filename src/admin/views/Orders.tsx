@@ -1108,15 +1108,15 @@ export function Orders({ initialMode }: OrdersProps) {
               <div className="space-y-4 border-t border-gray-100 pt-4">
                 <p className="text-[10px] uppercase font-bold text-gray-500">Gerenciar Pedido</p>
                 
-                <div className="flex flex-col sm:flex-row gap-4">
-                  <div className="space-y-1 flex-1">
+                <div className="flex flex-col gap-4">
+                  <div className="space-y-1.5">
                     <label className="text-[10px] uppercase font-bold text-gray-500">Situação do pedido</label>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                       {(['Pendente', 'Pago', 'Enviado', 'Cancelado', 'Orçamento'] as OrderStatus[]).map(status => (
                         <button
                           key={status}
                           onClick={() => setLocalStatus(status)}
-                          className={`text-xs px-3 py-2 rounded-lg font-bold border transition-all ${
+                          className={`w-full text-xs px-2 py-2.5 rounded-lg font-bold border transition-all ${
                             localStatus === status
                               ? `border-${statusConfig[status].color.split('-')[1]}-500 text-${statusConfig[status].color.split('-')[1]}-600 bg-${statusConfig[status].color.split('-')[1]}-50`
                               : 'border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-900'
@@ -1128,7 +1128,7 @@ export function Orders({ initialMode }: OrdersProps) {
                     </div>
                   </div>
 
-                  <div className={`space-y-1 flex-1 ${(selectedOrder.shippingMode || selectedOrder.shippingInfo?.mode) === 'retirada' ? 'hidden' : ''}`}>
+                  <div className={`space-y-1.5 ${(selectedOrder.shippingMode || selectedOrder.shippingInfo?.mode) === 'retirada' ? 'hidden' : ''}`}>
                     <label className="text-[10px] uppercase font-bold text-gray-500">Código de Rastreio (Correios)</label>
                     <div className="flex gap-2">
                       <input 
@@ -1143,15 +1143,15 @@ export function Orders({ initialMode }: OrdersProps) {
                 </div>
                 
                 {localStatus !== 'Cancelado' && localStatus !== 'Orçamento' && (
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <label className="text-[10px] uppercase font-bold text-gray-500">Etapa de Produção (Fila Kanban)</label>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                       {PRODUCTION_STAGES.map(stage => (
                         <button
                           key={stage}
                           onClick={() => setLocalStage(stage)}
                           title={PRODUCTION_STAGE_LABELS[stage]}
-                          className={`text-xs px-3 py-2 rounded-lg font-bold border transition-all ${
+                          className={`w-full text-xs px-2 py-2.5 rounded-lg font-bold border transition-all leading-tight ${
                             localStage === stage
                               ? 'border-blue-500 text-blue-700 bg-blue-50'
                               : 'border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-900'
@@ -1203,7 +1203,7 @@ export function Orders({ initialMode }: OrdersProps) {
               <p className="text-[11px] text-gray-400 pt-3 shrink-0">Para encerrar: o pedido precisa estar Pago ou Enviado e na etapa "Entregue" (salve antes), ou estar Cancelado.</p>
             )}
             {/* Footer with Save/Cancel Buttons */}
-            <div className="flex justify-between items-center gap-3 pt-4 border-t border-gray-100 shrink-0 mt-4">
+            <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-2 pt-4 border-t border-gray-100 shrink-0 mt-4">
               <div className="flex gap-2">
                 {selectedOrder.status === 'Cancelado' && (
                   confirmDelete ? (
@@ -1265,7 +1265,7 @@ export function Orders({ initialMode }: OrdersProps) {
                   </button>
                 )}
               </div>
-              <div className="flex gap-3">
+              <div className="flex gap-2 w-full sm:w-auto justify-end">
                 <button
                   onClick={() => setSelectedOrder(null)}
                   className="px-4 py-2 text-sm font-bold uppercase tracking-wider text-gray-500 hover:text-gray-900 transition-colors"
