@@ -6,6 +6,9 @@ import { sendPasswordResetEmail } from '../../lib/auth';
 import { db, auth } from '../../lib/banco';
 import { Shield, Plus, Trash2, Edit2, Check, X, Mail, User, Info, AlertTriangle, Key } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useCollection } from '../hooks/useCollection';
+import { PageHeader } from '../components/ui';
+import { toDate } from '../utils/saleProfit';
 
 export interface UserPermissions {
   overview: boolean;
@@ -76,11 +79,57 @@ const adminPermissions: UserPermissions = {
   users: true
 };
 
+const PERM_LIST: { key: string; label: string; desc: string }[] = [
+  { key: 'overview', label: 'Painel / Visão Geral', desc: 'Resumos de faturamento, gráficos e estatísticas.' },
+  { key: 'products', label: 'Produtos', desc: 'Cadastrar, editar ou excluir produtos de catálogo.' },
+  { key: 'customProducts', label: 'Personalizados', desc: 'Gerenciar moldes e opções de personalizados.' },
+  { key: 'orders', label: 'Pedidos', desc: 'Visualizar, atualizar status e imprimir pedidos.' },
+  { key: 'agenda', label: 'Agenda', desc: 'Ver e criar tarefas e entregas na agenda.' },
+  { key: 'quotes', label: 'Orçamentos & Cotações', desc: 'Ver a lista de orçamentos já feitos.' },
+  { key: 'production', label: 'Fila de Produção', desc: 'Acompanhar o quadro de produção dos pedidos.' },
+  { key: 'pos', label: 'Novo Orçamento / Venda (PDV)', desc: 'Registrar novas vendas presenciais e orçamentos.' },
+  { key: 'avulsos', label: 'Avulsos', desc: 'Gerenciar itens avulsos de venda.' },
+  { key: 'customers', label: 'Clientes', desc: 'Visualizar estatísticas de clientes e excluir cadastros.' },
+  { key: 'coupons', label: 'Cupons de Desconto', desc: 'Criar e deletar cupons promocionais.' },
+  { key: 'financial', label: 'Módulo Financeiro', desc: 'Acessar precificação fixa, custos, métodos de pagamento e frete.' },
+  { key: 'hr', label: 'Gestão de RH e Equipe', desc: 'Gerenciar colaboradores, folha de pagamento, comissões e holerites.' },
+  { key: 'accounting', label: 'Contabilidade Integrada', desc: 'DRE, Plano de contas, livro caixa, NFe e relatórios contábeis.' },
+  { key: 'documents', label: 'Documentos / Recibos', desc: 'Gerar recibos de pagamentos e orçamentos.' },
+  { key: 'settings', label: 'Configurações', desc: 'Alterar visual do site, contatos e preferências gerais.' },
+  { key: 'users', label: 'Controle de Usuários', desc: 'Adicionar ou alterar permissões de outros vendedores.' },
+];
+
+const PERM_GROUPS = [
+  { title: 'Vendas', keys: ['pos', 'orders', 'quotes', 'customers', 'coupons', 'avulsos'] },
+  { title: 'Produção e produtos', keys: ['production', 'products', 'customProducts', 'agenda'] },
+  { title: 'Finanças', keys: ['overview', 'financial', 'accounting', 'documents'] },
+  { title: 'Gestão', keys: ['hr', 'settings', 'users'] },
+];
+
+const PERM_TEMPLATES: { name: string; keys: (keyof UserPermissions)[] }[] = [
+  { name: 'Vendedor de balcão', keys: ['pos', 'orders', 'quotes', 'customers'] },
+  { name: 'Produção', keys: ['orders', 'production', 'agenda'] },
+  { name: 'Financeiro', keys: ['orders', 'overview', 'financial', 'accounting', 'documents'] },
+];
+
 export function UsersView() {
   const [usersList, setUsersList] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
+  const { items: orders } = useCollection<any>('orders');
+  const { items: emps } = useCollection<any>('hr_employees');
+  const ym = new Date().toLocaleDateString('en-CA').slice(0, 7);
+  const monthOf = (u: AdminUser) => {
+    const mail = u.email.toLowerCase();
+    const ficha = emps.find((e: any) => String(e.email || '').trim().toLowerCase() === mail);
+    const mine = orders.filter((o: any) => !o.isQuote && ['Pago', 'Enviado'].includes(String(o.status)) && String(o.sellerEmail || '').toLowerCase() === mail
+      && (toDate(o.paidAt) || toDate(o.createdAt) || toDate(o.date)).slice(0, 7) === ym);
+    const total = mine.reduce((n: number, o: any) => n + (Number(o.total) || 0), 0);
+    const pct = Number(ficha?.commissionPct) || 0;
+    return { n: mine.length, total, ficha: !!ficha, pct, commission: Math.round(total * pct) / 100 };
+  };
+  const money = (v: number) => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   // Form states
   const [name, setName] = useState('');
@@ -243,7 +292,10 @@ export function UsersView() {
   };
 
   const handleDelete = async (user: AdminUser) => {
-    if (await confirmDialog(`Tem certeza de que deseja excluir o usuário ${user.name}?`)) {
+    const meuEmail = String(auth.currentUser?.email || '').toLowerCase();
+    if (user.email.toLowerCase() === meuEmail) { toast.error('Você não pode excluir o seu próprio acesso.'); return; }
+    if (user.role === 'admin' && usersList.filter(u => u.role === 'admin').length <= 1) { toast.error('Este é o único administrador. Crie outro administrador antes de excluir.'); return; }
+    if (await confirmDialog(`Excluir o acesso de ${user.name}? O login dessa pessoa deixa de funcionar agora. As vendas e a ficha no RH são mantidas. Isso não pode ser desfeito.`)) {
       try {
         await deleteDoc(doc(db, 'admin_users', user.id));
         // Remove também o login (se falhar, o acesso já está bloqueado porque saiu da lista).
@@ -261,18 +313,8 @@ export function UsersView() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto animate-in fade-in duration-500">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold uppercase tracking-widest text-gray-800">Controle de Usuários & Vendedores</h2>
-          <p className="text-gray-500 text-sm mt-1">Gerencie quem tem acesso ao painel e configure permissões de forma cirúrgica.</p>
-        </div>
-        <button
-          onClick={handleOpenCreate}
-          className="flex items-center justify-center gap-2 bg-[var(--color-primary)] text-white px-5 py-2.5 rounded-xl font-bold text-sm uppercase tracking-wider hover:brightness-105 transition-all shadow-sm"
-        >
-          <Plus size={18} /> Novo Usuário / Vendedor
-        </button>
-      </div>
+      <PageHeader icon={Shield} title="Vendedores & Usuários" subtitle="Quem tem acesso ao painel, o que cada um pode ver e quanto vendeu no mês."
+        actions={<button onClick={handleOpenCreate} className="flex items-center justify-center gap-2 bg-[var(--color-primary)] text-white px-5 py-2.5 rounded-xl font-bold text-sm uppercase tracking-wider hover:brightness-105 transition-all"><Plus size={18} /> Novo usuário</button>} />
 
       {/* Info Alert explaining implementation */}
       <div className="bg-amber-50/50 border border-amber-200 p-4 rounded-2xl flex items-start gap-3.5">
@@ -301,19 +343,20 @@ export function UsersView() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-gray-50/50 border-b border-gray-200/80">
-                  <th className="px-6 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold">Nome</th>
-                  <th className="px-6 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold">E-mail</th>
-                  <th className="px-6 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold">Função / Cargo</th>
-                  <th className="px-6 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold">Permissões Principais</th>
-                  <th className="px-6 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold text-right">Ações</th>
+                  <th className="px-3 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold">Nome</th>
+                  <th className="px-3 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold">E-mail</th>
+                  <th className="px-3 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold">Função / Cargo</th>
+                  <th className="px-3 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold">Permissões Principais</th>
+                  <th className="px-3 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold">Neste mês</th>
+                  <th className="px-3 py-4 text-[10px] uppercase tracking-wider text-gray-500 font-bold text-right">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {usersList.map((user) => (
                   <tr key={user.id} className="hover:bg-gray-50/30 transition-colors">
-                    <td className="px-6 py-4 font-bold text-gray-900 text-sm">{user.name}</td>
-                    <td className="px-6 py-4 text-gray-600 text-sm font-medium">{user.email}</td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-4 font-bold text-gray-900 text-sm">{user.name}</td>
+                    <td className="px-3 py-4 text-gray-600 text-sm font-medium">{user.email}</td>
+                    <td className="px-3 py-4">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
                         user.role === 'admin' 
                           ? 'bg-purple-50 text-purple-700 border border-purple-100' 
@@ -323,9 +366,9 @@ export function UsersView() {
                         {user.role === 'admin' ? 'Administrador' : 'Vendedor'}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-4">
                       {user.role === 'admin' ? (
-                        <span className="text-xs text-purple-600 font-semibold">Acesso Total Irrestrito</span>
+                        <span className="text-xs text-purple-600 font-semibold">Acesso total</span>
                       ) : (
                         <div className="flex flex-wrap gap-1">
                           {Object.entries(user.permissions || {}).map(([key, value]) => {
@@ -358,21 +401,29 @@ export function UsersView() {
                         </div>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                    <td className="px-3 py-4 text-xs whitespace-nowrap">
+                      {(() => { const m = monthOf(user); return (
+                        <div>
+                          <span className="font-bold text-gray-800 block">{money(m.total)} <span className="font-medium text-gray-400">· {m.n} {m.n === 1 ? 'venda' : 'vendas'}</span></span>
+                          {m.ficha ? <span className="text-gray-500">Comissão {money(m.commission)} ({m.pct}%)</span> : (user.role === 'admin' ? null : <span className="text-amber-600 font-semibold">Sem ficha no RH</span>)}
+                        </div>
+                      ); })()}
+                    </td>
+                    <td className="px-3 py-4 text-right">
+                      <div className="flex items-center justify-end gap-3">
                         <button
                           onClick={() => handleOpenEdit(user)}
-                          className="p-2 text-gray-500 hover:text-[var(--color-primary)] hover:bg-gray-100 rounded-lg transition-all"
+                          className="p-2.5 text-gray-500 hover:text-[var(--color-primary)] hover:bg-gray-100 rounded-xl transition-all"
                           title="Editar Usuário"
                         >
-                          <Edit2 size={16} />
+                          <Edit2 size={18} />
                         </button>
                         <button
                           onClick={() => handleDelete(user)}
-                          className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                          className="p-2.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
                           title="Excluir Usuário"
                         >
-                          <Trash2 size={16} />
+                          <Trash2 size={18} />
                         </button>
                       </div>
                     </td>
@@ -521,26 +572,22 @@ export function UsersView() {
                   )}
                 </div>
 
+                {role !== 'admin' && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Modelos:</span>
+                    {PERM_TEMPLATES.map(t => (
+                      <button key={t.name} type="button" onClick={() => setPermissions({ ...defaultPermissions, orders: false, pos: false, ...Object.fromEntries(t.keys.map(k => [k, true])) } as UserPermissions)}
+                        className="px-3 py-1.5 rounded-full border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50">{t.name}</button>
+                    ))}
+                    <button type="button" onClick={() => setPermissions({ ...defaultPermissions, orders: false, pos: false })}
+                      className="px-3 py-1.5 rounded-full border border-gray-200 text-xs font-bold text-gray-400 hover:bg-gray-50">Limpar tudo</button>
+                  </div>
+                )}
+                {PERM_GROUPS.map(g => (
+                <div key={g.title} className="space-y-2">
+                <p className="text-xs font-extrabold text-gray-700">{g.title}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {[
-                    { key: 'overview', label: 'Painel / Visão Geral', desc: 'Resumos de faturamento, gráficos e estatísticas.' },
-                    { key: 'products', label: 'Produtos', desc: 'Cadastrar, editar ou excluir produtos de catálogo.' },
-                    { key: 'customProducts', label: 'Personalizados', desc: 'Gerenciar moldes e opções de personalizados.' },
-                    { key: 'orders', label: 'Pedidos', desc: 'Visualizar, atualizar status e imprimir pedidos.' },
-                    { key: 'agenda', label: 'Agenda', desc: 'Ver e criar tarefas e entregas na agenda.' },
-                    { key: 'quotes', label: 'Orçamentos & Cotações', desc: 'Ver a lista de orçamentos já feitos.' },
-                    { key: 'production', label: 'Fila de Produção', desc: 'Acompanhar o quadro de produção dos pedidos.' },
-                    { key: 'pos', label: 'Novo Orçamento / Venda (PDV)', desc: 'Registrar novas vendas presenciais e orçamentos.' },
-                    { key: 'avulsos', label: 'Avulsos', desc: 'Gerenciar itens avulsos de venda.' },
-                    { key: 'customers', label: 'Clientes', desc: 'Visualizar estatísticas de clientes e excluir cadastros.' },
-                    { key: 'coupons', label: 'Cupons de Desconto', desc: 'Criar e deletar cupons promocionais.' },
-                    { key: 'financial', label: 'Módulo Financeiro', desc: 'Acessar precificação fixa, custos, métodos de pagamento e frete.' },
-                    { key: 'hr', label: 'Gestão de RH e Equipe', desc: 'Gerenciar colaboradores, folha de pagamento, comissões e holerites.' },
-                    { key: 'accounting', label: 'Contabilidade Integrada', desc: 'DRE, Plano de contas, livro caixa, NFe e relatórios contábeis.' },
-                    { key: 'documents', label: 'Documentos / Recibos', desc: 'Gerar recibos de pagamentos e orçamentos.' },
-                    { key: 'settings', label: 'Configurações', desc: 'Alterar visual do site, contatos e preferências gerais.' },
-                    { key: 'users', label: 'Controle de Usuários', desc: 'Adicionar ou alterar permissões de outros vendedores.' },
-                  ].map((perm) => {
+                  {PERM_LIST.filter(perm => g.keys.includes(perm.key)).map((perm) => {
                     const isChecked = role === 'admin' ? true : permissions[perm.key as keyof UserPermissions];
                     return (
                       <label
@@ -569,6 +616,9 @@ export function UsersView() {
                     );
                   })}
                 </div>
+                </div>
+                ))}
+                <p className="text-[11px] text-gray-400">A "Minha Área" (vendas e comissão da própria pessoa) é liberada para todos, sem marcar nada. "Controle de Usuários" também libera Calcular Impressos e Histórico e Backup.</p>
               </div>
 
               <footer className="pt-6 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-end gap-3">
