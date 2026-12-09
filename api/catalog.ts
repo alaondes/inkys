@@ -41,13 +41,15 @@ function decodeFields(fields: Record<string, any>) {
 
 // Produtos vindos do Supabase (sem limite diário de leituras). Se o Supabase não estiver configurado,
 // estiver vazio ou falhar, quem chama cai para o Firestore, como era antes.
+let fallbackReason = '';
 async function productsFromSupabase(): Promise<any[] | null> {
-  if (!sbConfig()) return null;
+  if (!sbConfig()) { fallbackReason = 'Supabase não configurado'; return null; }
   try {
     const rows: { id: string; data: any }[] = (await sb('products?select=id,data')) || [];
-    if (!rows.length) return null; // banco novo ainda vazio: não troca a loja por um catálogo vazio
+    if (!rows.length) { fallbackReason = 'tabela products vazia'; return null; } // banco novo ainda vazio: não troca a loja por um catálogo vazio
     return rows.map(r => ({ ...revive(r.data), id: r.id }));
-  } catch (err) {
+  } catch (err: any) {
+    fallbackReason = String(err?.message || err).slice(0, 200);
     console.warn('catalog: Supabase indisponível, usando Firestore:', err);
     return null;
   }
@@ -75,6 +77,7 @@ async function productsFromFirestore(): Promise<any[]> {
 export default async function handler(req: any, res: any) {
   try {
     let source = 'supabase';
+    fallbackReason = '';
     let products = await productsFromSupabase();
     if (!products) {
       source = 'firestore';
@@ -96,7 +99,7 @@ export default async function handler(req: any, res: any) {
     // s-maxage: Vercel's edge serves the same answer for CACHE_SECONDS.
     // stale-while-revalidate: after that it still answers instantly while fetching a fresh copy.
     res.setHeader('Cache-Control', `public, max-age=60, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=86400`);
-    res.status(200).json({ products, settings, source, generatedAt: new Date().toISOString() });
+    res.status(200).json({ products, settings, source, ...(source === 'firestore' && fallbackReason ? { fallbackReason } : {}), generatedAt: new Date().toISOString() });
   } catch (err: any) {
     console.error('catalog error', err);
     // Short cache on errors so a quota problem doesn't get stuck at the edge for long.
