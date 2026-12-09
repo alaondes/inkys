@@ -55,7 +55,7 @@ import {
   Users, User, UserPlus, FileText, Calendar, DollarSign, Clock, Award, TrendingUp, 
   Plus, Search, Filter, Edit2, Trash2, Eye, CheckCircle2, XCircle, AlertCircle, 
   Printer, Download, Building, Briefcase, HeartHandshake, ShieldCheck, Check, 
-  X, ChevronRight, Phone, Mail, MapPin, CreditCard, PieChart, BadgePercent, ArrowUpRight, FileCheck, Info
+  X, ChevronRight, Phone, Mail, MapPin, CreditCard, PieChart, BadgePercent, ArrowUpRight, FileCheck, Info, MessageCircle, Wallet, Copy
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -130,132 +130,6 @@ export interface VacationRecord {
   notes?: string;
 }
 
-const INITIAL_EMPLOYEES: Employee[] = [
-  {
-    id: 'emp-1',
-    name: 'Carlos Eduardo Silva',
-    cpf: '123.456.789-00',
-    rg: '12.345.678-9',
-    birthDate: '1992-05-14',
-    phone: '(11) 98765-4321',
-    email: 'carlos.vendas@empresa.com',
-    address: 'Rua das Flores, 120 - São Paulo, SP',
-    emergencyContact: 'Maria Silva (Esposa) - (11) 97777-6666',
-    roleTitle: 'Vendedor Sênior',
-    department: 'Vendas',
-    contractType: 'CLT',
-    admissionDate: '2023-03-15',
-    workSchedule: 'Seg a Sex: 08:30 às 18:00 (Sáb: 08:30 às 12:30)',
-    status: 'Ativo',
-    baseSalary: 2800.00,
-    commissionPct: 3.5,
-    salesGoalMonthly: 25000,
-    pixKey: '123.456.789-00',
-    bankName: 'Banco Itaú',
-    bankAgency: '0123',
-    bankAccount: '45678-9',
-    notes: 'Excelente desempenho em vendas consultivas e atendimento ao cliente.'
-  },
-  {
-    id: 'emp-2',
-    name: 'Ana Beatriz Souza',
-    cpf: '987.654.321-11',
-    rg: '98.765.432-1',
-    birthDate: '1996-11-20',
-    phone: '(11) 91234-5678',
-    email: 'ana.design@empresa.com',
-    address: 'Av. Paulista, 1000 - Cj 42 - São Paulo, SP',
-    emergencyContact: 'Roberto Souza (Pai) - (11) 98888-1111',
-    roleTitle: 'Designer de Produtos / Arte',
-    department: 'Produção',
-    contractType: 'PJ',
-    admissionDate: '2024-01-10',
-    workSchedule: 'Seg a Sex: 09:00 às 18:00',
-    status: 'Ativo',
-    baseSalary: 3500.00,
-    commissionPct: 0,
-    salesGoalMonthly: 0,
-    pixKey: 'ana.design@empresa.com',
-    bankName: 'Banco Nubank',
-    bankAgency: '0001',
-    bankAccount: '1234567-8',
-    notes: 'Responsável pela criação de artes e layout de produtos personalizados.'
-  },
-  {
-    id: 'emp-3',
-    name: 'Roberto Mendes Santos',
-    cpf: '456.789.123-22',
-    phone: '(11) 99887-7665',
-    email: 'roberto.estoque@empresa.com',
-    roleTitle: 'Auxiliar de Logística & Estoque',
-    department: 'Estoque',
-    contractType: 'CLT',
-    admissionDate: '2023-08-01',
-    workSchedule: 'Seg a Sex: 08:00 às 17:00',
-    status: 'Ativo',
-    baseSalary: 2200.00,
-    commissionPct: 1.0,
-    salesGoalMonthly: 10000,
-    pixKey: '(11) 99887-7665',
-    bankName: 'Banco Bradesco',
-    bankAgency: '0456',
-    bankAccount: '98765-4',
-    notes: 'Conferência de estoque, expedição e embalagem de pedidos.'
-  }
-];
-
-const INITIAL_PAYROLLS: PayrollRecord[] = [
-  {
-    id: 'pay-1',
-    employeeId: 'emp-1',
-    employeeName: 'Carlos Eduardo Silva',
-    employeeRole: 'Vendedor Sênior',
-    referenceMonth: '2026-08',
-    baseSalary: 2800.00,
-    commissionAmount: 0,
-    bonusAmount: 0,
-    overtimeAmount: 0,
-    advancesAmount: 0,
-    deductionsAmount: 0,
-    netSalary: 2800.00,
-    status: 'Pendente',
-    paymentDate: '',
-    paymentMethod: 'PIX',
-    notes: 'Lançamento padrão de folha'
-  },
-  {
-    id: 'pay-2',
-    employeeId: 'emp-2',
-    employeeName: 'Ana Beatriz Souza',
-    employeeRole: 'Designer de Produtos / Arte',
-    referenceMonth: '2026-08',
-    baseSalary: 3500.00,
-    commissionAmount: 0,
-    bonusAmount: 0,
-    overtimeAmount: 0,
-    advancesAmount: 0,
-    deductionsAmount: 0,
-    netSalary: 3500.00,
-    status: 'Pago',
-    paymentDate: '2026-08-05',
-    paymentMethod: 'PIX',
-    notes: 'Pagamento via PIX realizado'
-  }
-];
-
-const INITIAL_VACATIONS: VacationRecord[] = [
-  {
-    id: 'vac-1',
-    employeeId: 'emp-1',
-    employeeName: 'Carlos Eduardo Silva',
-    startDate: '2026-09-01',
-    endDate: '2026-09-15',
-    daysCount: 15,
-    status: 'Programado',
-    notes: 'Férias fracionadas 2025/2026'
-  }
-];
-
 export function HRView() {
   const [activeTab, setActiveTab] = useState<'employees' | 'payroll' | 'time' | 'commissions' | 'vacations'>('employees');
   
@@ -266,10 +140,8 @@ export function HRView() {
   const [vacations, setVacations] = useState<VacationRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Seed Refs
-  const seededEmployeesRef = useRef(false);
-  const seededPayrollsRef = useRef(false);
-  const seededVacationsRef = useRef(false);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [quickAdvance, setQuickAdvance] = useState<{ emp: Employee; amount: number | '' } | null>(null);
 
   // Filters & Search
   const [searchTerm, setSearchTerm] = useState('');
@@ -358,39 +230,17 @@ export function HRView() {
   // Realtime Listeners
   useEffect(() => {
     // 1. Employees
-    const unsubEmployees = subscribeShared('hr_employees', async (snapshot) => {
-      const hasSeeded = localStorage.getItem('hr_employees_seeded_v1');
-      if (snapshot.empty && !hasSeeded) {
-        localStorage.setItem('hr_employees_seeded_v1', 'true');
-        try {
-          await Promise.all(INITIAL_EMPLOYEES.map(emp => setDoc(doc(db, 'hr_employees', emp.id), emp)));
-        } catch (e) {
-          console.warn("Seeding employees notice:", e);
-        }
-      } else {
-        const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Employee[];
-        setEmployees(list);
-        setLoading(false);
-      }
+    const unsubEmployees = subscribeShared('hr_employees', (snapshot) => {
+      setEmployees(snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as Employee[]);
+      setLoading(false);
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, 'hr_employees');
       setLoading(false);
     });
 
     // 2. Payrolls
-    const unsubPayrolls = subscribeShared('hr_payrolls', async (snapshot) => {
-      const hasSeeded = localStorage.getItem('hr_payrolls_seeded_v1');
-      if (snapshot.empty && !hasSeeded) {
-        localStorage.setItem('hr_payrolls_seeded_v1', 'true');
-        try {
-          await Promise.all(INITIAL_PAYROLLS.map(pay => setDoc(doc(db, 'hr_payrolls', pay.id), pay)));
-        } catch (e) {
-          console.warn("Seeding payrolls notice:", e);
-        }
-      } else {
-        const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as PayrollRecord[];
-        setPayrolls(list);
-      }
+    const unsubPayrolls = subscribeShared('hr_payrolls', (snapshot) => {
+      setPayrolls(snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as PayrollRecord[]);
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, 'hr_payrolls');
     });
@@ -404,24 +254,19 @@ export function HRView() {
     });
 
     // 4. Vacations
-    const unsubVacations = subscribeShared('hr_vacations', async (snapshot) => {
-      const hasSeeded = localStorage.getItem('hr_vacations_seeded_v1');
-      if (snapshot.empty && !hasSeeded) {
-        localStorage.setItem('hr_vacations_seeded_v1', 'true');
-        try {
-          await Promise.all(INITIAL_VACATIONS.map(vac => setDoc(doc(db, 'hr_vacations', vac.id), vac)));
-        } catch (e) {
-          console.warn("Seeding vacations notice:", e);
-        }
-      } else {
-        const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as VacationRecord[];
-        setVacations(list);
-      }
+    const unsubVacations = subscribeShared('hr_vacations', (snapshot) => {
+      setVacations(snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as VacationRecord[]);
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, 'hr_vacations');
     });
 
+    // 5. Pedidos (para calcular as comissões pelas vendas reais)
+    const unsubOrders = subscribeShared('orders', (snapshot) => {
+      setOrders(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, () => {});
+
     return () => {
+      unsubOrders();
       unsubEmployees();
       unsubPayrolls();
       unsubTime();
@@ -578,6 +423,7 @@ export function HRView() {
     try {
       if (type === 'payroll') {
         await deleteDoc(doc(db, 'hr_payrolls', id));
+        await deleteDoc(doc(db, 'accounting_entries', 'ent_hr_' + id)).catch(() => {});
         setPayrolls(prev => prev.filter(p => p.id !== id));
         if (selectedPayrollReceipt?.id === id) setSelectedPayrollReceipt(null);
         toast.success(`Lançamento de folha de "${name}" foi excluído com sucesso!`);
@@ -592,6 +438,7 @@ export function HRView() {
         for (const p of relatedPayrolls) {
           try {
             await deleteDoc(doc(db, 'hr_payrolls', p.id));
+            await deleteDoc(doc(db, 'accounting_entries', 'ent_hr_' + p.id)).catch(() => {});
           } catch (e) {
             console.warn("Failed to delete associated payroll doc:", e);
           }
@@ -646,7 +493,7 @@ export function HRView() {
       setPayEmpId(targetEmp ? targetEmp.id : '');
       setPayRefMonth(selectedMonth);
       setPayBaseSalary(targetEmp ? targetEmp.baseSalary : 0);
-      setPayCommissionAmount(0);
+      setPayCommissionAmount(targetEmp ? salesOf(targetEmp, selectedMonth).commission : 0);
       setPayBonusAmount(0);
       setPayOvertimeAmount(0);
       setPayAdvancesAmount(0);
@@ -665,6 +512,7 @@ export function HRView() {
     const emp = employees.find(e => e.id === empId);
     if (emp) {
       setPayBaseSalary(emp.baseSalary);
+      setPayCommissionAmount(salesOf(emp, payRefMonth).commission);
     }
   };
 
@@ -705,14 +553,18 @@ export function HRView() {
     };
 
     try {
+      let payId: string;
       if (editingPayroll) {
-        await setDoc(doc(db, 'hr_payrolls', editingPayroll.id), payload, { merge: true });
+        payId = editingPayroll.id;
+        await setDoc(doc(db, 'hr_payrolls', payId), payload, { merge: true });
         toast.success("Folha de pagamento atualizada!");
       } else {
         const newRef = doc(collection(db, 'hr_payrolls'));
+        payId = newRef.id;
         await setDoc(newRef, { id: newRef.id, ...payload });
         toast.success("Lançamento de folha gerado com sucesso!");
       }
+      await syncPayrollEntry({ id: payId, employeeName: payload.employeeName, referenceMonth: payload.referenceMonth, netSalary: payload.netSalary, status: payload.status, paymentDate: payload.paymentDate, paymentMethod: payload.paymentMethod });
       setIsPayrollModalOpen(false);
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'hr_payrolls');
@@ -754,6 +606,139 @@ export function HRView() {
       toast.error("Erro ao salvar agendamento.");
     }
   };
+
+  const brl = (n: number) => 'R$ ' + (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const monthLabel = (ym: string) => {
+    const [y, m] = String(ym).split('-');
+    const nomes = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    return (nomes[(Number(m) || 1) - 1] || '') + '/' + y;
+  };
+  const waLink = (phone?: string) => {
+    const d = (phone || '').replace(/\D/g, '');
+    if (!d) return '';
+    return 'https://wa.me/' + (d.startsWith('55') || d.length > 11 ? d : '55' + d);
+  };
+  // Vendas pagas do colaborador no mês, vindas dos pedidos reais (vendedor identificado pelo e-mail ou nome gravado no pedido).
+  const salesOf = (emp: Employee, ym: string) => {
+    const mail = (emp.email || '').trim().toLowerCase();
+    const list = orders.filter(o =>
+      (o.status === 'Pago' || o.status === 'Enviado') &&
+      String(o.paidAt || '').slice(0, 7) === ym &&
+      ((mail && String(o.sellerEmail || '').toLowerCase() === mail) || (o.sellerName && o.sellerName === emp.name))
+    );
+    const total = list.reduce((n, o) => n + (Number(o.total) || 0), 0);
+    return { count: list.length, total, commission: Math.round(total * (Number(emp.commissionPct) || 0)) / 100 };
+  };
+  const unassignedSales = orders.filter(o => (o.status === 'Pago' || o.status === 'Enviado') && String(o.paidAt || '').slice(0, 7) === selectedMonth && !o.sellerEmail && !o.sellerName).length;
+
+  const syncPayrollEntry = async (pay: { id: string; employeeName: string; referenceMonth: string; netSalary: number; status: string; paymentDate?: string; paymentMethod?: string }) => {
+    const entryId = 'ent_hr_' + pay.id;
+    try {
+      if (pay.status === 'Pago' && pay.netSalary > 0) {
+        await setDoc(doc(db, 'accounting_entries', entryId), {
+          id: entryId,
+          date: pay.paymentDate || new Date().toISOString().split('T')[0],
+          description: 'Folha ' + monthLabel(pay.referenceMonth) + ' - ' + pay.employeeName,
+          type: 'despesa',
+          category: '4.2 Despesas com Pessoal e Comissões (RH)',
+          amount: Number(pay.netSalary.toFixed(2)),
+          debitAccount: '4.2 Despesas Pessoal',
+          creditAccount: '1.1.02 Bancos Conta Movimento',
+          paymentMethod: pay.paymentMethod || 'PIX',
+          documentRef: 'RH-' + pay.referenceMonth,
+          notes: 'Lançamento automático gerado pela folha de pagamento (RH).',
+          isAutoSynced: true
+        });
+      } else {
+        await deleteDoc(doc(db, 'accounting_entries', entryId));
+      }
+    } catch (e) {
+      console.warn('Contabilidade (folha) não atualizada:', e);
+    }
+  };
+
+  const markPayrollPaid = async (pay: PayrollRecord) => {
+    const date = new Date().toISOString().split('T')[0];
+    try {
+      await updateDoc(doc(db, 'hr_payrolls', pay.id), { status: 'Pago', paymentDate: date });
+      setPayrolls(prev => prev.map(x => x.id === pay.id ? { ...x, status: 'Pago', paymentDate: date } : x));
+      await syncPayrollEntry({ ...pay, status: 'Pago', paymentDate: date });
+      toast.success('Folha de ' + pay.employeeName + ' marcada como paga e lançada na Contabilidade.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'hr_payrolls');
+      toast.error('Não foi possível marcar como paga.');
+    }
+  };
+
+  const copyPix = async (empId: string) => {
+    const e = employees.find(x => x.id === empId);
+    if (!e?.pixKey) { toast.error('Este colaborador não tem chave PIX cadastrada.'); return; }
+    try { await navigator.clipboard.writeText(e.pixKey); toast.success('Chave PIX copiada: ' + e.pixKey); }
+    catch { toast.error('Não foi possível copiar. Chave: ' + e.pixKey); }
+  };
+
+  const sendPayslipWhatsApp = (pay: PayrollRecord) => {
+    const e = employees.find(x => x.id === pay.employeeId);
+    const link = waLink(e?.phone);
+    if (!link) { toast.error('Este colaborador não tem telefone cadastrado.'); return; }
+    const linhas = [
+      'Olá, ' + (e?.name || pay.employeeName).split(' ')[0] + '! Segue o resumo do seu pagamento de ' + monthLabel(pay.referenceMonth) + ':',
+      'Salário base: ' + brl(pay.baseSalary),
+      pay.commissionAmount ? 'Comissão: ' + brl(pay.commissionAmount) : '',
+      pay.bonusAmount || pay.overtimeAmount ? 'Bônus / horas extras: ' + brl(pay.bonusAmount + pay.overtimeAmount) : '',
+      pay.advancesAmount ? 'Vales: -' + brl(pay.advancesAmount) : '',
+      pay.deductionsAmount ? 'Descontos: -' + brl(pay.deductionsAmount) : '',
+      'Líquido: ' + brl(pay.netSalary) + (pay.status === 'Pago' ? ' (pago)' : ' (a pagar)'),
+    ].filter(Boolean);
+    window.open(link + '?text=' + encodeURIComponent(linhas.join('\n')), '_blank');
+  };
+
+  const saveQuickAdvance = async () => {
+    if (!quickAdvance) return;
+    const amt = Number(quickAdvance.amount) || 0;
+    if (amt <= 0) { toast.error('Informe o valor do vale.'); return; }
+    const emp = quickAdvance.emp;
+    const existing = payrolls.find(x => x.employeeId === emp.id && x.referenceMonth === selectedMonth);
+    try {
+      if (existing) {
+        if (existing.status === 'Pago') { toast.error('A folha de ' + monthLabel(selectedMonth) + ' já foi paga. Mude o mês de referência para lançar o vale.'); return; }
+        const advances = existing.advancesAmount + amt;
+        const net = existing.baseSalary + existing.commissionAmount + existing.bonusAmount + existing.overtimeAmount - advances - existing.deductionsAmount;
+        await updateDoc(doc(db, 'hr_payrolls', existing.id), { advancesAmount: advances, netSalary: net });
+        setPayrolls(prev => prev.map(x => x.id === existing.id ? { ...x, advancesAmount: advances, netSalary: net } : x));
+      } else {
+        const ref = doc(collection(db, 'hr_payrolls'));
+        const comm = salesOf(emp, selectedMonth).commission;
+        await setDoc(ref, {
+          id: ref.id, employeeId: emp.id, employeeName: emp.name, employeeRole: emp.roleTitle, referenceMonth: selectedMonth,
+          baseSalary: emp.baseSalary, commissionAmount: comm, bonusAmount: 0, overtimeAmount: 0, advancesAmount: amt, deductionsAmount: 0,
+          netSalary: emp.baseSalary + comm - amt, status: 'Pendente', paymentDate: '', paymentMethod: 'PIX',
+          notes: 'Vale lançado pelo atalho rápido.', createdAt: serverTimestamp()
+        });
+      }
+      toast.success('Vale de ' + brl(amt) + ' lançado para ' + emp.name + ' em ' + monthLabel(selectedMonth) + '.');
+      setQuickAdvance(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'hr_payrolls');
+      toast.error('Não foi possível lançar o vale.');
+    }
+  };
+
+  // Alertas do topo
+  const nowD = new Date();
+  const curYM = nowD.getFullYear() + '-' + String(nowD.getMonth() + 1).padStart(2, '0');
+  const alertas: { tone: string; text: string }[] = [];
+  employees.filter(e => e.status === 'Ativo' && e.birthDate && Number(String(e.birthDate).split('-')[1]) === nowD.getMonth() + 1).forEach(e => {
+    alertas.push({ tone: 'bg-pink-50 text-pink-700 border-pink-200', text: 'Aniversário de ' + e.name.split(' ')[0] + ' dia ' + String(e.birthDate).split('-')[2] });
+  });
+  vacations.filter(v => v.status === 'Programado').forEach(v => {
+    const dias = Math.round((new Date(v.startDate + 'T00:00:00').getTime() - new Date(nowD.toDateString()).getTime()) / 86400000);
+    if (dias >= 0 && dias <= 30) alertas.push({ tone: 'bg-blue-50 text-blue-700 border-blue-200', text: 'Férias de ' + v.employeeName.split(' ')[0] + ' começam em ' + (dias === 0 ? 'hoje' : dias + ' dia(s)') });
+  });
+  const semFolha = employees.filter(e => e.status === 'Ativo' && !payrolls.some(x => x.employeeId === e.id && x.referenceMonth === curYM));
+  if (semFolha.length > 0 && nowD.getDate() >= 20) {
+    alertas.push({ tone: 'bg-amber-50 text-amber-800 border-amber-200', text: 'Folha de ' + monthLabel(curYM) + ' ainda não lançada para ' + semFolha.length + ' colaborador(es)' });
+  }
 
   // Filtered Employees
   const filteredEmployees = employees.filter(emp => {
@@ -827,10 +812,10 @@ export function HRView() {
           </div>
 
           <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10">
-            <span className="text-[10px] text-purple-200 uppercase font-bold tracking-wider block">Folha do Mês ({selectedMonth})</span>
+            <span className="text-[10px] text-purple-200 uppercase font-bold tracking-wider block">Folha do Mês ({monthLabel(selectedMonth)})</span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="text-2xl font-black text-amber-300">
-                R$ {(currentMonthPaidTotal + currentMonthPendingTotal).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                {brl(currentMonthPaidTotal + currentMonthPendingTotal)}
               </span>
             </div>
           </div>
@@ -839,15 +824,23 @@ export function HRView() {
             <span className="text-[10px] text-purple-200 uppercase font-bold tracking-wider block">Status de Pagamento</span>
             <div className="flex items-center gap-2 mt-1 text-xs font-bold">
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/30 text-emerald-300 border border-emerald-500/40">
-                R$ {currentMonthPaidTotal.toLocaleString('pt-BR')} Pago
+                {brl(currentMonthPaidTotal)} pago
               </span>
               <span className="px-2 py-0.5 rounded-full bg-amber-500/30 text-amber-300 border border-amber-500/40">
-                R$ {currentMonthPendingTotal.toLocaleString('pt-BR')} Pend.
+                {brl(currentMonthPendingTotal)} pendente
               </span>
             </div>
           </div>
         </div>
       </div>
+
+      {alertas.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {alertas.map((a, i) => (
+            <span key={i} className={'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold ' + a.tone}><AlertCircle size={13} /> {a.text}</span>
+          ))}
+        </div>
+      )}
 
       {/* Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-gray-200 overflow-x-auto pb-1 scrollbar-none">
@@ -1013,13 +1006,37 @@ export function HRView() {
                         <span className="font-bold text-gray-800">{emp.department} ({emp.contractType})</span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-gray-400 font-bold uppercase text-[10px]">CPF / Telefone:</span>
-                        <span className="font-semibold text-gray-700">{emp.cpf}</span>
+                        <span className="text-gray-400 font-bold uppercase text-[10px]">CPF:</span>
+                        <span className="font-semibold text-gray-700">{emp.cpf || '—'}</span>
                       </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-gray-400 font-bold uppercase text-[10px]">Telefone:</span>
+                        <span className="font-semibold text-gray-700 inline-flex items-center gap-2">
+                          {emp.phone || '—'}
+                          {waLink(emp.phone) && <a href={waLink(emp.phone)} target="_blank" rel="noopener noreferrer" title="Chamar no WhatsApp" className="text-[#25D366] hover:text-[#1DA851]"><MessageCircle size={15} /></a>}
+                        </span>
+                      </div>
+                      {emp.admissionDate && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-gray-400 font-bold uppercase text-[10px]">Admissão:</span>
+                          <span className="font-semibold text-gray-700">{String(emp.admissionDate).split('-').reverse().join('/')}</span>
+                        </div>
+                      )}
                       <div className="flex items-center justify-between">
                         <span className="text-gray-400 font-bold uppercase text-[10px]">Salário Base:</span>
                         <span className="font-extrabold text-emerald-600">R$ {emp.baseSalary.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                       </div>
+                      {(() => {
+                        const pg = payrolls.find(x => x.employeeId === emp.id && x.referenceMonth === selectedMonth);
+                        return (
+                          <div className="flex items-center justify-between">
+                            <span className="text-gray-400 font-bold uppercase text-[10px]">Folha {monthLabel(selectedMonth)}:</span>
+                            <span className={'font-bold ' + (pg ? (pg.status === 'Pago' ? 'text-emerald-600' : 'text-amber-600') : 'text-gray-400')}>
+                              {pg ? brl(pg.netSalary) + (pg.status === 'Pago' ? ' · paga' : ' · a pagar') : 'não lançada'}
+                            </span>
+                          </div>
+                        );
+                      })()}
                       {emp.commissionPct > 0 && (
                         <div className="flex items-center justify-between">
                           <span className="text-gray-400 font-bold uppercase text-[10px]">Comissão sobre vendas:</span>
@@ -1038,6 +1055,13 @@ export function HRView() {
                     </button>
 
                     <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => setQuickAdvance({ emp, amount: '' })}
+                        className="p-2 text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                        title="Lançar vale / adiantamento"
+                      >
+                        <Wallet size={16} />
+                      </button>
                       <button 
                         onClick={() => handleOpenEmployeeModal(emp)} 
                         className="p-2 text-gray-500 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors"
@@ -1079,12 +1103,7 @@ export function HRView() {
                 onChange={e => setSelectedMonth(e.target.value)}
                 className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 outline-none focus:border-purple-600"
               />
-              <button 
-                onClick={() => handleOpenPayrollModal()}
-                className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-sm"
-              >
-                <Plus size={16} /> Lançar na Folha
-              </button>
+              
             </div>
           </div>
 
@@ -1108,7 +1127,7 @@ export function HRView() {
                   {payrolls.filter(p => p.referenceMonth === selectedMonth).length === 0 ? (
                     <tr>
                       <td colSpan={8} className="p-8 text-center text-gray-400">
-                        Nenhum lançamento de folha encontrado para o mês de {selectedMonth}.
+                        Nenhum lançamento de folha encontrado para {monthLabel(selectedMonth)}.
                         <button 
                           onClick={() => handleOpenPayrollModal()} 
                           className="block mx-auto mt-2 text-xs text-purple-600 font-bold underline"
@@ -1124,7 +1143,7 @@ export function HRView() {
                           <span className="font-bold text-gray-900 block">{pay.employeeName}</span>
                           <span className="text-[10px] text-gray-400 block">{pay.employeeRole}</span>
                         </td>
-                        <td className="p-4 font-bold text-gray-600">{pay.referenceMonth}</td>
+                        <td className="p-4 font-bold text-gray-600">{monthLabel(pay.referenceMonth)}</td>
                         <td className="p-4 font-semibold text-gray-700">R$ {pay.baseSalary.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
                         <td className="p-4 text-emerald-600 font-bold">
                           +R$ {(pay.commissionAmount + pay.bonusAmount + pay.overtimeAmount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
@@ -1144,6 +1163,17 @@ export function HRView() {
                           </span>
                         </td>
                         <td className="p-4 text-right space-x-1.5">
+                          {pay.status === 'Pendente' && (
+                            <button onClick={() => markPayrollPaid(pay)} className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors" title="Marcar como paga e lançar na Contabilidade">
+                              <CheckCircle2 size={14} /> Pagar
+                            </button>
+                          )}
+                          <button onClick={() => copyPix(pay.employeeId)} className="p-1.5 text-gray-500 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors" title="Copiar chave PIX do colaborador">
+                            <Copy size={15} />
+                          </button>
+                          <button onClick={() => sendPayslipWhatsApp(pay)} className="p-1.5 text-[#25D366] hover:bg-green-50 rounded-lg transition-colors" title="Enviar resumo pelo WhatsApp">
+                            <MessageCircle size={15} />
+                          </button>
                           <button 
                             onClick={() => setSelectedPayrollReceipt(pay)}
                             className="inline-flex items-center gap-1 bg-purple-50 text-purple-700 hover:bg-purple-100 px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
@@ -1182,16 +1212,21 @@ export function HRView() {
           <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-xs space-y-4">
             <div>
               <h3 className="font-extrabold text-gray-900 uppercase text-sm tracking-wider">Metas & Desempenho Comercial da Equipe</h3>
-              <p className="text-xs text-gray-500">Acompanhamento do atingimento de metas individuais de vendas e cálculo de comissões estimadas.</p>
+              <p className="text-xs text-gray-500">Vendas pagas de cada colaborador no mês, vindas dos pedidos reais (PDV), e a comissão calculada sobre elas.</p>
+              <div className="flex flex-wrap items-center gap-3 mt-3">
+                <label className="text-xs font-bold text-gray-600 uppercase">Mês:</label>
+                <input type="month" value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)} className="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs font-bold text-gray-800 outline-none focus:border-purple-600" />
+                {unassignedSales > 0 && <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1">{unassignedSales} venda(s) do mês sem vendedor registrado (pedidos antigos ou da loja online) não entram na comissão de ninguém.</span>}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
               {employees.filter(e => e.status === 'Ativo').map((emp) => {
                 const goal = emp.salesGoalMonthly || 1;
-                // Dummy calculated current sales for visualization (can be connected to orders)
-                const currentSales = emp.salesGoalMonthly ? Math.round(emp.salesGoalMonthly * 0.78) : 0;
-                const progressPct = Math.min(Math.round((currentSales / goal) * 100), 100);
-                const estimatedCommission = (currentSales * (emp.commissionPct / 100));
+                const sales = salesOf(emp, selectedMonth);
+                const currentSales = sales.total;
+                const progressPct = emp.salesGoalMonthly ? Math.min(Math.round((currentSales / goal) * 100), 100) : 0;
+                const estimatedCommission = sales.commission;
 
                 return (
                   <div key={emp.id} className="bg-slate-50 rounded-2xl p-5 border border-slate-200 space-y-4">
@@ -1209,11 +1244,11 @@ export function HRView() {
                     <div className="space-y-1.5 pt-2 border-t border-slate-200">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-gray-500 font-semibold">Meta de Vendas:</span>
-                        <span className="font-bold text-gray-800">R$ {goal.toLocaleString('pt-BR')}</span>
+                        <span className="font-bold text-gray-800">{emp.salesGoalMonthly ? brl(emp.salesGoalMonthly) : 'não definida'}</span>
                       </div>
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-gray-500 font-semibold">Vendido no Mês:</span>
-                        <span className="font-extrabold text-emerald-600">R$ {currentSales.toLocaleString('pt-BR')}</span>
+                        <span className="font-extrabold text-emerald-600">{brl(currentSales)} <span className="text-[10px] text-gray-400 font-bold">({sales.count} pedido(s))</span></span>
                       </div>
 
                       {/* Progress Bar */}
@@ -1225,7 +1260,7 @@ export function HRView() {
                       </div>
                       <div className="flex items-center justify-between text-[10px] text-gray-400 font-bold">
                         <span>Atingido: {progressPct}%</span>
-                        <span className="text-emerald-700">Comissão Acumulada: R$ {estimatedCommission.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                        <span className="text-emerald-700">Comissão: {brl(estimatedCommission)}</span>
                       </div>
                     </div>
                   </div>
@@ -1638,7 +1673,10 @@ export function HRView() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-emerald-700">+ Comissão do Mês (R$)</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] font-bold uppercase text-emerald-700">+ Comissão do Mês (R$)</label>
+                    <button type="button" onClick={() => { const em = employees.find(x => x.id === payEmpId); if (em) { const r = salesOf(em, payRefMonth); setPayCommissionAmount(r.commission); toast.success(r.count + ' pedido(s) pagos em ' + monthLabel(payRefMonth) + ' (' + brl(r.total) + ' vendidos).'); } }} className="text-[10px] font-bold text-purple-700 underline">Calcular pelas vendas</button>
+                  </div>
                   <input 
                     type="number" 
                     step="10" 
@@ -1960,6 +1998,25 @@ export function HRView() {
         </div>
       )}
 
+
+      {quickAdvance && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-sm rounded-2xl p-6 border border-gray-200 shadow-xl space-y-4">
+            <div>
+              <h3 className="text-lg font-bold text-gray-900">Lançar vale</h3>
+              <p className="text-xs text-gray-500 mt-1">{quickAdvance.emp.name} · desconta da folha de {monthLabel(selectedMonth)} (cria a folha se ainda não existir).</p>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[10px] font-bold uppercase text-gray-500">Valor do vale (R$)</label>
+              <input type="number" step="10" min="0" autoFocus value={quickAdvance.amount} onChange={e => setQuickAdvance({ ...quickAdvance, amount: parseFloat(e.target.value) || '' })} className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-sm font-bold outline-none focus:border-purple-600" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setQuickAdvance(null)} className="px-4 py-2 text-xs font-bold uppercase text-gray-500 hover:text-gray-900">Cancelar</button>
+              <button onClick={saveQuickAdvance} className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black uppercase tracking-wider">Lançar vale</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

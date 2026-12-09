@@ -3,7 +3,7 @@ import { useProducts } from '../../context/ProductContext';
 import { useSettings } from '../../context/SettingsContext';
 import { Search, Plus, Trash2, ShoppingCart, Save, User, FileText, XCircle, Printer, X, Image as ImageIcon, Truck, Store, Edit2, MessageCircle, Download, CreditCard } from 'lucide-react';
 import { formatPrice } from '../../data/products';
-import { db } from '../../lib/banco';
+import { db, auth } from '../../lib/banco';
 import { collection, addDoc, updateDoc, doc, serverTimestamp, onSnapshot, query, orderBy, setDoc, where, getDocs, increment } from '../../lib/db';
 import toast from 'react-hot-toast';
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
@@ -325,6 +325,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         total,
         status: finalStatus,
         deliveryDate: deliveryDate || '',
+        // Quem fez a venda (base da comissão no RH); só grava na criação, para não trocar o vendedor ao editar.
+        ...(!editingOrderId ? { sellerEmail: (auth.currentUser?.email || '').toLowerCase() } : {}),
         items: cart.map(item => ({
           id: item.id,
           selectedColor: item.selectedColor,
