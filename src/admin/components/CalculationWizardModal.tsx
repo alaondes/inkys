@@ -1,9 +1,13 @@
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import React, { useState } from 'react';
-import { X, Calculator, ArrowRight, ArrowLeft, Check, Sparkles, Copy, ShoppingBag, Ruler, Image as ImageIcon, Layers } from 'lucide-react';
+import { X, Calculator, ArrowRight, ArrowLeft, Check, Sparkles, Copy, ShoppingBag, Ruler, Image as ImageIcon, Layers, Send, Save } from 'lucide-react';
 import { formatPrice } from '../../data/products';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import { db, auth } from '../../lib/banco';
+import { doc, setDoc, serverTimestamp } from '../../lib/db';
+import { generateSequentialId } from '../../lib/firestoreUtils';
+import { useSettings } from '../../context/SettingsContext';
 import { MediaOption, useCalculatorItems } from './calculatorData';
 
 interface CalculationWizardModalProps {
@@ -31,6 +35,13 @@ export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: Calcula
 
   // Step 3 State
   const [selectedFinishes, setSelectedFinishes] = useState<string[]>(['refile']);
+
+  // Cliente e validade do orçamento
+  const { settings } = useSettings();
+  const [custName, setCustName] = useState('');
+  const [custPhone, setCustPhone] = useState('');
+  const [quoteDays, setQuoteDays] = useState(7);
+  const [savingQuote, setSavingQuote] = useState(false);
 
   if (!isOpen) return null;
 
@@ -91,21 +102,78 @@ export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: Calcula
     }
   };
 
-  const copySummaryText = () => {
-    const finishesNames = selectedFinishes
-      .map(id => FINISHES.find(f => f.id === id)?.name)
-      .filter(Boolean)
-      .join(', ') || 'Nenhum';
-
-    const text = `*ORÇAMENTO DE IMPRESSÃO / MÍDIA*\n\n` +
-      `📌 *Produto/Mídia:* ${selectedMedia.name}\n` +
-      `📏 *Dimensões:* ${widthCm} cm (Largura) x ${heightCm} cm (Altura) [${areaM2.toFixed(2)} m²]\n` +
+  const buildText = (idLabel?: string, validUntil?: string) => {
+    const finishesNames = selectedFinishes.map(id => FINISHES.find(f => f.id === id)?.name).filter(Boolean).join(', ') || 'Nenhum';
+    const fmt = (d: string) => d.split('-').reverse().join('/');
+    return `*ORÇAMENTO${idLabel ? ' #' + idLabel : ''} - ${settings.storeName || 'Inkys'}*\n\n` +
+      (custName.trim() ? `👤 *Cliente:* ${custName.trim()}\n` : '') +
+      `📌 *Produto:* ${selectedMedia.name}\n` +
+      (isUnitItem ? '' : `📏 *Medidas:* ${widthCm} x ${heightCm} cm [${areaM2.toFixed(2)} m²]\n`) +
       `✨ *Acabamento:* ${finishesNames}\n` +
       `🔢 *Quantidade:* ${quantity} un.\n` +
-      `💰 *Valor Unitário:* ${formatPrice(unitPriceFinal)}\n` +
+      `💰 *Valor unitário:* ${formatPrice(unitPriceFinal)}\n` +
       `🏷️ *TOTAL:* ${formatPrice(grandTotal)}\n\n` +
-      `Qualquer dúvida, estamos à disposição!`;
+      (validUntil ? `⏳ *Válido até:* ${fmt(validUntil)}\n\n` : '') +
+      `Para aprovar, é só responder esta mensagem com "APROVADO"!`;
+  };
 
+  // Grava como orçamento (aparece em Orçamentos, onde pode ser editado, reenviado ou aprovado depois).
+  const saveAsQuote = async (sendWhats: boolean) => {
+    if (!custName.trim()) { toast.error('Informe o nome do cliente para salvar o orçamento.'); return; }
+    if (sendWhats && custPhone.replace(/\D/g, '').length < 10) { toast.error('Informe o WhatsApp do cliente (com DDD) para enviar.'); return; }
+    setSavingQuote(true);
+    try {
+      const validUntil = new Date(Date.now() + Math.max(1, quoteDays) * 86400000).toLocaleDateString('en-CA');
+      const id = await generateSequentialId(db, 'Orçamento', settings.storeName);
+      const finishesNames = selectedFinishes.map(fid => FINISHES.find(f => f.id === fid)?.name).filter(Boolean);
+      await setDoc(doc(db, 'orders', id), {
+        customer: custName.trim(),
+        phone: custPhone.trim(),
+        email: '',
+        date: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        subtotal: grandTotal,
+        discount: 0,
+        total: grandTotal,
+        status: 'Orçamento',
+        isQuote: true,
+        validUntil,
+        sellerEmail: (auth.currentUser?.email || '').toLowerCase(),
+        items: [{
+          id: `calc-${Date.now()}`,
+          name: isUnitItem ? selectedMedia.name : `${selectedMedia.name} (${widthCm}x${heightCm}cm)`,
+          quantity,
+          price: unitPriceFinal,
+          image: selectedMedia.image && !selectedMedia.image.startsWith('data:') ? selectedMedia.image : '',
+          details: { widthCm, heightCm, areaM2: areaM2.toFixed(2), finishes: finishesNames },
+          isCustom: true,
+        }],
+        shippingMode: 'retirada',
+        shippingCost: 0,
+        shippingInfo: { mode: 'retirada', cost: 0 },
+        notes: finishesNames.length ? `Acabamentos: ${finishesNames.join(', ')}` : '',
+        paymentMethod: '',
+      });
+      const num = custPhone.replace(/\D/g, '');
+      if (num.length >= 8) {
+        await setDoc(doc(db, 'customers', num), { identifier: num, name: custName.trim(), phone: custPhone.trim(), email: '', updatedAt: serverTimestamp() }, { merge: true });
+      }
+      if (sendWhats) {
+        const full = num.startsWith('55') || num.length > 11 ? num : '55' + num;
+        window.open(`https://wa.me/${full}?text=${encodeURIComponent(buildText(id.slice(0, 8), validUntil))}`, '_blank');
+        toast.success(`Orçamento ${id} salvo e aberto no WhatsApp.`);
+      } else {
+        toast.success(`Orçamento ${id} salvo! Para enviar depois, abra Vendas → Orçamentos.`, { duration: 6000 });
+      }
+      onClose();
+      navigate('/admin/quotes');
+    } catch (e: any) {
+      toast.error('Não foi possível salvar o orçamento: ' + (e.message || 'erro'));
+    } finally { setSavingQuote(false); }
+  };
+
+  const copySummaryText = () => {
+    const text = buildText();
     navigator.clipboard.writeText(text);
     toast.success("Resumo do orçamento copiado para a área de transferência!");
   };
@@ -454,6 +522,23 @@ export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: Calcula
                       );
                     })}
                   </div>
+                  <div className="pt-4 mt-2 border-t border-slate-100 space-y-3">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">Para quem é este orçamento?</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-500 uppercase">Nome do cliente</label>
+                        <input value={custName} onChange={e => setCustName(e.target.value)} placeholder="Ex.: Maria Silva" className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-semibold focus:bg-white focus:border-blue-600 outline-none" />
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-500 uppercase">WhatsApp (com DDD)</label>
+                        <input value={custPhone} onChange={e => setCustPhone(e.target.value)} inputMode="tel" placeholder="(11) 90000-0000" className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-semibold focus:bg-white focus:border-blue-600 outline-none" />
+                      </div>
+                    </div>
+                    <div className="max-w-[200px]">
+                      <label className="text-[11px] font-bold text-slate-500 uppercase">Validade (dias)</label>
+                      <input type="number" min={1} value={quoteDays} onChange={e => setQuoteDays(Math.max(1, Number(e.target.value) || 1))} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-semibold focus:bg-white focus:border-blue-600 outline-none" />
+                    </div>
+                  </div>
                 </div>
 
                 {/* Summary Card */}
@@ -502,6 +587,22 @@ export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: Calcula
                     </div>
 
                     <div className="space-y-2">
+                      <button
+                        onClick={() => saveAsQuote(true)}
+                        disabled={savingQuote}
+                        className="w-full bg-green-500 hover:bg-green-400 disabled:opacity-50 text-slate-950 font-black text-xs uppercase tracking-wider py-3.5 px-4 rounded-xl transition-all shadow-md flex items-center justify-center gap-2"
+                      >
+                        <Send size={16} /> Salvar e enviar no WhatsApp
+                      </button>
+
+                      <button
+                        onClick={() => saveAsQuote(false)}
+                        disabled={savingQuote}
+                        className="w-full bg-blue-500 hover:bg-blue-400 disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2"
+                      >
+                        <Save size={16} /> Salvar para enviar depois
+                      </button>
+
                       <button
                         onClick={handleFinishAndSendToPos}
                         className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs uppercase tracking-wider py-3.5 px-4 rounded-xl transition-all shadow-md flex items-center justify-center gap-2"
