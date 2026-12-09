@@ -22,6 +22,11 @@ const mins = (a?: string, b?: string) => {
 };
 const hm = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
 
+// O SectionCard não dá margem ao conteúdo; aqui ele ganha o respiro padrão dos cartões.
+const Card = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <SectionCard title={title}><div className="px-5 pb-5 pt-1">{children}</div></SectionCard>
+);
+
 const PAID = ['Pago', 'Enviado'];
 const NOT_SALE = ['Orçamento', 'Cancelado', 'Recusado', 'Expirado'];
 
@@ -106,7 +111,7 @@ export function MyArea() {
       </StatGrid>
 
       {goal > 0 && (
-        <SectionCard title="Meta do mês">
+        <Card title="Meta do mês">
           <div className="flex items-center gap-3">
             <Target size={20} className="text-violet-500 shrink-0" />
             <div className="flex-1">
@@ -114,10 +119,10 @@ export function MyArea() {
               <p className="text-xs text-slate-500 mt-1.5">{brl(soldPaid)} de {brl(goal)} · {goalPct}%{soldPaid >= goal ? ' 🎉 meta batida!' : ` · faltam ${brl(goal - soldPaid)}`}</p>
             </div>
           </div>
-        </SectionCard>
+        </Card>
       )}
 
-      <SectionCard title={`Holerite de ${shortMonth(month)}`}>
+      <Card title={`Holerite de ${shortMonth(month)}`}>
         {pay ? (
           <div className="space-y-1.5 text-sm">
             {[['Salário base', pay.baseSalary], ['Comissão', pay.commissionAmount], ['Bônus', pay.bonusAmount], ['Horas extras', pay.overtimeAmount]].filter(r => Number(r[1]) > 0).map(r => (
@@ -138,9 +143,9 @@ export function MyArea() {
         ) : (
           <p className="text-sm text-slate-500">A folha deste mês ainda não foi lançada. Estimativa (salário + comissão das vendas pagas, sem vales e descontos): <b className="text-slate-800">{brl(estimated)}</b>.</p>
         )}
-      </SectionCard>
+      </Card>
 
-      <SectionCard title={`Minhas vendas em ${shortMonth(month)} (${cur.length})`}>
+      <Card title={`Minhas vendas em ${shortMonth(month)} (${cur.length})`}>
         {cur.length === 0 ? <p className="text-sm text-slate-500">Nenhuma venda sua neste mês.</p> : (
           <div className="divide-y divide-slate-100">
             {[...cur].sort((a, b) => b.date.localeCompare(a.date)).map(s => (
@@ -158,9 +163,9 @@ export function MyArea() {
             ))}
           </div>
         )}
-      </SectionCard>
+      </Card>
 
-      <SectionCard title="Últimos 6 meses">
+      <Card title="Últimos 6 meses">
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[420px]">
             <thead><tr className="text-[11px] uppercase text-slate-400 text-left"><th className="py-1.5">Mês</th><th>Vendas</th><th>Vendido</th><th>Comissão</th><th className="text-right">Recebido (líquido)</th></tr></thead>
@@ -172,10 +177,10 @@ export function MyArea() {
             </tbody>
           </table>
         </div>
-      </SectionCard>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard title={`Ponto de ${shortMonth(month)}`}>
+        <Card title={`Ponto de ${shortMonth(month)}`}>
           <div className="flex gap-4 text-sm mb-2"><span className="flex items-center gap-1.5"><Clock size={14} className="text-slate-400" /> <b>{hm(worked)}</b> trabalhadas</span><span><b>{faltas}</b> falta(s)</span></div>
           {myTimes.length === 0 ? <p className="text-sm text-slate-500">Sem registros de ponto neste mês.</p> : (
             <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
@@ -185,9 +190,9 @@ export function MyArea() {
               ))}
             </div>
           )}
-        </SectionCard>
+        </Card>
 
-        <SectionCard title="Férias">
+        <Card title="Férias">
           {myVac.length === 0 ? <p className="text-sm text-slate-500">Nenhuma férias registrada.</p> : (
             <div className="divide-y divide-slate-100">
               {myVac.map((v: any) => (
@@ -196,17 +201,17 @@ export function MyArea() {
               ))}
             </div>
           )}
-        </SectionCard>
+        </Card>
       </div>
 
-      <SectionCard title="Meus dados">
+      <Card title="Meus dados">
         <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
           {[['Cargo', me.roleTitle], ['Setor', me.department], ['Contrato', me.contractType], ['Admissão', br(me.admissionDate)], ['Jornada', me.workSchedule], ['Comissão', pct ? pct + '%' : '—'], ['Meta mensal', goal ? brl(goal) : '—'], ['Situação', me.status]].map(([k, v]) => (
             <div key={String(k)}><p className="text-[11px] text-slate-400 uppercase font-semibold">{k}</p><p className="font-semibold text-slate-800">{v || '—'}</p></div>
           ))}
         </div>
         <p className="text-[11px] text-slate-400 mt-3">Algum dado errado? Fale com o administrador, que corrige no RH.</p>
-      </SectionCard>
+      </Card>
     </div>
   );
 }
