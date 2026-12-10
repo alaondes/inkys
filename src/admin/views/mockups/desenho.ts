@@ -88,27 +88,54 @@ export function desenharCaneca(
   }
 
   const R = (AREA.dir - AREA.esq) / 2;
-  const cx = espelhar ? W - AREA.esq - R : AREA.esq + R;
+  const area = espelhar ? { ...AREA, esq: W - AREA.dir, dir: W - AREA.esq } : AREA;
+  const camada = novaTela(W, W);
+  enrolar(camada.getContext('2d')!, arte, a, area, giro);
+  // multiply mantém o brilho e as sombras da foto
+  c.globalCompositeOperation = 'multiply';
+  c.drawImage(camada, 0, 0);
+  c.globalCompositeOperation = 'source-over';
+}
+
+// Enrola a arte no corpo (cilindro) de uma caneca da foto
+function enrolar(cc: CanvasRenderingContext2D, arte: Arte, a: Ajustes, area: typeof AREA, giro: number) {
+  const R = (area.dir - area.esq) / 2;
+  const cx = area.esq + R;
   // mesma escala na largura e na altura, para a imagem não distorcer
-  const pxPorRad = R * 485 / (AREA.altura + AREA.curvaBase - AREA.curvaTopo);
+  const pxPorRad = R * 485 / (area.altura + area.curvaBase - area.curvaTopo);
   const rot = giro / 100 * Math.PI;
 
   // estampa planificada com a volta inteira da caneca, depois enrolada no cilindro
   const faixa = novaTela(Math.ceil(2 * Math.PI * pxPorRad), 485);
-  preencherAltura(faixa.getContext('2d')!, arte, a, faixa.width, faixa.height);
+  const f = faixa.getContext('2d')!;
+  f.fillStyle = '#fff';
+  f.fillRect(0, 0, faixa.width, faixa.height);
+  preencherAltura(f, arte, a, faixa.width, faixa.height);
 
-  const camada = novaTela(W, W);
-  const cc = camada.getContext('2d')!;
   for (let x = Math.ceil(-R); x < R - 0.5; x++) {
     const ang = Math.asin((x + 0.5) / R);
     const volta = Math.atan2(Math.sin(ang + rot), Math.cos(ang + rot));
     const u = faixa.width / 2 + volta * pxPorRad;
     const largura = Math.max(1, pxPorRad / (R * Math.cos(ang)));
-    const y0 = AREA.topo + AREA.curvaTopo * Math.cos(ang);
-    const y1 = AREA.topo + AREA.altura + AREA.curvaBase * Math.cos(ang);
+    const y0 = area.topo + area.curvaTopo * Math.cos(ang);
+    const y1 = area.topo + area.altura + area.curvaBase * Math.cos(ang);
     cc.drawImage(faixa, u, 0, largura, 485, cx + x, y0, 1.6, y1 - y0);
   }
-  // multiply mantém o brilho e as sombras da foto
+}
+
+// Corpo de cada caneca na foto public/mockups/trio-canecas.webp (em coordenadas de 800 x 800).
+// A da frente vem por último, porque fica por cima das outras duas.
+const TRIO: { area: typeof AREA; lado: Lado }[] = [
+  { lado: 'esquerda', area: { esq: 68, dir: 376.5, topo: 40, altura: 370, curvaTopo: -17, curvaBase: 19 } },
+  { lado: 'direita', area: { esq: 428, dir: 732.5, topo: 42.5, altura: 373, curvaTopo: -17, curvaBase: 19 } },
+  { lado: 'frente', area: { esq: 245, dir: 552.5, topo: 381, altura: 376, curvaTopo: -16, curvaBase: 20 } },
+];
+
+export function desenharTrio(c: CanvasRenderingContext2D, foto: HTMLImageElement, arte: Arte, a: Ajustes) {
+  c.drawImage(foto, 0, 0, TAMANHO, TAMANHO);
+  const camada = novaTela(TAMANHO, TAMANHO);
+  const cc = camada.getContext('2d')!;
+  TRIO.forEach(({ area, lado }) => enrolar(cc, arte, a, area, LADOS[lado].giro));
   c.globalCompositeOperation = 'multiply';
   c.drawImage(camada, 0, 0);
   c.globalCompositeOperation = 'source-over';

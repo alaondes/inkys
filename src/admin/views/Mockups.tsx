@@ -3,12 +3,12 @@ import { Download, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   Arte, Lado, LADOS, TAMANHO, arteDeExemplo, desenharAlmofada, desenharAzulejo, desenharCamiseta,
-  desenharCaneca, desenharEcobag, desenharMousepad, desenharQuadro,
+  desenharCaneca, desenharEcobag, desenharMousepad, desenharQuadro, desenharTrio,
 } from './mockups/desenho';
 
-type Modelo = 'caneca' | 'camiseta' | 'quadro' | 'azulejo' | 'almofada' | 'mousepad' | 'ecobag';
+type Modelo = 'caneca' | 'trio' | 'camiseta' | 'quadro' | 'azulejo' | 'almofada' | 'mousepad' | 'ecobag';
 const MODELOS: Record<Modelo, string> = {
-  caneca: 'Caneca', camiseta: 'Camiseta', quadro: 'Quadro', azulejo: 'Azulejo',
+  caneca: 'Caneca', trio: '3 Canecas', camiseta: 'Camiseta', quadro: 'Quadro', azulejo: 'Azulejo',
   almofada: 'Almofada', mousepad: 'Mousepad', ecobag: 'Ecobag',
 };
 const COM_COR: Modelo[] = ['camiseta', 'quadro', 'ecobag'];
@@ -23,6 +23,7 @@ const rotulo = 'text-[10px] uppercase tracking-wider font-black text-slate-500';
 export function Mockups() {
   const telaRef = useRef<HTMLCanvasElement>(null);
   const [fotoCaneca, setFotoCaneca] = useState<HTMLImageElement | null>(null);
+  const [fotoTrio, setFotoTrio] = useState<HTMLImageElement | null>(null);
   const [fotosAzulejo, setFotosAzulejo] = useState<Partial<Record<Lado, HTMLImageElement>>>({});
   const [arte, setArte] = useState<Arte>(() => arteDeExemplo());
   const [nomeArte, setNomeArte] = useState('');
@@ -39,6 +40,11 @@ export function Mockups() {
     img.onerror = () => toast.error('Não consegui carregar a foto da caneca.');
     img.src = '/mockups/caneca.webp';
 
+    const trio = new Image();
+    trio.onload = () => setFotoTrio(trio);
+    trio.onerror = () => toast.error('Não consegui carregar a foto das 3 canecas.');
+    trio.src = '/mockups/trio-canecas.webp';
+
     (Object.keys(LADOS) as Lado[]).forEach(id => {
       const foto = new Image();
       foto.onload = () => setFotosAzulejo(atual => ({ ...atual, [id]: foto }));
@@ -53,6 +59,9 @@ export function Mockups() {
     const ajustes = { tamanho, vertical };
     if (modelo === 'camiseta') desenharCamiseta(c, arte, ajustes, cor);
     else if (modelo === 'quadro') desenharQuadro(c, arte, ajustes, cor);
+    else if (modelo === 'trio') {
+      if (fotoTrio) desenharTrio(c, fotoTrio, arte, ajustes);
+    }
     else if (modelo === 'azulejo') {
       const foto = fotosAzulejo[lado];
       if (foto) desenharAzulejo(c, foto, arte, ajustes, lado);
@@ -61,7 +70,7 @@ export function Mockups() {
     else if (modelo === 'mousepad') desenharMousepad(c, arte, ajustes);
     else if (modelo === 'ecobag') desenharEcobag(c, arte, ajustes, cor);
     else if (fotoCaneca) desenharCaneca(c, fotoCaneca, arte, ajustes, lado, giro);
-  }, [arte, modelo, lado, giro, tamanho, vertical, cor, fotoCaneca, fotosAzulejo]);
+  }, [arte, modelo, lado, giro, tamanho, vertical, cor, fotoCaneca, fotoTrio, fotosAzulejo]);
 
   const carregar = (arquivo?: File | null) => {
     if (!arquivo) return;
