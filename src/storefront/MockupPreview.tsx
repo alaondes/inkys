@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Lado, LADOS, TAMANHO, desenharAlmofada, desenharAzulejo, desenharCamiseta, desenharCaneca,
+  Lado, LADOS, TAMANHO, arteDeExemplo, desenharAlmofada, desenharAzulejo, desenharCamiseta, desenharCaneca,
   desenharEcobag, desenharMousepad, desenharQuadro,
 } from '../admin/views/mockups/desenho';
 
@@ -31,14 +31,16 @@ function useImagem(url: string | null) {
   return imagem && imagem.url === url ? imagem.img : null;
 }
 
-/** Mostra ao cliente como a arte pronta dele vai ficar no produto. */
-export function MockupPreview({ produto, arteUrl }: { produto: string; arteUrl: string }) {
+/** Mostra ao cliente como a arte pronta dele vai ficar no produto. Antes do envio, usa uma arte de exemplo. */
+export function MockupPreview({ produto, arteUrl }: { produto: string; arteUrl: string | null }) {
   const telaRef = useRef<HTMLCanvasElement>(null);
   const [lado, setLado] = useState<Lado>('frente');
   const modelo = modeloDoProduto(produto);
   const temLados = modelo === 'caneca' || modelo === 'azulejo';
 
-  const arte = useImagem(arteUrl);
+  const exemplo = useMemo(() => arteDeExemplo(), []);
+  const enviada = useImagem(arteUrl);
+  const arte = arteUrl ? enviada : exemplo;
   const urlFoto = modelo === 'caneca' ? '/mockups/caneca.webp' : modelo === 'azulejo' ? `/mockups/azulejo-${lado}.webp` : null;
   const foto = useImagem(urlFoto);
 
@@ -60,6 +62,7 @@ export function MockupPreview({ produto, arteUrl }: { produto: string; arteUrl: 
   return (
     <div className="rounded-2xl border border-gray-200 p-4 space-y-3">
       <p className="text-sm font-extrabold text-gray-900">Veja como vai ficar</p>
+      {!arteUrl && <p className="text-xs text-gray-500">Envie a sua arte para ver ela no produto.</p>}
       <canvas ref={telaRef} width={TAMANHO} height={TAMANHO} className="w-full max-w-[420px] h-auto mx-auto block rounded-xl bg-gray-50" />
       {temLados && (
         <div className="flex gap-2 max-w-[420px] mx-auto">

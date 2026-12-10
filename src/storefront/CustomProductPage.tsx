@@ -506,7 +506,7 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
               )}
 
               {/* Prévia no produto: só para quem já tem a arte pronta */}
-              {readyMode && photoPreview && <MockupPreview produto={productType} arteUrl={photoPreview} />}
+              {readyMode && <MockupPreview produto={productType} arteUrl={photoPreview} />}
 
               {!readyMode && <>
               {/* Frase */}
