@@ -126,9 +126,9 @@ function enrolar(cc: CanvasRenderingContext2D, arte: Arte, a: Ajustes, area: typ
 // Corpo de cada caneca na foto public/mockups/trio-canecas.webp (em coordenadas de 800 x 800).
 // A da frente vem por último, porque fica por cima das outras duas.
 const TRIO: { area: typeof AREA; lado: Lado }[] = [
-  { lado: 'esquerda', area: { esq: 68, dir: 376.5, topo: 40, altura: 370, curvaTopo: -17, curvaBase: 19 } },
-  { lado: 'direita', area: { esq: 428, dir: 732.5, topo: 42.5, altura: 373, curvaTopo: -17, curvaBase: 19 } },
-  { lado: 'frente', area: { esq: 245, dir: 552.5, topo: 381, altura: 376, curvaTopo: -16, curvaBase: 20 } },
+  { lado: 'esquerda', area: { esq: 66.5, dir: 377.5, topo: 36.8, altura: 370.5, curvaTopo: -15, curvaBase: 23.4 } },
+  { lado: 'direita', area: { esq: 427, dir: 734, topo: 37.3, altura: 374.7, curvaTopo: -13, curvaBase: 23.5 } },
+  { lado: 'frente', area: { esq: 243.3, dir: 553.8, topo: 378.7, altura: 377.3, curvaTopo: -15, curvaBase: 23.8 } },
 ];
 
 export function desenharTrio(c: CanvasRenderingContext2D, foto: HTMLImageElement, arte: Arte, a: Ajustes) {
