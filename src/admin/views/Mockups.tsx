@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
-  Arte, Lado, LADOS, TAMANHO, arteDeExemplo, desenharAlmofada, desenharAzulejo, desenharCamiseta,
+  Arte, GIRO_TRIO, Lado, LADOS, TAMANHO, arteDeExemplo, desenharAlmofada, desenharAzulejo, desenharCamiseta,
   desenharCaneca, desenharEcobag, desenharMousepad, desenharQuadro, desenharTrio,
 } from './mockups/desenho';
 
@@ -24,6 +24,7 @@ export function Mockups() {
   const telaRef = useRef<HTMLCanvasElement>(null);
   const [fotoCaneca, setFotoCaneca] = useState<HTMLImageElement | null>(null);
   const [fotoTrio, setFotoTrio] = useState<HTMLImageElement | null>(null);
+  const [giroTrio, setGiroTrio] = useState(GIRO_TRIO);
   const [fotosAzulejo, setFotosAzulejo] = useState<Partial<Record<Lado, HTMLImageElement>>>({});
   const [arte, setArte] = useState<Arte>(() => arteDeExemplo());
   const [nomeArte, setNomeArte] = useState('');
@@ -60,7 +61,7 @@ export function Mockups() {
     if (modelo === 'camiseta') desenharCamiseta(c, arte, ajustes, cor);
     else if (modelo === 'quadro') desenharQuadro(c, arte, ajustes, cor);
     else if (modelo === 'trio') {
-      if (fotoTrio) desenharTrio(c, fotoTrio, arte, ajustes);
+      if (fotoTrio) desenharTrio(c, fotoTrio, arte, ajustes, giroTrio);
     }
     else if (modelo === 'azulejo') {
       const foto = fotosAzulejo[lado];
@@ -70,7 +71,7 @@ export function Mockups() {
     else if (modelo === 'mousepad') desenharMousepad(c, arte, ajustes);
     else if (modelo === 'ecobag') desenharEcobag(c, arte, ajustes, cor);
     else if (fotoCaneca) desenharCaneca(c, fotoCaneca, arte, ajustes, lado, giro);
-  }, [arte, modelo, lado, giro, tamanho, vertical, cor, fotoCaneca, fotoTrio, fotosAzulejo]);
+  }, [arte, modelo, lado, giro, tamanho, vertical, cor, fotoCaneca, fotoTrio, giroTrio, fotosAzulejo]);
 
   const carregar = (arquivo?: File | null) => {
     if (!arquivo) return;
@@ -153,6 +154,7 @@ export function Mockups() {
           {controle('Tamanho da estampa', tamanho, 40, 130, setTamanho)}
           {controle('Posição vertical', vertical, -60, 60, setVertical)}
           {modelo === 'caneca' && controle('Girar a caneca', giro, -100, 100, setGiro)}
+          {modelo === 'trio' && controle('Girar as canecas dos lados', giroTrio, 20, 80, setGiroTrio)}
           {COM_COR.includes(modelo) && (
             <label className="block space-y-1.5">
               <span className={rotulo}>Cor do produto</span>

@@ -131,11 +131,15 @@ const TRIO: { area: typeof AREA; lado: Lado }[] = [
   { lado: 'frente', area: { esq: 243.3, dir: 553.8, topo: 378.7, altura: 377.3, curvaTopo: -15, curvaBase: 23.8 } },
 ];
 
-export function desenharTrio(c: CanvasRenderingContext2D, foto: HTMLImageElement, arte: Arte, a: Ajustes) {
+// quanto as duas canecas de cima são viradas, para mostrar as pontas da arte
+export const GIRO_TRIO = 55;
+
+export function desenharTrio(c: CanvasRenderingContext2D, foto: HTMLImageElement, arte: Arte, a: Ajustes, giroLados = GIRO_TRIO) {
+  const giros: Record<Lado, number> = { esquerda: -giroLados, frente: 0, direita: giroLados };
   c.drawImage(foto, 0, 0, TAMANHO, TAMANHO);
   const camada = novaTela(TAMANHO, TAMANHO);
   const cc = camada.getContext('2d')!;
-  TRIO.forEach(({ area, lado }) => enrolar(cc, arte, a, area, LADOS[lado].giro));
+  TRIO.forEach(({ area, lado }) => enrolar(cc, arte, a, area, giros[lado]));
   c.globalCompositeOperation = 'multiply';
   c.drawImage(camada, 0, 0);
   c.globalCompositeOperation = 'source-over';
