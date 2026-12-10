@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Save, Plus, Trash2, Upload, FileText, X, Image as ImageIcon, CheckCircle2, Tag, DollarSign, LayoutGrid } from 'lucide-react';
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import { useSettings } from '../../context/SettingsContext';
+import { resizeImage } from './products/utils';
 
 const detectProgramFromFileName = (name: string): string | undefined => {
   const lower = name.toLowerCase();
@@ -37,21 +38,31 @@ export function CustomProductsAdmin() {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
+  // O painel recarrega as configurações sozinho de tempos em tempos. Só atualiza o formulário
+  // quando algo salvo realmente mudou, para não apagar o que ainda está sendo editado.
+  const salvo = useMemo(() => JSON.stringify([
+    settings.customPageTitle, settings.customPageDescription, settings.customProducts, settings.customArtFee,
+  ]), [settings]);
+
   useEffect(() => {
     setCustomPageTitle(settings.customPageTitle || '');
     setCustomPageDescription(settings.customPageDescription || '');
     setCustomProducts(settings.customProducts || []);
     setCustomArtFee(settings.customArtFee ?? 10);
-  }, [settings]);
+  }, [salvo]);
 
-  const handleSave = () => {
-    updateSettings({
-      customPageTitle,
-      customPageDescription,
-      customArtFee: Number.isFinite(customArtFee) && customArtFee >= 0 ? customArtFee : 10,
-      customProducts,
-    });
-    showToast('Alterações salvas com sucesso!');
+  const handleSave = async () => {
+    try {
+      await updateSettings({
+        customPageTitle,
+        customPageDescription,
+        customArtFee: Number.isFinite(customArtFee) && customArtFee >= 0 ? customArtFee : 10,
+        customProducts,
+      });
+      showToast('Alterações salvas! No site aparece em até 2 minutos.');
+    } catch {
+      showToast('Não consegui salvar. Confira a internet e tente de novo.', 'error');
+    }
   };
 
   return (
@@ -519,14 +530,14 @@ export function CustomProductsAdmin() {
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 if (file) {
-                                  const reader = new FileReader();
-                                  reader.onloadend = () => {
+                                  // reduz a foto antes de guardar, para o salvamento não ficar pesado
+                                  resizeImage(file, 800, 800).then(reduzida => {
                                     const newProds = [...customProducts];
-                                    newProds[idx].image = reader.result as string;
+                                    newProds[idx].image = reduzida;
                                     setCustomProducts(newProds);
-                                  };
-                                  reader.readAsDataURL(file);
+                                  });
                                 }
+                                e.target.value = '';
                               }}
                             />
                           </label>
@@ -565,14 +576,14 @@ export function CustomProductsAdmin() {
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 if (file) {
-                                  const reader = new FileReader();
-                                  reader.onloadend = () => {
+                                  // reduz a foto antes de guardar, para o salvamento não ficar pesado
+                                  resizeImage(file, 1200, 1200).then(reduzida => {
                                     const newProds = [...customProducts];
-                                    newProds[idx].guideImage = reader.result as string;
+                                    newProds[idx].guideImage = reduzida;
                                     setCustomProducts(newProds);
-                                  };
-                                  reader.readAsDataURL(file);
+                                  });
                                 }
+                                e.target.value = '';
                               }}
                             />
                           </label>
@@ -589,8 +600,8 @@ export function CustomProductsAdmin() {
 
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 animate-in slide-in-from-bottom-5 fade-in duration-300">
-          <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
-            <CheckCircle2 size={18} className="text-emerald-600" />
+          <div className={`flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-lg border ${toastMessage.type === 'error' ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'}`}>
+            {toastMessage.type === 'error' ? <X size={18} className="text-rose-600" /> : <CheckCircle2 size={18} className="text-emerald-600" />}
             <span className="font-bold text-xs">{toastMessage.message}</span>
           </div>
         </div>
