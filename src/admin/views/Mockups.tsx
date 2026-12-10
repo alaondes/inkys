@@ -12,6 +12,7 @@ const MODELOS: Record<Modelo, string> = {
   almofada: 'Almofada', mousepad: 'Mousepad', ecobag: 'Ecobag',
 };
 const COM_COR: Modelo[] = ['camiseta', 'quadro', 'ecobag'];
+const COM_LADOS: Modelo[] = ['caneca', 'azulejo'];
 
 const botao = (ativo: boolean) =>
   `flex-1 text-xs font-black px-3 py-2.5 rounded-2xl border transition-all ${ativo
@@ -22,6 +23,7 @@ const rotulo = 'text-[10px] uppercase tracking-wider font-black text-slate-500';
 export function Mockups() {
   const telaRef = useRef<HTMLCanvasElement>(null);
   const [fotoCaneca, setFotoCaneca] = useState<HTMLImageElement | null>(null);
+  const [fotosAzulejo, setFotosAzulejo] = useState<Partial<Record<Lado, HTMLImageElement>>>({});
   const [arte, setArte] = useState<Arte>(() => arteDeExemplo());
   const [nomeArte, setNomeArte] = useState('');
   const [modelo, setModelo] = useState<Modelo>('caneca');
@@ -36,6 +38,13 @@ export function Mockups() {
     img.onload = () => setFotoCaneca(img);
     img.onerror = () => toast.error('Não consegui carregar a foto da caneca.');
     img.src = '/mockups/caneca.webp';
+
+    (Object.keys(LADOS) as Lado[]).forEach(id => {
+      const foto = new Image();
+      foto.onload = () => setFotosAzulejo(atual => ({ ...atual, [id]: foto }));
+      foto.onerror = () => toast.error('Não consegui carregar a foto do azulejo.');
+      foto.src = `/mockups/azulejo-${id}.webp`;
+    });
   }, []);
 
   useEffect(() => {
@@ -44,12 +53,15 @@ export function Mockups() {
     const ajustes = { tamanho, vertical };
     if (modelo === 'camiseta') desenharCamiseta(c, arte, ajustes, cor);
     else if (modelo === 'quadro') desenharQuadro(c, arte, ajustes, cor);
-    else if (modelo === 'azulejo') desenharAzulejo(c, arte, ajustes);
+    else if (modelo === 'azulejo') {
+      const foto = fotosAzulejo[lado];
+      if (foto) desenharAzulejo(c, foto, arte, ajustes, lado);
+    }
     else if (modelo === 'almofada') desenharAlmofada(c, arte, ajustes);
     else if (modelo === 'mousepad') desenharMousepad(c, arte, ajustes);
     else if (modelo === 'ecobag') desenharEcobag(c, arte, ajustes, cor);
     else if (fotoCaneca) desenharCaneca(c, fotoCaneca, arte, ajustes, lado, giro);
-  }, [arte, modelo, lado, giro, tamanho, vertical, cor, fotoCaneca]);
+  }, [arte, modelo, lado, giro, tamanho, vertical, cor, fotoCaneca, fotosAzulejo]);
 
   const carregar = (arquivo?: File | null) => {
     if (!arquivo) return;
@@ -78,7 +90,7 @@ export function Mockups() {
     telaRef.current?.toBlob(blob => {
       if (!blob) { toast.error('Não consegui gerar a imagem.'); return; }
       const base = nomeArte.replace(/\.[^.]+$/, '') || 'mockup';
-      const sufixo = modelo === 'caneca' ? `caneca-${lado}` : modelo;
+      const sufixo = COM_LADOS.includes(modelo) ? `${modelo}-${lado}` : modelo;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -142,7 +154,7 @@ export function Mockups() {
 
         <div className="bg-white border border-slate-200/80 p-6 rounded-3xl shadow-2xs space-y-4 w-full max-w-[640px]">
           <canvas ref={telaRef} width={TAMANHO} height={TAMANHO} className="w-full h-auto rounded-2xl" />
-          {modelo === 'caneca' && (
+          {COM_LADOS.includes(modelo) && (
             <div className="flex gap-2">
               {(Object.keys(LADOS) as Lado[]).map(id => (
                 <button key={id} type="button" onClick={() => escolherLado(id)} className={botao(lado === id)}>{LADOS[id].nome}</button>

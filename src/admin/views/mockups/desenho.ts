@@ -205,27 +205,75 @@ function retanguloArredondado(x: number, y: number, w: number, h: number, r: num
   return p;
 }
 
-export function desenharAzulejo(c: CanvasRenderingContext2D, arte: Arte, a: Ajustes) {
-  fundo(c);
-  const azulejo = retanguloArredondado(130, 130, 540, 540, 10);
-  formaComSombra(c, azulejo, '#fff');
-  c.save();
-  c.clip(azulejo);
-  cobrir(c, arte, a, 130, 130, 540, 540);
-  // reflexo do esmalte
-  const brilho = c.createLinearGradient(130, 130, 670, 670);
-  brilho.addColorStop(0, 'rgba(255,255,255,.28)');
-  brilho.addColorStop(.38, 'rgba(255,255,255,.04)');
-  brilho.addColorStop(.4, 'rgba(255,255,255,.14)');
-  brilho.addColorStop(.55, 'rgba(255,255,255,0)');
-  brilho.addColorStop(1, 'rgba(0,0,0,.08)');
-  c.fillStyle = brilho;
-  c.fillRect(130, 130, 540, 540);
-  c.restore();
-  // bisel da borda
-  c.strokeStyle = 'rgba(255,255,255,.65)';
-  c.lineWidth = 3;
-  c.stroke(retanguloArredondado(133, 133, 534, 534, 8));
+// Cantos da face branca em cada foto public/mockups/azulejo-*.webp (coordenadas de 800 x 800),
+// na ordem: cima-esquerda, cima-direita, baixo-direita, baixo-esquerda
+type Ponto = [number, number];
+const FACES: Record<Lado, [Ponto, Ponto, Ponto, Ponto]> = {
+  esquerda: [[96.5, 118], [621.5, 52.5], [710, 628], [193, 742.5]],
+  frente: [[126.3, 108.5], [675, 109], [691, 656], [125, 658.5]],
+  direita: [[174, 52.5], [699, 118], [602.5, 743], [85.7, 627.5]],
+};
+
+// Pinta uma imagem quadrada dentro de um quadrilátero, respeitando a perspectiva da foto
+function emPerspectiva(origem: HTMLCanvasElement, [p0, p1, p2, p3]: [Ponto, Ponto, Ponto, Ponto]) {
+  const lado = TAMANHO * 2; // o dobro da tela, para a borda não ficar serrilhada
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = [p0, p1, p2, p3].map(([x, y]) => [x * 2, y * 2]);
+
+  // matriz que leva o quadrado (u, v de 0 a 1) até os quatro cantos
+  const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+  const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+  const det = dx1 * dy2 - dx2 * dy1;
+  const g = (dx3 * dy2 - dx2 * dy3) / det;
+  const h = (dx1 * dy3 - dx3 * dy1) / det;
+  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3;
+  const d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
+  // inversa: de cada pixel da tela, descobre o ponto da arte
+  const A = e - y0 * h, B = x0 * h - b, C = b * y0 - x0 * e;
+  const D = y0 * g - d, E = a - x0 * g, F = x0 * d - a * y0;
+  const G = d * h - e * g, H = b * g - a * h, I = a * e - b * d;
+
+  const S = origem.width;
+  const fonte = origem.getContext('2d')!.getImageData(0, 0, S, S).data;
+  const camada = novaTela(lado, lado);
+  const cc = camada.getContext('2d')!;
+  const saida = cc.createImageData(lado, lado);
+  const xMin = Math.floor(Math.min(x0, x3)), xMax = Math.ceil(Math.max(x1, x2));
+  const yMin = Math.floor(Math.min(y0, y1)), yMax = Math.ceil(Math.max(y2, y3));
+
+  for (let y = yMin; y < yMax; y++) {
+    for (let x = xMin; x < xMax; x++) {
+      const px = x + 0.5, py = y + 0.5;
+      const w = G * px + H * py + I;
+      const u = (A * px + B * py + C) / w;
+      const v = (D * px + E * py + F) / w;
+      if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+      const i = (Math.floor(v * S) * S + Math.floor(u * S)) * 4;
+      const j = (y * lado + x) * 4;
+      saida.data[j] = fonte[i];
+      saida.data[j + 1] = fonte[i + 1];
+      saida.data[j + 2] = fonte[i + 2];
+      saida.data[j + 3] = 255;
+    }
+  }
+  cc.putImageData(saida, 0, 0);
+  return camada;
+}
+
+export function desenharAzulejo(c: CanvasRenderingContext2D, foto: HTMLImageElement, arte: Arte, a: Ajustes, lado: Lado) {
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, TAMANHO, TAMANHO);
+  c.drawImage(foto, 0, 0, TAMANHO, TAMANHO);
+
+  // o azulejo é quadrado: a arte cobre a face inteira, sem distorcer
+  const face = novaTela(1080, 1080);
+  const f = face.getContext('2d')!;
+  f.scale(2, 2);
+  cobrir(f, arte, a, 0, 0, 540, 540);
+
+  // multiply mantém o brilho, as sombras e os pezinhos pretos da foto
+  c.globalCompositeOperation = 'multiply';
+  c.drawImage(emPerspectiva(face, FACES[lado]), 0, 0, TAMANHO, TAMANHO);
+  c.globalCompositeOperation = 'source-over';
 }
 
 export function desenharAlmofada(c: CanvasRenderingContext2D, arte: Arte, a: Ajustes) {
