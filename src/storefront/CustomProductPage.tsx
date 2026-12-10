@@ -3,6 +3,7 @@ import React, { useState, useRef } from 'react';
 import { useSettings } from '../context/SettingsContext';
 import { Image as ImageIcon, Paintbrush, ArrowLeft, Upload, X, Loader2, Download, FileText, ChevronRight, ShoppingCart, Share2, Music, Quote, Palette, Type, Check } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { MockupPreview } from './MockupPreview';
 
 const getProductPlaceholderIcon = (name: string) => {
   const lower = name.toLowerCase();
@@ -503,6 +504,9 @@ export function CustomProductPage({ onBack, onAddToCart }: { onBack: () => void,
               {readyMode && artWarning && (
                 <p role="alert" className="text-xs text-amber-900 font-semibold bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">⚠️ {artWarning} Você pode continuar mesmo assim, mas confira antes.</p>
               )}
+
+              {/* Prévia no produto: só para quem já tem a arte pronta */}
+              {readyMode && photoPreview && <MockupPreview produto={productType} arteUrl={photoPreview} />}
 
               {!readyMode && <>
               {/* Frase */}
