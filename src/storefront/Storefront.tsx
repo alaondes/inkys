@@ -1460,10 +1460,14 @@ export function Storefront() {
             <p className="text-sm leading-relaxed mb-6" style={{ color: settings.footerTextColor || '#9ca3af' }}>
               {settings.footerDescription || 'Especializados em produtos criativos e personalizados. Transforme suas ideias em presentes inesquecíveis.'}
             </p>
-            <div className="flex items-center gap-4">
-              <a href="#" className="hover:opacity-75 transition-opacity" style={{ color: settings.footerTextColor || '#9ca3af' }}><Star size={20} /></a>
-              <a href="#" className="hover:opacity-75 transition-opacity" style={{ color: settings.footerTextColor || '#9ca3af' }}><Heart size={20} /></a>
-            </div>
+            <a href="https://www.instagram.com/inkyspersonalizados/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-bold hover:opacity-75 transition-opacity" style={{ color: settings.footerHeadingColor || '#ffffff' }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <rect x="2" y="2" width="20" height="20" rx="5" />
+                <circle cx="12" cy="12" r="4.5" />
+                <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none" />
+              </svg>
+              @inkyspersonalizados
+            </a>
           </div>
           
           <div>
