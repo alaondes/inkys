@@ -29,7 +29,7 @@ export function Products() {
   const [onlyDup, setOnlyDup] = useState(false);
   const [duplicateFrom, setDuplicateFrom] = useState<Product | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [bulk, setBulk] = useState<null | { kind: 'category' | 'price'; value: string }>(null);
+  const [bulk, setBulk] = useState<null | { kind: 'category' | 'price' | 'cost'; value: string }>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -154,6 +154,10 @@ export function Products() {
       const cat = bulk.value.trim();
       if (!cat) return toast.error('Escolha a categoria.');
       applyBulk(p => ({ ...p, category: cat }), `Categoria alterada para "${cat}"`);
+    } else if (bulk.kind === 'cost') {
+      const costPrice = Number(bulk.value.replace(',', '.'));
+      if (!(costPrice > 0)) return toast.error('Informe um custo maior que zero.');
+      applyBulk(p => ({ ...p, costPrice }), `Custo ajustado para R$ ${formatBRL(costPrice)}`);
     } else {
       const price = Number(bulk.value.replace(',', '.'));
       if (!(price > 0)) return toast.error('Informe um preço maior que zero.');
@@ -285,6 +289,7 @@ export function Products() {
           <button type="button" className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold" onClick={() => setSelectedIds(new Set(filteredProducts.map(p => p.id)))}>Selecionar os {filteredProducts.length} da lista</button>
           <button type="button" className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold" onClick={() => setBulk({ kind: 'category', value: '' })}>Mudar categoria</button>
           <button type="button" className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold" onClick={() => setBulk({ kind: 'price', value: '' })}>Definir preço</button>
+          <button type="button" className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold" onClick={() => setBulk({ kind: 'cost', value: '' })}>Definir custo</button>
           <button type="button" disabled={bulkBusy} className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold" onClick={() => applyBulk(p => ({ ...p, hidden: true }), 'Produtos ocultados da loja')}>Ocultar</button>
           <button type="button" disabled={bulkBusy} className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold" onClick={() => applyBulk(p => ({ ...p, hidden: false }), 'Produtos visíveis na loja')}>Mostrar</button>
           <button type="button" className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-900 text-xs font-black" onClick={() => setSelectedIds(new Set())}>Limpar</button>
@@ -300,7 +305,7 @@ export function Products() {
       </div>
 
       {bulk && (
-        <Modal title={bulk.kind === 'category' ? `Mudar categoria de ${selectedIds.size} produto(s)` : `Definir preço de ${selectedIds.size} produto(s)`} onClose={() => setBulk(null)}
+        <Modal title={bulk.kind === 'category' ? `Mudar categoria de ${selectedIds.size} produto(s)` : `Definir ${bulk.kind === 'cost' ? 'custo' : 'preço'} de ${selectedIds.size} produto(s)`} onClose={() => setBulk(null)}
           footer={<><button className={btnGhost} onClick={() => setBulk(null)}>Cancelar</button><button className={btnPrimary} disabled={bulkBusy} onClick={submitBulk}>Aplicar</button></>}>
           {bulk.kind === 'category' ? (
             <Field label="Nova categoria / tema">
@@ -310,7 +315,7 @@ export function Products() {
               </select>
             </Field>
           ) : (
-            <Field label="Novo preço de venda (R$)" hint="O mesmo preço será aplicado a todos os selecionados.">
+            <Field label={bulk.kind === 'cost' ? 'Novo preço de custo (R$)' : 'Novo preço de venda (R$)'} hint={bulk.kind === 'cost' ? 'O mesmo custo será aplicado a todos os selecionados. O preço de venda não muda.' : 'O mesmo preço será aplicado a todos os selecionados.'}>
               <input type="number" min={0} step="0.01" className={inputCls} value={bulk.value} onChange={e => setBulk({ ...bulk, value: e.target.value })} autoFocus />
             </Field>
           )}
