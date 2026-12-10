@@ -172,3 +172,119 @@ export function desenharQuadro(c: CanvasRenderingContext2D, arte: Arte, a: Ajust
   encaixar(c, arte, a, 222, 152, 356, 496);
   c.restore();
 }
+
+// Cobre a área inteira com a arte, sem distorcer e sem sobrar borda (o excesso é cortado)
+function cobrir(c: CanvasRenderingContext2D, arte: Arte, a: Ajustes, x: number, y: number, w: number, h: number) {
+  const k = Math.max(w / arte.width, h / arte.height) * a.tamanho / 100;
+  const nw = arte.width * k, nh = arte.height * k;
+  c.fillStyle = '#fff';
+  c.fillRect(x, y, w, h);
+  c.drawImage(arte, x + (w - nw) / 2, y + (h - nh) / 2 + a.vertical, nw, nh);
+}
+
+// Preenche a forma com uma cor e projeta a sombra dela no fundo
+function formaComSombra(c: CanvasRenderingContext2D, forma: Path2D, cor: string) {
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,.35)';
+  c.shadowBlur = 34;
+  c.shadowOffsetX = 8;
+  c.shadowOffsetY = 18;
+  c.fillStyle = cor;
+  c.fill(forma);
+  c.restore();
+}
+
+function retanguloArredondado(x: number, y: number, w: number, h: number, r: number) {
+  const p = new Path2D();
+  p.moveTo(x + r, y);
+  p.arcTo(x + w, y, x + w, y + h, r);
+  p.arcTo(x + w, y + h, x, y + h, r);
+  p.arcTo(x, y + h, x, y, r);
+  p.arcTo(x, y, x + w, y, r);
+  p.closePath();
+  return p;
+}
+
+export function desenharAzulejo(c: CanvasRenderingContext2D, arte: Arte, a: Ajustes) {
+  fundo(c);
+  const azulejo = retanguloArredondado(130, 130, 540, 540, 10);
+  formaComSombra(c, azulejo, '#fff');
+  c.save();
+  c.clip(azulejo);
+  cobrir(c, arte, a, 130, 130, 540, 540);
+  // reflexo do esmalte
+  const brilho = c.createLinearGradient(130, 130, 670, 670);
+  brilho.addColorStop(0, 'rgba(255,255,255,.28)');
+  brilho.addColorStop(.38, 'rgba(255,255,255,.04)');
+  brilho.addColorStop(.4, 'rgba(255,255,255,.14)');
+  brilho.addColorStop(.55, 'rgba(255,255,255,0)');
+  brilho.addColorStop(1, 'rgba(0,0,0,.08)');
+  c.fillStyle = brilho;
+  c.fillRect(130, 130, 540, 540);
+  c.restore();
+  // bisel da borda
+  c.strokeStyle = 'rgba(255,255,255,.65)';
+  c.lineWidth = 3;
+  c.stroke(retanguloArredondado(133, 133, 534, 534, 8));
+}
+
+export function desenharAlmofada(c: CanvasRenderingContext2D, arte: Arte, a: Ajustes) {
+  fundo(c);
+  // quadrado de lados levemente curvados e pontas esticadas
+  const p = new Path2D('M130 130 Q400 175 670 130 Q625 400 670 670 Q400 625 130 670 Q175 400 130 130 Z');
+  formaComSombra(c, p, '#fff');
+  c.save();
+  c.clip(p);
+  cobrir(c, arte, a, 130, 130, 540, 540);
+  // volume do enchimento
+  const volume = c.createRadialGradient(370, 350, 60, 400, 400, 380);
+  volume.addColorStop(0, 'rgba(255,255,255,.14)');
+  volume.addColorStop(.5, 'rgba(0,0,0,0)');
+  volume.addColorStop(1, 'rgba(0,0,0,.38)');
+  c.fillStyle = volume;
+  c.fillRect(0, 0, TAMANHO, TAMANHO);
+  c.restore();
+}
+
+export function desenharMousepad(c: CanvasRenderingContext2D, arte: Arte, a: Ajustes) {
+  fundo(c);
+  const p = retanguloArredondado(80, 200, 640, 400, 34);
+  formaComSombra(c, p, '#222');
+  c.save();
+  c.clip(p);
+  cobrir(c, arte, a, 80, 200, 640, 400);
+  c.restore();
+  // costura da borda
+  c.strokeStyle = 'rgba(0,0,0,.45)';
+  c.lineWidth = 6;
+  c.stroke(p);
+}
+
+export function desenharEcobag(c: CanvasRenderingContext2D, arte: Arte, a: Ajustes, cor: string) {
+  fundo(c);
+  // alças
+  c.lineCap = 'round';
+  c.strokeStyle = cor;
+  c.lineWidth = 26;
+  const alcas = () => {
+    c.beginPath();
+    c.moveTo(290, 290);
+    c.bezierCurveTo(290, 40, 510, 40, 510, 290);
+    c.stroke();
+  };
+  alcas();
+  c.strokeStyle = 'rgba(0,0,0,.14)';
+  alcas();
+
+  const bolsa = new Path2D('M200 260 L600 260 L630 720 Q400 740 170 720 Z');
+  formaComSombra(c, bolsa, cor);
+  c.save();
+  c.clip(bolsa);
+  encaixar(c, arte, a, 260, 340, 280, 300);
+  const dobras = c.createLinearGradient(170, 0, 630, 0);
+  [[0, .18], [.2, 0], [.38, .07], [.55, 0], [.8, .05], [1, .2]]
+    .forEach(([pos, alfa]) => dobras.addColorStop(pos, `rgba(0,0,0,${alfa})`));
+  c.fillStyle = dobras;
+  c.fillRect(0, 0, TAMANHO, TAMANHO);
+  c.restore();
+}

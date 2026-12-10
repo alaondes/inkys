@@ -2,11 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
-  Arte, Lado, LADOS, TAMANHO, arteDeExemplo, desenharCamiseta, desenharCaneca, desenharQuadro,
+  Arte, Lado, LADOS, TAMANHO, arteDeExemplo, desenharAlmofada, desenharAzulejo, desenharCamiseta,
+  desenharCaneca, desenharEcobag, desenharMousepad, desenharQuadro,
 } from './mockups/desenho';
 
-type Modelo = 'caneca' | 'camiseta' | 'quadro';
-const MODELOS: Record<Modelo, string> = { caneca: 'Caneca', camiseta: 'Camiseta', quadro: 'Quadro' };
+type Modelo = 'caneca' | 'camiseta' | 'quadro' | 'azulejo' | 'almofada' | 'mousepad' | 'ecobag';
+const MODELOS: Record<Modelo, string> = {
+  caneca: 'Caneca', camiseta: 'Camiseta', quadro: 'Quadro', azulejo: 'Azulejo',
+  almofada: 'Almofada', mousepad: 'Mousepad', ecobag: 'Ecobag',
+};
+const COM_COR: Modelo[] = ['camiseta', 'quadro', 'ecobag'];
 
 const botao = (ativo: boolean) =>
   `flex-1 text-xs font-black px-3 py-2.5 rounded-2xl border transition-all ${ativo
@@ -39,6 +44,10 @@ export function Mockups() {
     const ajustes = { tamanho, vertical };
     if (modelo === 'camiseta') desenharCamiseta(c, arte, ajustes, cor);
     else if (modelo === 'quadro') desenharQuadro(c, arte, ajustes, cor);
+    else if (modelo === 'azulejo') desenharAzulejo(c, arte, ajustes);
+    else if (modelo === 'almofada') desenharAlmofada(c, arte, ajustes);
+    else if (modelo === 'mousepad') desenharMousepad(c, arte, ajustes);
+    else if (modelo === 'ecobag') desenharEcobag(c, arte, ajustes, cor);
     else if (fotoCaneca) desenharCaneca(c, fotoCaneca, arte, ajustes, lado, giro);
   }, [arte, modelo, lado, giro, tamanho, vertical, cor, fotoCaneca]);
 
@@ -100,7 +109,7 @@ export function Mockups() {
         <div className="bg-white border border-slate-200/80 p-6 rounded-3xl shadow-2xs space-y-5">
           <div className="space-y-1.5">
             <span className={rotulo}>1. Escolha o mockup</span>
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {(Object.keys(MODELOS) as Modelo[]).map(id => (
                 <button key={id} type="button" onClick={() => setModelo(id)} className={botao(modelo === id)}>{MODELOS[id]}</button>
               ))}
@@ -122,7 +131,8 @@ export function Mockups() {
 
           {controle('Tamanho da estampa', tamanho, 40, 130, setTamanho)}
           {controle('Posição vertical', vertical, -60, 60, setVertical)}
-          {modelo === 'caneca' ? controle('Girar a caneca', giro, -100, 100, setGiro) : (
+          {modelo === 'caneca' && controle('Girar a caneca', giro, -100, 100, setGiro)}
+          {COM_COR.includes(modelo) && (
             <label className="block space-y-1.5">
               <span className={rotulo}>Cor do produto</span>
               <input type="color" value={cor} onChange={e => setCor(e.target.value)} className="block h-9 w-16" />
