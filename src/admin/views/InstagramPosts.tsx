@@ -31,6 +31,7 @@ export function InstagramPosts() {
   const { products } = useProducts();
   const telaRef = useRef<HTMLCanvasElement>(null);
   const [busca, setBusca] = useState('');
+  const [categoria, setCategoria] = useState('');
   const [produtoId, setProdutoId] = useState('');
   const [escolhidas, setEscolhidas] = useState<string[]>([]);
   const [legenda, setLegenda] = useState('');
@@ -47,7 +48,8 @@ export function InstagramPosts() {
   const [marcados, setMarcados] = useState<string[]>([]);
 
   const lista = (products || []).filter(p => !p.hidden && p.image);
-  const filtrados = lista.filter(p => nomeDo(p).toLowerCase().includes(busca.trim().toLowerCase()));
+  const categorias = [...new Set(lista.map(p => (p.category || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const filtrados = lista.filter(p => (!categoria || (p.category || '').trim() === categoria) && nomeDo(p).toLowerCase().includes(busca.trim().toLowerCase()));
   const produto = lista.find(p => String(p.id) === produtoId) || null;
 
   // o que já saiu (ou está para sair), pelo nome do produto
@@ -91,6 +93,7 @@ export function InstagramPosts() {
     const grupos = new Map<string | number, Product[]>();
     for (const p of lista) {
       if (situacaoDo(p) || foraDeEpoca(nomeDo(p))) continue;
+      if (categoria && (p.category || '').trim() !== categoria) continue;
       const tema = temaDo(nomeDo(p));
       grupos.set(tema, [...(grupos.get(tema) || []), p]);
     }
@@ -230,6 +233,13 @@ export function InstagramPosts() {
             <Search size={16} className="text-slate-400" />
             <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Procurar produto" className="flex-1 min-w-0 text-sm outline-none bg-transparent" />
           </label>
+          {categorias.length > 1 && (
+            <select value={categoria} onChange={e => setCategoria(e.target.value)} aria-label="Categoria"
+              className="w-full text-sm border border-slate-200 rounded-2xl px-3 py-2.5 outline-none focus:border-blue-500 bg-white">
+              <option value="">Todas as categorias ({lista.length})</option>
+              {categorias.map(c => <option key={c} value={c}>{c} ({lista.filter(p => (p.category || '').trim() === c).length})</option>)}
+            </select>
+          )}
           <div className="max-h-72 lg:max-h-[640px] overflow-y-auto space-y-1">
             {filtrados.map(p => {
               const ativo = varios ? marcados.includes(String(p.id)) : String(p.id) === produtoId;
