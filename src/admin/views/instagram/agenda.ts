@@ -51,6 +51,7 @@ export function useAgenda() {
     conta, posts, usados, carregando, falha,
     salvarChave: (chave: string) => fazer({ action: 'chave', chave }),
     agendar: (dados: { imagem: string; legenda: string; quando: string; produto: string }) => fazer({ action: 'agendar', ...dados }),
+    editar: (id: string, quando: string, legenda: string) => fazer({ action: 'editar', id, quando, legenda }),
     apagar: (id: string) => fazer({ action: 'apagar', id }),
   };
 }

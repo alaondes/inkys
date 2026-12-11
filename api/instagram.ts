@@ -4,6 +4,7 @@
 //   GET  /api/instagram                                      -> { conta, posts, usados }
 //   POST { action: 'chave', chave }                          salva a chave de publicação
 //   POST { action: 'agendar', imagem, legenda, quando, produto }
+//   POST { action: 'editar', id, quando, legenda }           muda um post que ainda não saiu
 //   POST { action: 'apagar', id }
 //
 // Relógio do banco (Supabase, a cada 5 minutos; cabeçalho x-cron-key):
@@ -200,6 +201,20 @@ export default async function handler(req: any, res: any) {
         method: 'POST', prefer: 'return=minimal',
         body: [{ produto: String(body.produto || '').slice(0, 200), legenda, quando: quando.toISOString(), image_url: url, image_path: nome }],
       });
+      return res.status(200).json({ ok: true });
+    }
+
+    if (body.action === 'editar') {
+      const id = String(body.id || '');
+      const quando = new Date(body.quando);
+      const legenda = String(body.legenda || '').trim();
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'Post inválido' });
+      if (Number.isNaN(quando.getTime()) || quando.getTime() < Date.now() - 60_000)
+        return res.status(400).json({ error: 'Escolha um dia e hora no futuro.' });
+      if (!legenda || legenda.length > 2200) return res.status(400).json({ error: 'A legenda precisa ter de 1 a 2200 letras.' });
+      // só mexe no que ainda não saiu; um post que deu erro volta para a fila
+      const mudados = await atualizar(`id=eq.${id}&status=in.(agendado,erro)`, { quando: quando.toISOString(), legenda, status: 'agendado', erro: null });
+      if (!mudados?.length) return res.status(409).json({ error: 'Esse post já saiu ou está saindo agora.' });
       return res.status(200).json({ ok: true });
     }
 

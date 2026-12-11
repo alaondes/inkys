@@ -8,6 +8,7 @@ import { desenharPost, ALTURA, LARGURA } from './instagram/arte';
 import { useAgenda } from './instagram/agenda';
 import { Conexao, ListaDePosts } from './instagram/Paineis';
 import { AgendarVarios } from './instagram/Varios';
+import { Calendario } from './instagram/Calendario';
 import { carregarArte, fotosDo } from './instagram/fotos';
 import { legendaDo, nomeDo } from './instagram/legendas';
 
@@ -236,6 +237,8 @@ export function InstagramPosts() {
           </div>
         )}
       </div>
+
+      <Calendario agenda={agenda} />
 
       <ListaDePosts agenda={agenda} />
     </div>
