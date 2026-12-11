@@ -1,7 +1,7 @@
 // Fotos do produto e montagem da arte.
 import { formatPrice, Product } from '../../../data/products';
 import { convertGoogleDriveUrl, smallImageUrl } from '../../../lib/urlUtils';
-import { desenharPost, ALTURA, LARGURA, Modelo } from './arte';
+import { desenharPost, desenharStory, ALTURA, ALTURA_STORY, LARGURA, Modelo } from './arte';
 
 export const fotosDo = (p: Product) =>
   [...new Set([p.image, ...(p.gallery || [])].filter(Boolean).map(u => convertGoogleDriveUrl(u)))];
@@ -21,6 +21,16 @@ function carregarImagem(url: string) {
 
 export const carregarArte = (fotos: string[]) =>
   Promise.all([carregarImagem('/logo-inkys.png'), ...fotos.map(carregarImagem)]);
+
+/** Arte vertical do Story. */
+export async function storyEmJpeg(p: Product, modelo: Modelo, urls = fotosDo(p).slice(0, 3)) {
+  const [logo, ...fotos] = await carregarArte(urls);
+  const tela = document.createElement('canvas');
+  tela.width = LARGURA;
+  tela.height = ALTURA_STORY;
+  desenharStory(tela.getContext('2d')!, logo, fotos, formatPrice(p.price), modelo);
+  return tela.toDataURL('image/jpeg', 0.88);
+}
 
 /** Slides do carrossel: uma arte por foto do produto (até 4), além da capa. */
 export async function slidesEmJpeg(p: Product, modelo: Modelo) {

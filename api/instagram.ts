@@ -140,6 +140,9 @@ async function publicarUm(post: any, conta: Conta) {
       return filho.id as string;
     }));
     rascunho = await meta(`${base}/media`, { media_type: 'CAROUSEL', children: slides.join(','), caption: post.legenda, access_token: conta.chave }, 'POST');
+  } else if (post.tipo === 'story') {
+    // story não tem legenda e some depois de 24 horas
+    rascunho = await meta(`${base}/media`, { image_url: post.image_url, media_type: 'STORIES', access_token: conta.chave }, 'POST');
   } else {
     rascunho = await meta(`${base}/media`, { image_url: post.image_url, caption: post.legenda, access_token: conta.chave }, 'POST');
   }
@@ -204,7 +207,7 @@ export default async function handler(req: any, res: any) {
 
     if (req.method === 'GET') {
       const conta: Conta | null = await segredo('conta');
-      const posts = await sb('instagram_posts?select=id,produto,image_url,legenda,quando,status,erro,preco,modelo,media_id,extras&order=quando.desc&limit=60');
+      const posts = await sb('instagram_posts?select=id,produto,image_url,legenda,quando,status,erro,preco,modelo,tipo,media_id,extras&order=quando.desc&limit=60');
       // nomes de tudo que já foi publicado, para marcar "Já postado" na lista de produtos
       const publicados = await sb('instagram_posts?select=produto&status=eq.publicado&limit=1000');
       const usados = [...new Set((publicados || []).map((p: any) => p.produto))];
@@ -262,6 +265,7 @@ export default async function handler(req: any, res: any) {
           produto: String(body.produto || '').slice(0, 200), legenda, quando: quando.toISOString(), image_url: url, image_path: nome, extras,
           preco: String(body.preco || '').slice(0, 20),
           modelo: MODELOS.includes(body.modelo) ? body.modelo : 'classico',
+          tipo: body.tipo === 'story' ? 'story' : 'feed',
         }],
       });
       return res.status(200).json({ ok: true });

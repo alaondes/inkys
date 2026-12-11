@@ -44,6 +44,51 @@ function enfeitar(c: CanvasRenderingContext2D, cor: string) {
   c.globalAlpha = 1;
 }
 
+export const ALTURA_STORY = 1920;
+
+/** Story (vertical 9:16): a arte do post dentro de um fundo colorido, longe das bordas onde o Instagram põe botões. */
+export function desenharStory(c: CanvasRenderingContext2D, logo: HTMLImageElement, fotos: HTMLImageElement[], preco: string, modelo: Modelo = 'classico') {
+  const miolo = document.createElement('canvas');
+  miolo.width = LARGURA;
+  miolo.height = ALTURA;
+  desenharClassico(miolo.getContext('2d')!, logo, fotos, preco);
+
+  c.globalCompositeOperation = 'source-over';
+  const m = modelo === 'classico' ? null : MOLDURAS[modelo];
+  const fundo = c.createLinearGradient(0, 0, 0, ALTURA_STORY);
+  if (m) {
+    fundo.addColorStop(0, m.cores[0]);
+    fundo.addColorStop(1, m.cores[1]);
+  } else {
+    fundo.addColorStop(0, '#4b1fb8');
+    fundo.addColorStop(0.55, '#e6157e');
+    fundo.addColorStop(1, '#ff8a00');
+  }
+  c.fillStyle = fundo;
+  c.fillRect(0, 0, LARGURA, ALTURA_STORY);
+  enfeitar(c, m ? m.enfeite : '#ffffff');
+
+  const texto = m ? m.texto : '#ffffff';
+  c.fillStyle = texto;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = "900 64px 'Segoe UI', Arial, sans-serif";
+  c.fillText(m ? m.titulo : 'FEITO PARA VOCÊ', LARGURA / 2, 215);
+
+  const w = 936, h = w * ALTURA / LARGURA, x = (LARGURA - w) / 2, y = 290;
+  c.save();
+  c.beginPath();
+  c.roundRect(x, y, w, h, 36);
+  c.clip();
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(miolo, x, y, w, h);
+  c.restore();
+
+  c.fillStyle = texto;
+  c.font = "bold 44px 'Segoe UI', Arial, sans-serif";
+  c.fillText('Peça em www.inkys.com.br', LARGURA / 2, y + h + 90);
+}
+
 export function desenharPost(c: CanvasRenderingContext2D, logo: HTMLImageElement, fotos: HTMLImageElement[], preco: string, modelo: Modelo = 'classico') {
   if (modelo === 'classico') { desenharClassico(c, logo, fotos, preco); return; }
   const m = MOLDURAS[modelo];
