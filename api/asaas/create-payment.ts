@@ -2,6 +2,9 @@
 // Same logic as /api/asaas/create-payment in server.ts (which only runs in the AI Studio preview).
 // Needs the ASAAS_API_KEY environment variable set in Vercel.
 
+import { priceCheck, couponProblem } from '../_lib/pricing.js';
+import { redact } from '../_lib/supabase.js';
+
 const MIN_TOTAL = 5;
 const MAX_TOTAL = 20000;
 
@@ -28,6 +31,21 @@ export default async function handler(req: any, res: any) {
   }
   if (!customer || !customer.name) {
     return res.status(400).json({ error: 'Dados do cliente incompletos.' });
+  }
+
+  // O valor cobrado não pode ficar abaixo do que os itens custam no catálogo do servidor.
+  const items = Array.isArray(body.items) ? body.items.slice(0, 100) : [];
+  if (!items.length) return res.status(400).json({ error: 'Atualize a página e refaça o carrinho.' });
+  try {
+    const pc = await priceCheck(items);
+    if (pc.problem) return res.status(409).json({ error: pc.problem });
+    const cProblem = await couponProblem(String(body.couponId || ''), items, String(customer.email || ''), String(customer.phone || ''), Number(body.couponDiscount) || 0);
+    if (cProblem) return res.status(409).json({ error: cProblem });
+    const piso = pc.floorSub * 0.9 - (Number(body.couponDiscount) || 0) - 0.05; // 0,9 = desconto máximo do PIX
+    if (value < piso) return res.status(409).json({ error: 'O valor do pedido não confere. Atualize a página e refaça o carrinho.' });
+  } catch (e: any) {
+    console.error('Falha ao conferir o preço:', redact(e));
+    return res.status(503).json({ error: 'Não foi possível conferir o pedido agora. Tente de novo.' });
   }
 
   const ASAAS_URL = apiKey.includes('hmlg') || apiKey.includes('sandbox')

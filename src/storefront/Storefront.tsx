@@ -323,6 +323,9 @@ export function Storefront() {
             body: JSON.stringify({
               orderId: orderId,
               total: finalTotal,
+              items: cleanItems.map((i: any) => ({ id: i.id, quantity: i.quantity, price: i.price })),
+              couponId: data.couponId || undefined,
+              couponDiscount: discount,
               paymentMethod: data.paymentMethod,
               customer: {
                 name: data.name,

@@ -21,18 +21,28 @@ async function loadSettings(): Promise<any> {
   }
 }
 
+// Dados internos (custo, lucro, materiais): só o painel enxerga, a vitrine pública nunca recebe.
+const PRODUTO_PRIVADO = ['costPrice', 'desiredProfit', 'packagingCost', 'selectedMaterialIds', 'selectedPackagingId'];
+const CONFIG_PRIVADA = ['rawMaterials', 'pricingRules', 'packagingModels'];
+const sem = (o: any, campos: string[]) => {
+  if (!o || typeof o !== 'object') return o;
+  const c = { ...o };
+  for (const k of campos) delete c[k];
+  return c;
+};
+
 export default async function handler(req: any, res: any) {
   try {
     if (!sbConfig()) throw new Error('Supabase não configurado');
 
     const rows: { id: string; data: any }[] = (await sb('products?select=id,data')) || [];
-    const products = rows.map(r => ({ ...revive(r.data), id: r.id }));
+    const products = rows.map(r => ({ ...sem(revive(r.data), PRODUTO_PRIVADO), id: r.id }));
     products.sort((a: any, b: any) => {
       if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
       return String(a.id).localeCompare(String(b.id));
     });
 
-    const settings = await loadSettings();
+    const settings = sem(await loadSettings(), CONFIG_PRIVADA);
 
     // Cache curto e sem "tolerância" de resposta velha: o que se edita no painel aparece em ~10 segundos.
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10');
