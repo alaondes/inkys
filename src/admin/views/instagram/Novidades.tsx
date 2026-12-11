@@ -26,6 +26,7 @@ type Props = {
 
 export function Novidades({ agenda, produtos, jaPostado, montar }: Props) {
   const [dispensados, setDispensados] = useState<string[]>(lerDispensados);
+  const [desmarcados, setDesmarcados] = useState<string[]>([]);
   if (!agenda.conta) return null;
 
   const limite = Date.now() - DIAS_DE_NOVIDADE * 24 * 60 * 60 * 1000;
@@ -34,6 +35,7 @@ export function Novidades({ agenda, produtos, jaPostado, montar }: Props) {
     .sort((a, b) => cadastradoEm(b) - cadastradoEm(a))
     .slice(0, 7);
   if (novos.length === 0) return null;
+  const escolhidos = novos.filter(p => !desmarcados.includes(String(p.id)));
 
   const dispensar = () => {
     const todos = [...new Set([...dispensados, ...novos.map(p => String(p.id))])];
@@ -47,21 +49,26 @@ export function Novidades({ agenda, produtos, jaPostado, montar }: Props) {
         <Sparkles size={14} /> {novos.length === 1 ? '1 produto novo' : `${novos.length} produtos novos`} sem post no Instagram
       </span>
       <div className="flex flex-wrap gap-2">
-        {novos.map(p => (
-          <div key={p.id} className="flex items-center gap-2 border border-slate-100 rounded-2xl p-2 pr-3 max-w-full">
-            <img src={smallImageUrl(fotosDo(p)[0] || p.image, 80)} referrerPolicy="no-referrer" alt="" className="w-10 h-10 rounded-lg object-cover bg-slate-100" />
-            <span className="text-xs font-bold text-slate-800 truncate">{nomeDo(p)}</span>
-          </div>
-        ))}
+        {novos.map(p => {
+          const marcado = !desmarcados.includes(String(p.id));
+          return (
+            <button key={p.id} type="button" aria-pressed={marcado} onClick={() => setDesmarcados(d => marcado ? [...d, String(p.id)] : d.filter(x => x !== String(p.id)))}
+              className={`flex items-center gap-2 border rounded-2xl p-2 pr-3 max-w-full text-left ${marcado ? 'border-blue-500 bg-blue-50' : 'border-slate-100 opacity-60'}`}>
+              <input type="checkbox" checked={marcado} readOnly tabIndex={-1} className="pointer-events-none" />
+              <img src={smallImageUrl(fotosDo(p)[0] || p.image, 80)} referrerPolicy="no-referrer" alt="" className="w-10 h-10 rounded-lg object-cover bg-slate-100" />
+              <span className="text-xs font-bold text-slate-800 truncate">{nomeDo(p)}</span>
+            </button>
+          );
+        })}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => montar(novos.map(p => String(p.id)))}
-          className="text-xs font-black text-white bg-blue-600 hover:bg-blue-700 px-4 py-2.5 rounded-xl">
-          ✨ Montar carrossel de novidade
+        <button type="button" disabled={escolhidos.length === 0} onClick={() => montar(escolhidos.map(p => String(p.id)))}
+          className="text-xs font-black text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 px-4 py-2.5 rounded-xl">
+          ✨ Montar com {escolhidos.length === 1 ? '1 marcado' : `os ${escolhidos.length} marcados`}
         </button>
         <button type="button" onClick={dispensar} className="text-xs font-bold text-slate-500 underline">Não postar esses</button>
       </div>
-      <p className="text-xs text-slate-500">Você confere a arte e o dia antes de agendar. Cada produto sai em um dia.</p>
+      <p className="text-xs text-slate-500">Clique nos produtos para marcar ou desmarcar. Você confere a arte e o dia antes de agendar. Cada produto sai em um dia.</p>
     </div>
   );
 }
