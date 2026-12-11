@@ -12,6 +12,7 @@ import { AgendarVarios } from './instagram/Varios';
 import { Calendario } from './instagram/Calendario';
 import { Desempenho } from './instagram/Desempenho';
 import { Datas } from './instagram/Datas';
+import { Vendas } from './instagram/Vendas';
 import { ComoUsar } from './instagram/ComoUsar';
 import { carregarArte, fotosDo, slidesEmJpeg, storyEmJpeg } from './instagram/fotos';
 import { foraDeEpoca, legendaDo, nomeDo, temaDo } from './instagram/legendas';
@@ -336,6 +337,8 @@ export function InstagramPosts() {
       <ListaDePosts agenda={agenda} />
 
       <Desempenho agenda={agenda} />
+
+      <Vendas agenda={agenda} />
     </div>
   );
 }
