@@ -9,7 +9,7 @@
 //   POST /api/store  {a:'order', ...}      -> grava pedido, rastreio, cliente, estoque e cupom
 
 import { sb, sbConfig, redact, revive } from './_lib/supabase.js';
-import { couponProblem, priceCheck } from './_lib/pricing.js';
+import { couponProblem, priceCheck, shippingFloor } from './_lib/pricing.js';
 
 const ORDER_ID = /^[A-Za-z0-9]{2,6}-\d{1,9}$/;
 const TOKEN = /^[a-f0-9]{16,64}$/;
@@ -114,7 +114,7 @@ export default async function handler(req: any, res: any) {
       const items = order.items as any[];
       const pc = await priceCheck(items);
       if (pc.problem) throw fail(409, pc.problem);
-      const piso = pc.floorSub * 0.9 - (Number(order.shippingInfo?.couponDiscount) || 0) - 0.05; // 0,9 = desconto máximo do PIX
+      const piso = pc.floorSub * 0.9 - (Number(order.shippingInfo?.couponDiscount) || 0) + (await shippingFloor()) - 0.05; // 0,9 = desconto máximo do PIX
       if (Number(order.total) < piso) throw fail(409, 'O total do pedido não confere. Atualize a página e refaça o carrinho.');
       const problem = await stockProblem(items);
       if (problem) throw fail(409, problem);

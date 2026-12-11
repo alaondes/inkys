@@ -83,3 +83,14 @@ export async function priceCheck(items: any[]): Promise<{ problem: string | null
   }
   return { problem: null, floorSub };
 }
+
+/**
+ * Menor frete que a loja oferece (o mesmo que o checkout mostra): as opções do painel ou,
+ * sem opções configuradas, o PAC padrão. Nenhum pedido pode pagar menos que isso.
+ */
+export async function shippingFloor(): Promise<number> {
+  const row = await getRow('settings', 'general');
+  const opts = row?.data?.shipping?.options;
+  if (Array.isArray(opts) && opts.length) return Math.min(...opts.map((o: any) => Number(o?.price) || 0));
+  return 15.9;
+}

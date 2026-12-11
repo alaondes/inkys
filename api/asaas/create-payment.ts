@@ -2,7 +2,7 @@
 // Same logic as /api/asaas/create-payment in server.ts (which only runs in the AI Studio preview).
 // Needs the ASAAS_API_KEY environment variable set in Vercel.
 
-import { priceCheck, couponProblem } from '../_lib/pricing.js';
+import { priceCheck, couponProblem, shippingFloor } from '../_lib/pricing.js';
 import { redact } from '../_lib/supabase.js';
 
 const MIN_TOTAL = 5;
@@ -41,7 +41,7 @@ export default async function handler(req: any, res: any) {
     if (pc.problem) return res.status(409).json({ error: pc.problem });
     const cProblem = await couponProblem(String(body.couponId || ''), items, String(customer.email || ''), String(customer.phone || ''), Number(body.couponDiscount) || 0);
     if (cProblem) return res.status(409).json({ error: cProblem });
-    const piso = pc.floorSub * 0.9 - (Number(body.couponDiscount) || 0) - 0.05; // 0,9 = desconto máximo do PIX
+    const piso = pc.floorSub * 0.9 - (Number(body.couponDiscount) || 0) + (await shippingFloor()) - 0.05; // 0,9 = desconto máximo do PIX
     if (value < piso) return res.status(409).json({ error: 'O valor do pedido não confere. Atualize a página e refaça o carrinho.' });
   } catch (e: any) {
     console.error('Falha ao conferir o preço:', redact(e));
