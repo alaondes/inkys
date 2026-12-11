@@ -16,20 +16,22 @@ const paraCampo = (d: Date) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${d
 
 type Props = {
   agenda: ReturnType<typeof useAgenda>; escolhidos: Product[]; tirar: (id: string) => void;
-  modelo: Modelo; mudarModelo: (m: Modelo) => void; inicioSugerido?: string;
+  modelo: Modelo; mudarModelo: (m: Modelo) => void; inicioSugerido?: string; formatoSugerido?: { formato: Formato };
 };
 
 type Formato = 'post' | 'carrossel' | 'story';
 const FOTOS_POR_CARROSSEL = 3;
 const NOMES: Record<Formato, [string, string]> = { post: ['post', 'posts'], carrossel: ['carrossel', 'carrosséis'], story: ['story', 'stories'] };
 
-export function AgendarVarios({ agenda, escolhidos, tirar, modelo, mudarModelo, inicioSugerido }: Props) {
+export function AgendarVarios({ agenda, escolhidos, tirar, modelo, mudarModelo, inicioSugerido, formatoSugerido }: Props) {
   const [inicio, setInicio] = useState('');
   const [hora, setHora] = useState('19:00');
   const [andamento, setAndamento] = useState('');
   const [formato, setFormato] = useState<Formato>('post');
   // quando o painel monta a semana de uma data especial, já vem com o primeiro dia certo
   React.useEffect(() => { if (inicioSugerido) setInicio(inicioSugerido); }, [inicioSugerido]);
+  // um objeto novo a cada clique: só reage ao pedido, não a mudanças na lista
+  React.useEffect(() => { if (formatoSugerido) setFormato(formatoSugerido.formato); }, [formatoSugerido]);
 
   // sugestão: o dia seguinte ao último post agendado (ou amanhã)
   const ultimo = Math.max(Date.now(), ...agenda.posts.filter(p => p.status === 'agendado').map(p => new Date(p.quando).getTime()));

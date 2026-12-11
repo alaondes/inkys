@@ -14,6 +14,7 @@ import { Desempenho } from './instagram/Desempenho';
 import { Datas } from './instagram/Datas';
 import { Vendas } from './instagram/Vendas';
 import { PostProprio } from './instagram/PostProprio';
+import { Novidades } from './instagram/Novidades';
 import { ComoUsar } from './instagram/ComoUsar';
 import { carregarArte, fotosDo, slidesEmJpeg, storyEmJpeg } from './instagram/fotos';
 import { foraDeEpoca, legendaDo, nomeDo, temaDo } from './instagram/legendas';
@@ -43,6 +44,7 @@ export function InstagramPosts() {
   const [variante, setVariante] = useState(0);
   const [modelo, setModelo] = useState<Modelo>('classico');
   const [inicioSugerido, setInicioSugerido] = useState('');
+  const [formatoSugerido, setFormatoSugerido] = useState<{ formato: 'post' | 'carrossel' | 'story' } | undefined>();
   const [formato, setFormato] = useState<'post' | 'carrossel' | 'story'>('post');
   const [storyPrevia, setStoryPrevia] = useState('');
   const [slidesPrevia, setSlidesPrevia] = useState<string[]>([]);
@@ -236,6 +238,15 @@ export function InstagramPosts() {
         </button>
       )}
 
+      <Novidades agenda={agenda} produtos={lista} jaPostado={p => !!situacaoDo(p)}
+        montar={ids => {
+          const ultimo = Math.max(Date.now(), ...agenda.posts.filter(x => x.status === 'agendado').map(x => new Date(x.quando).getTime()));
+          const d = new Date(ultimo + 24 * 60 * 60 * 1000);
+          setVarios(true); setModelo('novidade'); setMarcados(ids); setFormatoSugerido({ formato: 'carrossel' });
+          setInicioSugerido(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }} />
+
       <PostProprio agenda={agenda} />
 
       <Datas agenda={agenda} produtos={lista} disponivel={(p, data) => !situacaoDo(p) && !foraDeEpoca(nomeDo(p), data)}
@@ -292,7 +303,7 @@ export function InstagramPosts() {
         </div>
 
         {varios ? (
-          <AgendarVarios agenda={agenda} modelo={modelo} mudarModelo={mudarModelo} inicioSugerido={inicioSugerido}
+          <AgendarVarios agenda={agenda} modelo={modelo} mudarModelo={mudarModelo} inicioSugerido={inicioSugerido} formatoSugerido={formatoSugerido}
             escolhidos={marcados.map(id => lista.find(p => String(p.id) === id)).filter((p): p is Product => !!p)}
             tirar={id => setMarcados(atual => atual.filter(x => x !== id))} />
         ) : !produto ? (
