@@ -31,9 +31,32 @@ const sem = (o: any, campos: string[]) => {
   return c;
 };
 
+// O molde de arte (arquivo grande) não vai junto com o catálogo: a loja recebe só o endereço dele.
+const comEnderecoDoMolde = (settings: any) => {
+  if (!settings || !Array.isArray(settings.customProducts)) return settings;
+  return {
+    ...settings,
+    customProducts: settings.customProducts.map((c: any) =>
+      c?.templateFile ? { ...c, templateFile: `/api/catalog?template=${encodeURIComponent(String(c.name || ''))}` } : c),
+  };
+};
+
+async function enviarMolde(res: any, nome: string) {
+  const settings = await loadSettings();
+  const c = (settings?.customProducts || []).find((x: any) => String(x?.name || '') === nome);
+  const m = String(c?.templateFile || '').match(/^data:([^;,]*)(?:;base64)?,(.*)$/s);
+  if (!m) return res.status(404).json({ error: 'Molde não encontrado' });
+  const arquivo = String(c.templateFileName || 'molde').replace(/[^A-Za-z0-9._ -]/g, '_');
+  res.setHeader('Content-Type', m[1] || 'application/octet-stream');
+  res.setHeader('Content-Disposition', `attachment; filename="${arquivo}"`);
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=3600');
+  return res.status(200).send(Buffer.from(m[2], 'base64'));
+}
+
 export default async function handler(req: any, res: any) {
   try {
     if (!sbConfig()) throw new Error('Supabase não configurado');
+    if (req.query?.template) return await enviarMolde(res, String(req.query.template));
 
     const rows: { id: string; data: any }[] = (await sb('products?select=id,data')) || [];
     const products = rows.map(r => ({ ...sem(revive(r.data), PRODUTO_PRIVADO), id: r.id }));
@@ -42,7 +65,7 @@ export default async function handler(req: any, res: any) {
       return String(a.id).localeCompare(String(b.id));
     });
 
-    const settings = sem(await loadSettings(), CONFIG_PRIVADA);
+    const settings = comEnderecoDoMolde(sem(await loadSettings(), CONFIG_PRIVADA));
 
     // Cache curto e sem "tolerância" de resposta velha: o que se edita no painel aparece em ~10 segundos.
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10');
