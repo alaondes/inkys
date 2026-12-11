@@ -1,7 +1,7 @@
 // Vercel function: agenda e publica os posts do Instagram.
 //
 // Painel (Authorization: Bearer <token do painel>, quem tem a permissão "products"):
-//   GET  /api/instagram                                      -> { conta, posts, usados, externos }
+//   GET  /api/instagram                                      -> { conta, posts, usados, externos, recentes }
 //   POST { action: 'chave', chave }                          salva a chave de publicação
 //   POST { action: 'agendar', imagem, legenda, quando, produto, preco, modelo }
 //   POST { action: 'editar', id, quando, legenda, imagem?, preco? }  muda um post que ainda não saiu
@@ -95,17 +95,19 @@ async function apagarImagem(nome: string) {
 
 const MODELOS = ['classico', 'natal', 'novidade', 'oferta'];
 
-/** Posts que já estão no Instagram mas não saíram pelo painel (ex.: Meta Business Suite). */
-async function postsDeFora(conta: Conta, jaDoPainel: Set<string>) {
+/** Os últimos posts do Instagram, com curtidas e comentários; `doPainel` marca os que saíram pelo painel. */
+async function postsDoInstagram(conta: Conta, jaDoPainel: Set<string>) {
   try {
     const url = `${conta.servidor}/${conta.igId}/media?${new URLSearchParams({
-      fields: 'id,caption,timestamp,media_type,media_url,thumbnail_url', limit: '50', access_token: conta.chave,
+      fields: 'id,caption,timestamp,media_type,media_url,thumbnail_url,like_count,comments_count,permalink', limit: '50', access_token: conta.chave,
     })}`;
     const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
     const j: any = await r.json();
     if (!r.ok || j?.error) return [];
-    return (j.data || []).filter((m: any) => !jaDoPainel.has(m.id)).map((m: any) => ({
+    return (j.data || []).map((m: any) => ({
       id: m.id, quando: m.timestamp, image_url: m.thumbnail_url || m.media_url || '', legenda: String(m.caption || '').slice(0, 400),
+      curtidas: Number(m.like_count) || 0, comentarios: Number(m.comments_count) || 0, link: String(m.permalink || ''),
+      doPainel: jaDoPainel.has(m.id),
     }));
   } catch {
     return [];
@@ -189,11 +191,13 @@ export default async function handler(req: any, res: any) {
       // nomes de tudo que já foi publicado, para marcar "Já postado" na lista de produtos
       const publicados = await sb('instagram_posts?select=produto&status=eq.publicado&limit=1000');
       const usados = [...new Set((publicados || []).map((p: any) => p.produto))];
-      const externos = conta ? await postsDeFora(conta, new Set((posts || []).map((p: any) => p.media_id).filter(Boolean))) : [];
+      const recentes = conta ? await postsDoInstagram(conta, new Set((posts || []).map((p: any) => p.media_id).filter(Boolean))) : [];
+      // os que saíram por fora do painel (ex.: Meta Business Suite)
+      const externos = recentes.filter((m: any) => !m.doPainel);
       return res.status(200).json({
         conta: conta ? { usuario: conta.usuario } : null,
         posts: (posts || []).map(({ media_id, ...resto }: any) => resto),
-        usados, externos,
+        usados, externos, recentes,
       });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Use GET ou POST' });

@@ -10,8 +10,9 @@ import { useAgenda } from './instagram/agenda';
 import { Conexao, ListaDePosts } from './instagram/Paineis';
 import { AgendarVarios } from './instagram/Varios';
 import { Calendario } from './instagram/Calendario';
+import { Desempenho } from './instagram/Desempenho';
 import { carregarArte, fotosDo } from './instagram/fotos';
-import { legendaDo, nomeDo } from './instagram/legendas';
+import { foraDeEpoca, legendaDo, nomeDo, temaDo } from './instagram/legendas';
 
 const rotulo = 'text-[10px] uppercase tracking-wider font-black text-slate-500';
 const cartao = 'bg-white border border-slate-200/80 p-6 rounded-3xl shadow-2xs';
@@ -78,7 +79,28 @@ export function InstagramPosts() {
     if (produto) setLegenda(legendaDo(produto, variante, m));
   };
 
-  const marcarSete = () => setMarcados(lista.filter(p => !situacaoDo(p)).slice(0, 7).map(p => String(p.id)));
+  // 7 produtos que ainda não saíram, revezando os temas e sem datas fora de época
+  const sugerirSete = () => {
+    const grupos = new Map<string | number, Product[]>();
+    for (const p of lista) {
+      if (situacaoDo(p) || foraDeEpoca(nomeDo(p))) continue;
+      const tema = temaDo(nomeDo(p));
+      grupos.set(tema, [...(grupos.get(tema) || []), p]);
+    }
+    const filas = [...grupos.values()].sort((a, b) => b.length - a.length);
+    const ids: string[] = [];
+    const nomes = new Set<string>();
+    while (ids.length < 7 && filas.some(f => f.length)) {
+      for (const fila of filas) {
+        const p = fila.shift();
+        // dois produtos com o mesmo nome não entram na mesma semana
+        if (!p || ids.length >= 7 || nomes.has(nomeDo(p))) continue;
+        nomes.add(nomeDo(p));
+        ids.push(String(p.id));
+      }
+    }
+    setMarcados(ids);
+  };
 
   // A primeira foto marcada é a grande; no máximo 3 por arte
   const marcar = (url: string) => setEscolhidas(atual =>
@@ -161,7 +183,7 @@ export function InstagramPosts() {
             </div>
           )}
           {varios && (
-            <button type="button" onClick={marcarSete} className="w-full text-xs font-bold text-blue-700 underline">Marcar 7 que ainda não postei</button>
+            <button type="button" onClick={sugerirSete} className="w-full text-xs font-bold text-blue-700 underline">Sugerir 7 variados</button>
           )}
           <label className="flex items-center gap-2 border border-slate-200 rounded-2xl px-3 py-2.5">
             <Search size={16} className="text-slate-400" />
@@ -252,6 +274,8 @@ export function InstagramPosts() {
       <Calendario agenda={agenda} />
 
       <ListaDePosts agenda={agenda} />
+
+      <Desempenho agenda={agenda} />
     </div>
   );
 }

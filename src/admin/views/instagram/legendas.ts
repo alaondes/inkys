@@ -52,6 +52,20 @@ const DO_MODELO: Partial<Record<Modelo, string[]>> = {
   oferta: ['Oferta especial na Inkys 🔥', 'Aproveite e garanta o seu 🏃‍♀️', 'Preço bom para presentear quem você ama 💛'],
 };
 
+/** Tema do produto, usado para variar a semana e evitar datas fora de época. */
+export const temaDo = (nome: string) => {
+  const i = TEMAS.findIndex(([r]) => r.test(nome));
+  return i >= 0 ? i : /azulejo/i.test(nome) ? 'azulejo' : 'geral';
+};
+
+/** Dia dos Pais (jul–ago) e Dia das Mães (abr–mai) só entram perto da data. */
+export function foraDeEpoca(nome: string, data = new Date()) {
+  const mes = data.getMonth() + 1;
+  if (/\bpai\b|\bpais\b|papai/i.test(nome)) return mes < 7 || mes > 8;
+  if (/\bm[ãa]es?\b|mam[ãa]e/i.test(nome)) return mes < 4 || mes > 5;
+  return false;
+}
+
 /** `variante` escolhe a frase de abertura; passando do fim, volta ao começo. */
 export function legendaDo(p: Product, variante = 0, modelo: Modelo = 'classico') {
   const nome = nomeDo(p);

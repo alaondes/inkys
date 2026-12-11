@@ -11,6 +11,9 @@ export type PostAgendado = {
 /** Post que já está no Instagram mas não saiu pelo painel. */
 export type PostDeFora = { id: string; quando: string; image_url: string; legenda: string };
 
+/** Post publicado no Instagram, com o desempenho. */
+export type PostRecente = PostDeFora & { curtidas: number; comentarios: number; link: string };
+
 async function chamar(corpo?: any) {
   const token = await auth.currentUser?.getIdToken();
   const r = await fetch('/api/instagram', {
@@ -28,6 +31,7 @@ export function useAgenda() {
   const [posts, setPosts] = useState<PostAgendado[]>([]);
   const [usados, setUsados] = useState<string[]>([]);
   const [externos, setExternos] = useState<PostDeFora[]>([]);
+  const [recentes, setRecentes] = useState<PostRecente[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [falha, setFalha] = useState('');
 
@@ -38,6 +42,7 @@ export function useAgenda() {
       setPosts(j.posts);
       setUsados(j.usados || []);
       setExternos(j.externos || []);
+      setRecentes(j.recentes || []);
       setFalha('');
     } catch (e: any) {
       setFalha(e.message);
@@ -54,7 +59,7 @@ export function useAgenda() {
   };
 
   return {
-    conta, posts, usados, externos, carregando, falha,
+    conta, posts, usados, externos, recentes, carregando, falha,
     salvarChave: (chave: string) => fazer({ action: 'chave', chave }),
     agendar: (dados: { imagem: string; legenda: string; quando: string; produto: string; preco: string; modelo: string }) => fazer({ action: 'agendar', ...dados }),
     editar: (id: string, quando: string, legenda: string, arte?: { imagem: string; preco: string }) =>
