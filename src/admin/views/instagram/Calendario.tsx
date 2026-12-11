@@ -38,7 +38,7 @@ export function Calendario({ agenda }: { agenda: ReturnType<typeof useAgenda> })
             .sort((a, b) => a.quando.localeCompare(b.quando));
           const eHoje = dia.toDateString() === hoje.toDateString();
           const cor = doDia.some(p => p.status === 'erro') ? 'border-red-400 bg-red-50'
-            : doDia.length > 1 ? 'border-amber-400 bg-amber-50'
+            : doDia.length > 1 ? 'border-2 border-orange-600 bg-orange-200'
             : doDia.length ? 'border-blue-200 bg-blue-50'
             : 'border-slate-100';
           return (
@@ -55,7 +55,7 @@ export function Calendario({ agenda }: { agenda: ReturnType<typeof useAgenda> })
           );
         })}
       </div>
-      <p className="text-xs text-slate-500">Amarelo: dia com mais de um post. Foto clarinha: já publicado.</p>
+      <p className="text-xs text-slate-500">Laranja forte: dia com mais de um post. Foto clarinha: já publicado.</p>
     </div>
   );
 }
