@@ -17,7 +17,68 @@ const POSICOES: [number, number, number][][] = [
   [[180, 165, 720], [100, 825, 420], [560, 825, 420]],
 ];
 
-export function desenharPost(c: CanvasRenderingContext2D, logo: HTMLImageElement, fotos: HTMLImageElement[], preco: string) {
+export const MODELOS = [
+  { id: 'classico', nome: 'Clássico' },
+  { id: 'natal', nome: '🎄 Natal' },
+  { id: 'novidade', nome: '✨ Novidade' },
+  { id: 'oferta', nome: '🔥 Oferta' },
+] as const;
+export type Modelo = typeof MODELOS[number]['id'];
+
+// molduras: cores do fundo, título e cor dos enfeites
+const MOLDURAS: Record<Exclude<Modelo, 'classico'>, { cores: [string, string]; titulo: string; texto: string; enfeite: string }> = {
+  natal: { cores: ['#b3121f', '#6d0a12'], titulo: 'PRESENTE DE NATAL', texto: '#ffffff', enfeite: '#ffffff' },
+  novidade: { cores: ['#4b1fb8', '#e6157e'], titulo: 'NOVIDADE', texto: '#ffffff', enfeite: '#ffe066' },
+  oferta: { cores: ['#ffd400', '#ff8a00'], titulo: 'OFERTA ESPECIAL', texto: '#1c1a1b', enfeite: '#ffffff' },
+};
+
+/** Bolinhas espalhadas (neve no Natal, brilhos nos outros), sempre nos mesmos lugares. */
+function enfeitar(c: CanvasRenderingContext2D, cor: string) {
+  c.fillStyle = cor;
+  for (let i = 0; i < 140; i++) {
+    c.globalAlpha = 0.35 + (i % 5) * 0.12;
+    c.beginPath();
+    c.arc((i * 397) % LARGURA, (i * 631) % ALTURA, 3 + (i % 4) * 2, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+}
+
+export function desenharPost(c: CanvasRenderingContext2D, logo: HTMLImageElement, fotos: HTMLImageElement[], preco: string, modelo: Modelo = 'classico') {
+  if (modelo === 'classico') { desenharClassico(c, logo, fotos, preco); return; }
+  const m = MOLDURAS[modelo];
+
+  // a arte clássica vai inteira dentro da moldura, assim as fotos continuam sobre fundo branco
+  const miolo = document.createElement('canvas');
+  miolo.width = LARGURA;
+  miolo.height = ALTURA;
+  desenharClassico(miolo.getContext('2d')!, logo, fotos, preco);
+
+  c.globalCompositeOperation = 'source-over';
+  const fundo = c.createLinearGradient(0, 0, 0, ALTURA);
+  fundo.addColorStop(0, m.cores[0]);
+  fundo.addColorStop(1, m.cores[1]);
+  c.fillStyle = fundo;
+  c.fillRect(0, 0, LARGURA, ALTURA);
+  enfeitar(c, m.enfeite);
+
+  c.fillStyle = m.texto;
+  c.font = "900 70px 'Segoe UI', Arial, sans-serif";
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(m.titulo, LARGURA / 2, 96);
+
+  const w = 896, h = w * ALTURA / LARGURA, x = (LARGURA - w) / 2, y = 184;
+  c.save();
+  c.beginPath();
+  c.roundRect(x, y, w, h, 36);
+  c.clip();
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(miolo, x, y, w, h);
+  c.restore();
+}
+
+function desenharClassico(c: CanvasRenderingContext2D, logo: HTMLImageElement, fotos: HTMLImageElement[], preco: string) {
   c.globalCompositeOperation = 'source-over';
   c.fillStyle = '#ffffff';
   c.fillRect(0, 0, LARGURA, ALTURA);

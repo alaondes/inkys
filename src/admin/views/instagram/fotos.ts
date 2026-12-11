@@ -1,7 +1,7 @@
 // Fotos do produto e montagem da arte.
 import { formatPrice, Product } from '../../../data/products';
 import { convertGoogleDriveUrl, smallImageUrl } from '../../../lib/urlUtils';
-import { desenharPost, ALTURA, LARGURA } from './arte';
+import { desenharPost, ALTURA, LARGURA, Modelo } from './arte';
 
 export const fotosDo = (p: Product) =>
   [...new Set([p.image, ...(p.gallery || [])].filter(Boolean).map(u => convertGoogleDriveUrl(u)))];
@@ -23,11 +23,11 @@ export const carregarArte = (fotos: string[]) =>
   Promise.all([carregarImagem('/logo-inkys.png'), ...fotos.map(carregarImagem)]);
 
 /** Monta a arte sem mostrar na tela (usado ao agendar vários) e devolve o JPEG. */
-export async function arteEmJpeg(p: Product) {
+export async function arteEmJpeg(p: Product, modelo: Modelo) {
   const [logo, ...fotos] = await carregarArte(fotosDo(p).slice(0, 3));
   const tela = document.createElement('canvas');
   tela.width = LARGURA;
   tela.height = ALTURA;
-  desenharPost(tela.getContext('2d')!, logo, fotos, formatPrice(p.price));
+  desenharPost(tela.getContext('2d')!, logo, fotos, formatPrice(p.price), modelo);
   return tela.toDataURL('image/jpeg', 0.92);
 }

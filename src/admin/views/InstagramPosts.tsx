@@ -4,7 +4,8 @@ import toast from 'react-hot-toast';
 import { useProducts } from '../../context/ProductContext';
 import { formatPrice, Product } from '../../data/products';
 import { smallImageUrl } from '../../lib/urlUtils';
-import { desenharPost, ALTURA, LARGURA } from './instagram/arte';
+import { desenharPost, ALTURA, LARGURA, Modelo } from './instagram/arte';
+import { EscolherModelo } from './instagram/EscolherModelo';
 import { useAgenda } from './instagram/agenda';
 import { Conexao, ListaDePosts } from './instagram/Paineis';
 import { AgendarVarios } from './instagram/Varios';
@@ -34,6 +35,7 @@ export function InstagramPosts() {
   const [agendando, setAgendando] = useState(false);
   const agenda = useAgenda();
   const [variante, setVariante] = useState(0);
+  const [modelo, setModelo] = useState<Modelo>('classico');
   const [varios, setVarios] = useState(false);
   const [marcados, setMarcados] = useState<string[]>([]);
 
@@ -59,13 +61,18 @@ export function InstagramPosts() {
     setProdutoId(id);
     setEscolhidas(fotosDo(p).slice(0, 3));
     setVariante(n);
-    setLegenda(legendaDo(p, n));
+    setLegenda(legendaDo(p, n, modelo));
   };
 
   const outraLegenda = () => {
     if (!produto) return;
     setVariante(variante + 1);
-    setLegenda(legendaDo(produto, variante + 1));
+    setLegenda(legendaDo(produto, variante + 1, modelo));
+  };
+
+  const mudarModelo = (m: Modelo) => {
+    setModelo(m);
+    if (produto) setLegenda(legendaDo(produto, variante, m));
   };
 
   const marcarSete = () => setMarcados(lista.filter(p => !situacaoDo(p)).slice(0, 7).map(p => String(p.id)));
@@ -86,12 +93,12 @@ export function InstagramPosts() {
     carregarArte(escolhidas)
       .then(([logo, ...fotos]) => {
         if (cancelado) return;
-        desenharPost(c, logo, fotos, preco);
+        desenharPost(c, logo, fotos, preco, modelo);
         setPronta(true);
       })
       .catch(() => { if (!cancelado) toast.error('Não consegui carregar uma das fotos. Marque outra.'); });
     return () => { cancelado = true; };
-  }, [escolhidas, preco, varios]);
+  }, [escolhidas, preco, varios, modelo]);
 
   const baixar = () => {
     telaRef.current?.toBlob(blob => {
@@ -183,7 +190,7 @@ export function InstagramPosts() {
         </div>
 
         {varios ? (
-          <AgendarVarios agenda={agenda}
+          <AgendarVarios agenda={agenda} modelo={modelo} mudarModelo={mudarModelo}
             escolhidos={marcados.map(id => lista.find(p => String(p.id) === id)).filter((p): p is Product => !!p)}
             tirar={id => setMarcados(atual => atual.filter(x => x !== id))} />
         ) : !produto ? (
@@ -192,6 +199,7 @@ export function InstagramPosts() {
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
             <div className={`${cartao} space-y-4`}>
               <span className={rotulo}>2. Confira a arte</span>
+              <EscolherModelo modelo={modelo} mudar={mudarModelo} />
               <canvas ref={telaRef} width={LARGURA} height={ALTURA} className="w-full max-w-[420px] h-auto mx-auto block rounded-2xl border border-slate-200" />
               <p className="text-xs text-slate-500">Toque numa foto para tirar ou colocar (até 3). A de número 1 é a grande.</p>
               <div className="flex flex-wrap gap-2">

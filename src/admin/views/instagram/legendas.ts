@@ -1,5 +1,6 @@
 // Legendas dos posts: a frase de abertura muda conforme o tema do produto.
 import { formatPrice, Product } from '../../../data/products';
+import type { Modelo } from './arte';
 
 export const nomeDo = (p: Product) => p.name.replace(/\s+/g, ' ').trim();
 
@@ -40,15 +41,26 @@ const GERAIS = [
   'Aquele detalhe que deixa a rotina mais feliz 😍',
 ];
 
+// nos modelos especiais a frase acompanha a arte
+const DO_MODELO: Partial<Record<Modelo, string[]>> = {
+  natal: [
+    'Neste Natal, dê um presente que tem história 🎄',
+    'Já garantiu o presente de Natal? 🎁',
+    'Natal com presente personalizado é outra emoção ✨',
+  ],
+  novidade: ['Acabou de chegar na Inkys ✨', 'Novidade fresquinha para você 👀', 'Olha o que tem de novo por aqui 🤩'],
+  oferta: ['Oferta especial na Inkys 🔥', 'Aproveite e garanta o seu 🏃‍♀️', 'Preço bom para presentear quem você ama 💛'],
+};
+
 /** `variante` escolhe a frase de abertura; passando do fim, volta ao começo. */
-export function legendaDo(p: Product, variante = 0) {
+export function legendaDo(p: Product, variante = 0, modelo: Modelo = 'classico') {
   const nome = nomeDo(p);
   const tema = TEMAS.find(([r]) => r.test(nome))?.[1] || [];
-  const frases = [...tema, ...GERAIS];
+  const frases = DO_MODELO[modelo] || [...tema, ...GERAIS];
   const tipo = /caneca|x[íi]cara/i.test(nome) ? '#canecapersonalizada'
     : /azulejo/i.test(nome) ? '#azulejopersonalizado'
     : /camis/i.test(nome) ? '#camisetapersonalizada'
     : '#produtopersonalizado';
   return `${frases[variante % frases.length]}\n${nome} – ${formatPrice(p.price)}\n\n`
-    + `🚚 Enviamos para todo o Brasil\n👉 Peça em www.inkys.com.br\n\n${tipo} #presentepersonalizado #presente #inkys`;
+    + `🚚 Enviamos para todo o Brasil\n👉 Peça em www.inkys.com.br\n\n${tipo} #presentepersonalizado #presente #inkys${modelo === 'natal' ? ' #natal #presentedenatal' : ''}`;
 }

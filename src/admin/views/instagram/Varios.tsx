@@ -4,6 +4,8 @@ import { CalendarClock, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { Product } from '../../../data/products';
 import type { useAgenda } from './agenda';
+import type { Modelo } from './arte';
+import { EscolherModelo } from './EscolherModelo';
 import { arteEmJpeg } from './fotos';
 import { legendaDo, nomeDo } from './legendas';
 
@@ -12,9 +14,12 @@ const campo = 'w-full text-sm border border-slate-200 rounded-2xl px-3 py-2.5 ou
 const dois = (n: number) => String(n).padStart(2, '0');
 const paraCampo = (d: Date) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
 
-type Props = { agenda: ReturnType<typeof useAgenda>; escolhidos: Product[]; tirar: (id: string) => void };
+type Props = {
+  agenda: ReturnType<typeof useAgenda>; escolhidos: Product[]; tirar: (id: string) => void;
+  modelo: Modelo; mudarModelo: (m: Modelo) => void;
+};
 
-export function AgendarVarios({ agenda, escolhidos, tirar }: Props) {
+export function AgendarVarios({ agenda, escolhidos, tirar, modelo, mudarModelo }: Props) {
   const [inicio, setInicio] = useState('');
   const [hora, setHora] = useState('19:00');
   const [andamento, setAndamento] = useState('');
@@ -38,7 +43,7 @@ export function AgendarVarios({ agenda, escolhidos, tirar }: Props) {
     try {
       for (const { produto, quando, variante } of fila) {
         setAndamento(`Agendando ${feitos + 1} de ${fila.length}...`);
-        await agenda.agendar({ imagem: await arteEmJpeg(produto), legenda: legendaDo(produto, variante), quando, produto: nomeDo(produto) });
+        await agenda.agendar({ imagem: await arteEmJpeg(produto, modelo), legenda: legendaDo(produto, variante, modelo), quando, produto: nomeDo(produto) });
         tirar(String(produto.id));
         feitos++;
       }
@@ -56,7 +61,8 @@ export function AgendarVarios({ agenda, escolhidos, tirar }: Props) {
 
   return (
     <div className="bg-white border border-slate-200/80 p-6 rounded-3xl shadow-2xs space-y-4">
-      <span className={rotulo}>2. Quando publicar (um por dia)</span>
+      <EscolherModelo modelo={modelo} mudar={mudarModelo} travado={!!andamento} />
+      <span className={`${rotulo} block`}>2. Quando publicar (um por dia)</span>
       <div className="grid grid-cols-2 gap-3">
         <label className="block space-y-1.5">
           <span className="text-xs text-slate-500">Primeiro dia</span>
