@@ -15,6 +15,7 @@ import { sb, sbConfig, redact } from './_lib/supabase.js';
 import { panelUser } from './_lib/panel.js';
 
 const BALDE = 'instagram';
+const IG_DA_LOJA = '17841410929487059'; // @inkyspersonalizados (número público da conta)
 const MAX_IMAGEM = 3_000_000; // bytes
 const RENOVAR_APOS = 30 * 24 * 60 * 60 * 1000; // a chave do Instagram vale 60 dias
 
@@ -45,19 +46,20 @@ async function meta(url: string, params: Record<string, string>, method: 'GET' |
 
 /** Descobre de qual dos dois endereços da Meta a chave é, e de qual conta. */
 async function identificar(chave: string): Promise<Omit<Conta, 'salvaEm'>> {
-  try {
+  // chaves "EAA..." vêm do login do Facebook; as outras, do login do Instagram
+  if (!chave.startsWith('EAA')) {
     const eu = await meta('https://graph.instagram.com/me', { fields: 'user_id,username', access_token: chave });
     return { chave, servidor: 'https://graph.instagram.com', igId: String(eu.user_id || eu.id), usuario: eu.username };
-  } catch (erroInstagram) {
-    // chave gerada pelo login do Facebook: a conta do Instagram vem pelas contas liberadas para ela
-    try {
-      const servidor = 'https://graph.facebook.com';
-      const contas = await meta(`${servidor}/me/accounts`, { fields: 'instagram_business_account{id,username}', access_token: chave });
-      const ig = (contas.data || []).map((c: any) => c.instagram_business_account).find(Boolean);
-      if (ig) return { chave, servidor, igId: String(ig.id), usuario: ig.username };
-    } catch { /* vale o erro do primeiro endereço */ }
-    throw erroInstagram;
   }
+  const servidor = 'https://graph.facebook.com';
+  try {
+    const contas = await meta(`${servidor}/me/accounts`, { fields: 'instagram_business_account{id,username}', access_token: chave });
+    const ig = (contas.data || []).map((c: any) => c.instagram_business_account).find(Boolean);
+    if (ig) return { chave, servidor, igId: String(ig.id), usuario: ig.username };
+  } catch { /* a chave pode não ter Página do Facebook: segue para a conta direta */ }
+  // chave liberada só para o Instagram (sem Página): pergunta direto pela conta da loja
+  const ig = await meta(`${servidor}/${IG_DA_LOJA}`, { fields: 'id,username', access_token: chave });
+  return { chave, servidor, igId: String(ig.id), usuario: ig.username };
 }
 
 function cabecalhos(key: string, extra: Record<string, string> = {}) {
