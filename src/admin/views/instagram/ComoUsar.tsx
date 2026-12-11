@@ -4,7 +4,7 @@ import { HelpCircle } from 'lucide-react';
 const PASSOS: [string, string][] = [
   ['Escolha o produto', 'Na lista da esquerda. A arte e a legenda ficam prontas sozinhas. Quem já saiu tem o selo "Já postado".'],
   ['Escolha o modelo da arte', 'Clássico, Natal, Novidade ou Oferta (use Oferta só quando estiver em promoção). A legenda muda junto.'],
-  ['Confira e ajuste', 'Cada post mostra 1 caneca: toque na foto que quiser usar. Use "Outra legenda" se quiser outra frase.'],
+  ['Confira e ajuste', 'Cada post mostra 1 caneca: toque na foto que quiser usar. No carrossel, cada foto marcada vira um slide. Use "Outra legenda" se quiser outra frase.'],
   ['Escolha o formato', 'Um post, Carrossel (várias fotos para arrastar) ou Story (some em 24 horas, sem legenda).'],
   ['Escolha o dia e a hora e clique em Agendar', 'O post sai sozinho, com o computador desligado. Pode demorar até 5 minutos depois da hora marcada.'],
   ['Vários de uma vez', 'Clique em "Vários de uma vez", depois em "Sugerir 7 variados" (ou marque os que quiser). Sai um post por dia.'],

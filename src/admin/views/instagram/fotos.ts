@@ -32,9 +32,9 @@ export async function storyEmJpeg(p: Product, modelo: Modelo, urls = fotosDo(p).
   return tela.toDataURL('image/jpeg', 0.88);
 }
 
-/** Slides do carrossel: uma arte por foto do produto (até 4), além da capa. */
-export async function slidesEmJpeg(p: Product, modelo: Modelo) {
-  const [logo, ...fotos] = await carregarArte(fotosDo(p).slice(0, 4));
+/** Slides do carrossel: uma arte para cada foto marcada (a primeira é a capa). */
+export async function slidesEmJpeg(p: Product, modelo: Modelo, urls: string[]) {
+  const [logo, ...fotos] = await carregarArte(urls.slice(0, 5));
   return fotos.map(foto => {
     const tela = document.createElement('canvas');
     tela.width = LARGURA;

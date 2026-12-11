@@ -123,8 +123,17 @@ export function InstagramPosts() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // cada post mostra uma caneca só: tocar numa foto troca a escolhida
-  const marcar = (url: string) => setEscolhidas([url]);
+  // post e story mostram uma caneca só (tocar troca a escolhida); no carrossel cada foto marcada vira um slide
+  const MAX_SLIDES = 5;
+  const marcar = (url: string) => setEscolhidas(atual => {
+    if (formato !== 'carrossel') return [url];
+    if (atual.includes(url)) return atual.length > 1 ? atual.filter(u => u !== url) : atual;
+    return atual.length < MAX_SLIDES ? [...atual, url] : atual;
+  });
+  const mudarFormato = (v: typeof formato) => {
+    setFormato(v);
+    if (v !== 'carrossel') setEscolhidas(atual => atual.slice(0, 1));
+  };
 
   const preco = produto ? formatPrice(produto.price) : '';
 
@@ -133,7 +142,8 @@ export function InstagramPosts() {
     const c = telaRef.current?.getContext('2d');
     if (!c || !preco || escolhidas.length === 0) return;
     let cancelado = false;
-    carregarArte(escolhidas)
+    // a prévia mostra a capa: uma caneca só
+    carregarArte(escolhidas.slice(0, 1))
       .then(([logo, ...fotos]) => {
         if (cancelado) return;
         desenharPost(c, logo, fotos, preco, modelo);
@@ -175,8 +185,14 @@ export function InstagramPosts() {
     setAgendando(true);
     try {
       const story = formato === 'story';
-      const extras = formato === 'carrossel' ? await slidesEmJpeg(produto, modelo) : undefined;
-      const imagem = story ? await storyEmJpeg(produto, modelo, escolhidas) : tela.toDataURL('image/jpeg', 0.92);
+      let extras: string[] | undefined;
+      let imagem = story ? await storyEmJpeg(produto, modelo, escolhidas.slice(0, 1)) : tela.toDataURL('image/jpeg', 0.92);
+      if (formato === 'carrossel') {
+        if (escolhidas.length < 2) { toast.error('Marque pelo menos 2 fotos para o carrossel.'); setAgendando(false); return; }
+        const slides = await slidesEmJpeg(produto, modelo, escolhidas);
+        imagem = slides[0];
+        extras = slides.slice(1);
+      }
       await agenda.agendar({ extras, imagem, tipo: story ? 'story' : 'feed', legenda, quando: hora.toISOString(), produto: nomeDo(produto), preco: formatPrice(produto.price), modelo });
       toast.success(formato === 'story' ? 'Story agendado!' : 'Post agendado!');
     } catch (e: any) {
@@ -286,18 +302,18 @@ export function InstagramPosts() {
                   <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-2xl">
                     {([
                       ['post', 'Um post'],
-                      ...(fotosDo(produto).length > 1 ? [['carrossel', `Carrossel (${Math.min(fotosDo(produto).length, 4) + 1} fotos)`]] : []),
+                      ...(fotosDo(produto).length > 1 ? [['carrossel', formato === 'carrossel' ? `Carrossel (${escolhidas.length} fotos)` : 'Carrossel']] : []),
                       ['story', 'Story'],
                     ] as [typeof formato, string][]).map(([v, texto]) => (
-                      <button key={v} type="button" onClick={() => setFormato(v)} aria-pressed={formato === v}
+                      <button key={v} type="button" onClick={() => mudarFormato(v)} aria-pressed={formato === v}
                         className={`flex-1 text-xs font-black py-2 px-2 rounded-xl ${formato === v ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`}>{texto}</button>
                     ))}
                   </div>
-                  {formato === 'carrossel' && <p className="text-xs text-slate-500">A arte acima é a capa; depois vem uma arte para cada foto do produto.</p>}
+                  {formato === 'carrossel' && <p className="text-xs text-slate-500">Toque nas fotos abaixo: cada foto marcada vira um slide do carrossel (até 5). O número é a ordem; a 1 é a capa.</p>}
                   {formato === 'story' && <p className="text-xs text-slate-500">O Story fica no ar por 24 horas e não tem legenda.</p>}
                 </div>
               )}
-              <p className="text-xs text-slate-500">Cada post mostra 1 caneca. Toque na foto que você quer usar.</p>
+              <p className="text-xs text-slate-500">{formato === 'carrossel' ? 'Marque 2 ou mais fotos. Toque de novo para tirar.' : 'Cada post mostra 1 caneca. Toque na foto que você quer usar.'}</p>
               <div className="flex flex-wrap gap-2">
                 {fotosDo(produto).map(url => {
                   const ordem = escolhidas.indexOf(url) + 1;
