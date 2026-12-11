@@ -45,6 +45,7 @@ export function InstagramPosts() {
   const [inicioSugerido, setInicioSugerido] = useState('');
   const [formato, setFormato] = useState<'post' | 'carrossel' | 'story'>('post');
   const [storyPrevia, setStoryPrevia] = useState('');
+  const [slidesPrevia, setSlidesPrevia] = useState<string[]>([]);
   const [varios, setVarios] = useState(false);
   const [marcados, setMarcados] = useState<string[]>([]);
 
@@ -152,6 +153,15 @@ export function InstagramPosts() {
       .catch(() => { if (!cancelado) toast.error('Não consegui carregar uma das fotos. Marque outra.'); });
     return () => { cancelado = true; };
   }, [escolhidas, preco, varios, modelo]);
+
+  // prévia do carrossel: todos os slides, na ordem em que vão sair
+  useEffect(() => {
+    setSlidesPrevia([]);
+    if (formato !== 'carrossel' || !produto || escolhidas.length < 2) return;
+    let cancelado = false;
+    slidesEmJpeg(produto, modelo, escolhidas).then(l => { if (!cancelado) setSlidesPrevia(l); }).catch(() => {});
+    return () => { cancelado = true; };
+  }, [formato, produto, escolhidas, modelo]);
 
   // prévia do Story (formato vertical)
   useEffect(() => {
@@ -296,6 +306,23 @@ export function InstagramPosts() {
               {formato === 'story' && (storyPrevia
                 ? <img src={storyPrevia} alt="Prévia do Story" className="w-full max-w-[300px] h-auto mx-auto block rounded-2xl border border-slate-200" />
                 : <p className="text-sm text-slate-500 text-center py-10">Montando o Story...</p>)}
+              {formato === 'carrossel' && (
+                <div className="space-y-1.5">
+                  <span className="block text-xs text-slate-500">Prévia do carrossel (arraste para o lado)</span>
+                  {escolhidas.length < 2 ? <p className="text-xs text-orange-700 font-bold">Marque pelo menos 2 fotos para ver o carrossel.</p>
+                    : slidesPrevia.length === 0 ? <p className="text-xs text-slate-500">Montando a prévia...</p>
+                    : (
+                      <div className="flex gap-3 overflow-x-auto snap-x pb-2">
+                        {slidesPrevia.map((img, i) => (
+                          <figure key={i} className="shrink-0 snap-center w-48 space-y-1">
+                            <img src={img} alt={`Slide ${i + 1}`} className="w-full h-auto rounded-xl border border-slate-200" />
+                            <figcaption className="text-[11px] font-bold text-slate-500 text-center">{i === 0 ? '1 (capa)' : i + 1} de {slidesPrevia.length}</figcaption>
+                          </figure>
+                        ))}
+                      </div>
+                    )}
+                </div>
+              )}
               {agenda.conta && (
                 <div className="space-y-1.5">
                   <span className="block text-xs text-slate-500">Formato ao agendar</span>
