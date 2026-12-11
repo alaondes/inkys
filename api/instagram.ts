@@ -47,6 +47,21 @@ async function meta(url: string, params: Record<string, string>, method: 'GET' |
   return j;
 }
 
+/** A Meta às vezes responde "erro inesperado, tente mais tarde": tenta de novo antes de desistir. Nunca usar em media_publish. */
+async function tentar<T>(passo: string, fn: () => Promise<T>): Promise<T> {
+  let ultimo: any;
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await fn();
+    } catch (e: any) {
+      ultimo = e;
+      if (!/unexpected error|try again|retry|temporar|tente novamente|tente mais tarde/i.test(String(e?.message))) break;
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  }
+  throw new Error(`${passo}: ${ultimo?.message || 'falhou'}`);
+}
+
 /** Descobre de qual dos dois endereços da Meta a chave é, e de qual conta. */
 async function identificar(chave: string): Promise<Omit<Conta, 'salvaEm'>> {
   // chaves "EAA..." vêm do login do Facebook; as outras, do login do Instagram
@@ -134,19 +149,25 @@ async function publicarUm(post: any, conta: Conta) {
   let rascunho: any;
   if (extras.length) {
     // carrossel: um rascunho por slide e, no fim, um rascunho que reúne todos
-    const slides = await Promise.all([post.image_url, ...extras.map(e => e.url)].map(async url => {
-      const filho = await meta(`${base}/media`, { image_url: url, is_carousel_item: 'true', access_token: conta.chave }, 'POST');
-      await esperarPronto(filho.id, conta);
-      return filho.id as string;
-    }));
-    rascunho = await meta(`${base}/media`, { media_type: 'CAROUSEL', children: slides.join(','), caption: post.legenda, access_token: conta.chave }, 'POST');
+    // um de cada vez: a Meta falha mais quando recebe vários ao mesmo tempo
+    const slides: string[] = [];
+    const urls = [post.image_url, ...extras.map(e => e.url)];
+    for (let i = 0; i < urls.length; i++) {
+      const filho = await tentar(`slide ${i + 1}`, async () => {
+        const novo = await meta(`${base}/media`, { image_url: urls[i], is_carousel_item: 'true', access_token: conta.chave }, 'POST');
+        await esperarPronto(novo.id, conta);
+        return novo;
+      });
+      slides.push(filho.id as string);
+    }
+    rascunho = await tentar('montar o carrossel', () => meta(`${base}/media`, { media_type: 'CAROUSEL', children: slides.join(','), caption: post.legenda, access_token: conta.chave }, 'POST'));
   } else if (post.tipo === 'story') {
     // story não tem legenda e some depois de 24 horas
-    rascunho = await meta(`${base}/media`, { image_url: post.image_url, media_type: 'STORIES', access_token: conta.chave }, 'POST');
+    rascunho = await tentar('criar o story', () => meta(`${base}/media`, { image_url: post.image_url, media_type: 'STORIES', access_token: conta.chave }, 'POST'));
   } else {
-    rascunho = await meta(`${base}/media`, { image_url: post.image_url, caption: post.legenda, access_token: conta.chave }, 'POST');
+    rascunho = await tentar('criar o post', () => meta(`${base}/media`, { image_url: post.image_url, caption: post.legenda, access_token: conta.chave }, 'POST'));
   }
-  await esperarPronto(rascunho.id, conta);
+  await tentar('preparar a publicação', () => esperarPronto(rascunho.id, conta));
   const final = await meta(`${base}/media_publish`, { creation_id: rascunho.id, access_token: conta.chave }, 'POST');
   return String(final.id);
 }
