@@ -123,11 +123,8 @@ export function InstagramPosts() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // A primeira foto marcada é a grande; no máximo 3 por arte
-  const marcar = (url: string) => setEscolhidas(atual =>
-    atual.includes(url) ? atual.filter(u => u !== url)
-      : atual.length < 3 ? [...atual, url]
-      : [...atual.slice(0, 2), url]);
+  // cada post mostra uma caneca só: tocar numa foto troca a escolhida
+  const marcar = (url: string) => setEscolhidas([url]);
 
   const preco = produto ? formatPrice(produto.price) : '';
 
@@ -300,7 +297,7 @@ export function InstagramPosts() {
                   {formato === 'story' && <p className="text-xs text-slate-500">O Story fica no ar por 24 horas e não tem legenda.</p>}
                 </div>
               )}
-              <p className="text-xs text-slate-500">Cada post usa 1 caneca. Para juntar mais, toque em outras fotos (até 3). A de número 1 é a grande.</p>
+              <p className="text-xs text-slate-500">Cada post mostra 1 caneca. Toque na foto que você quer usar.</p>
               <div className="flex flex-wrap gap-2">
                 {fotosDo(produto).map(url => {
                   const ordem = escolhidas.indexOf(url) + 1;
