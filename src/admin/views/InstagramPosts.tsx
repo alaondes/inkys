@@ -13,6 +13,7 @@ import { Calendario } from './instagram/Calendario';
 import { Desempenho } from './instagram/Desempenho';
 import { Datas } from './instagram/Datas';
 import { Vendas } from './instagram/Vendas';
+import { PostProprio } from './instagram/PostProprio';
 import { ComoUsar } from './instagram/ComoUsar';
 import { carregarArte, fotosDo, slidesEmJpeg, storyEmJpeg } from './instagram/fotos';
 import { foraDeEpoca, legendaDo, nomeDo, temaDo } from './instagram/legendas';
@@ -211,6 +212,8 @@ export function InstagramPosts() {
           📆 Montar a próxima semana (7 posts variados)
         </button>
       )}
+
+      <PostProprio agenda={agenda} />
 
       <Datas agenda={agenda} produtos={lista} disponivel={(p, data) => !situacaoDo(p) && !foraDeEpoca(nomeDo(p), data)}
         sugerir={(ids, m, inicio) => { setVarios(true); setModelo(m); setMarcados(ids); setInicioSugerido(inicio); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
