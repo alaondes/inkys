@@ -6,7 +6,7 @@ import {
   Users, History, Ticket, FileText, X, Sparkles, Calculator, Layers, Shield, DollarSign, 
   UserCheck, BookOpen, Search, Command, Plus, ChevronDown, ChevronRight, TrendingUp,
   Store, Truck, ArrowUpRight, CalendarDays, Building2, Boxes, HelpCircle, Lightbulb
-, LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid, ChevronsLeft, ChevronsRight, Receipt } from 'lucide-react';
+, LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid, ChevronsLeft, ChevronsRight, Receipt, Camera } from 'lucide-react';
 import { collection, onSnapshot, query, where, doc, setDoc } from '../lib/db';
 import { db } from '../lib/banco';
 
@@ -39,6 +39,7 @@ import { Feedback } from './views/Feedback';
 const HRView = lazy(() => import('./views/HR').then(m => ({ default: m.HRView })));
 const AccountingView = lazy(() => import('./views/Accounting').then(m => ({ default: m.AccountingView })));
 const Mockups = lazy(() => import('./views/Mockups').then(m => ({ default: m.Mockups })));
+const InstagramPosts = lazy(() => import('./views/InstagramPosts').then(m => ({ default: m.InstagramPosts })));
 import { Login } from './components/Login';
 import { useSettings } from '../context/SettingsContext';
 import { useProducts } from '../context/ProductContext';
@@ -288,6 +289,7 @@ export function AdminApp() {
         { path: '/admin/production', icon: Layers, label: getLabel('/admin/production', 'Fila de Produção'), permission: 'production' },
         { path: '/admin/products', icon: Package, label: getLabel('/admin/products', 'Produtos & Catálogo'), permission: 'products' },
                 { path: '/admin/mockups', icon: ImageIcon, label: getLabel('/admin/mockups', 'Mockups'), permission: 'products' },
+        { path: '/admin/instagram', icon: Camera, label: getLabel('/admin/instagram', 'Posts do Instagram'), permission: 'products' },
                 { path: '/admin/avulsos', icon: Layers, label: getLabel('/admin/avulsos', `Atendimento & ${settings?.posCustomItemLabel || 'Personalizáveis'}`), permission: 'avulsos' },
         { path: '/admin/kits', icon: Boxes, label: getLabel('/admin/kits', 'Kits e Combos'), permission: 'products' },
         { path: '/admin/materials', icon: Package, label: getLabel('/admin/materials', 'Materiais & Estoque'), permission: 'products' },
@@ -615,6 +617,7 @@ export function AdminApp() {
               <Route path="/financial" element={userPermissions?.financial ? <Financial /> : <AccessDenied />} />
               <Route path="/agenda" element={userPermissions?.agenda ? <Agenda permissions={userPermissions} /> : <AccessDenied />} />
               <Route path="/mockups" element={userPermissions?.products ? <Mockups /> : <AccessDenied />} />
+              <Route path="/instagram" element={userPermissions?.products ? <InstagramPosts /> : <AccessDenied />} />
               <Route path="/kits" element={userPermissions?.products ? <Kits /> : <AccessDenied />} />
               <Route path="/materials" element={userPermissions?.products ? <Materials /> : <AccessDenied />} />
               <Route path="/stock" element={userPermissions?.products ? <Materials /> : <AccessDenied />} />
