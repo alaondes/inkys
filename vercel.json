@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/produto/:parte", "destination": "/api/catalog?pagina=:parte" },
+    { "source": "/sitemap.xml", "destination": "/api/catalog?sitemap=1" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "crons": [

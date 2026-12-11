@@ -14,6 +14,7 @@ import { ProductDetails } from './ProductDetails';
 import { useProducts } from '../context/ProductContext';
 import { useSettings } from '../context/SettingsContext';
 import { Link, useSearchParams } from 'react-router-dom';
+import { urlDoProduto } from '../../api/_lib/seo';
 
 export interface CartItem extends Product {
   quantity: number;
@@ -128,6 +129,20 @@ export function Storefront() {
       setSelectedProduct(null);
     }
   }, [viewParam, productIdParam, products]);
+
+  // Com um produto aberto, título e endereço oficial passam a ser os dele (o Google lê isso ao ver a loja).
+  useEffect(() => {
+    if (currentView !== 'product' || !selectedProduct?.name) return;
+    const tituloAntes = document.title;
+    const canon = document.querySelector('link[rel="canonical"]');
+    const canonAntes = canon?.getAttribute('href') || null;
+    document.title = `${String(selectedProduct.name).trim()} | Inkys`;
+    canon?.setAttribute('href', urlDoProduto(selectedProduct));
+    return () => {
+      document.title = tituloAntes;
+      if (canon && canonAntes) canon.setAttribute('href', canonAntes);
+    };
+  }, [currentView, selectedProduct]);
 
   const [searchQuery, setSearchQuery] = useState('');
 

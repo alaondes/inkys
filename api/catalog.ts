@@ -4,6 +4,7 @@
 // por alguns segundos, então milhares de visitas viram poucas consultas ao Supabase.
 
 import { sb, sbConfig, redact, revive } from './_lib/supabase.js';
+import { SITE, idDaUrl, mapaDoSite, paginaDoProduto } from './_lib/seo.js';
 
 // As configurações são grandes e mudam pouco: ficam na memória da função por 2 minutos.
 let settingsMemo: { value: any; at: number } | null = null;
@@ -53,10 +54,40 @@ async function enviarMolde(res: any, nome: string) {
   return res.status(200).send(Buffer.from(m[2], 'base64'));
 }
 
+// A página da loja (index.html) muda só a cada publicação: fica na memória por 5 minutos.
+let indexMemo: { html: string; at: number } | null = null;
+
+async function enviarPaginaDoProduto(req: any, res: any, parte: string) {
+  const id = idDaUrl(parte);
+  const volta = () => { res.setHeader('Location', '/'); res.setHeader('Cache-Control', 'public, s-maxage=60'); return res.status(302).end(); };
+  if (!/^[A-Za-z0-9]{1,40}$/.test(id)) return volta();
+  const rows = await sb(`products?id=eq.${encodeURIComponent(id)}&select=id,data`);
+  if (!rows?.[0]) return volta();
+  const produto = { ...sem(revive(rows[0].data), PRODUTO_PRIVADO), id: rows[0].id };
+  if (produto.hidden) return volta();
+
+  if (!indexMemo || Date.now() - indexMemo.at > 300_000) {
+    const r = await fetch(`${SITE}/index.html`);
+    if (!r.ok) return volta();
+    indexMemo = { html: await r.text(), at: Date.now() };
+  }
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300');
+  return res.status(200).send(paginaDoProduto(indexMemo.html, produto));
+}
+
 export default async function handler(req: any, res: any) {
   try {
     if (!sbConfig()) throw new Error('Supabase não configurado');
     if (req.query?.template) return await enviarMolde(res, String(req.query.template));
+    if (req.query?.pagina) return await enviarPaginaDoProduto(req, res, String(req.query.pagina));
+    if (req.query?.sitemap) {
+      const todos: { id: string; data: any }[] = (await sb('products?select=id,data')) || [];
+      const lista = todos.map(r => ({ ...revive(r.data), id: r.id })).sort((a: any, b: any) => String(a.id).localeCompare(String(b.id)));
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600');
+      return res.status(200).send(mapaDoSite(lista));
+    }
 
     const rows: { id: string; data: any }[] = (await sb('products?select=id,data')) || [];
     const products = rows.map(r => ({ ...sem(revive(r.data), PRODUTO_PRIVADO), id: r.id }));
