@@ -86,7 +86,7 @@ export function InstagramPosts() {
   };
 
   // 7 produtos que ainda não saíram, revezando os temas e sem datas fora de época
-  const sugerirSete = () => {
+  const escolherSete = () => {
     const grupos = new Map<string | number, Product[]>();
     for (const p of lista) {
       if (situacaoDo(p) || foraDeEpoca(nomeDo(p))) continue;
@@ -105,7 +105,17 @@ export function InstagramPosts() {
         ids.push(String(p.id));
       }
     }
-    setMarcados(ids);
+    return ids;
+  };
+  const sugerirSete = () => setMarcados(escolherSete());
+
+  // um clique: 7 variados, começando no dia depois do último post agendado
+  const proximaSemana = () => {
+    const ultimo = Math.max(Date.now(), ...agenda.posts.filter(p => p.status === 'agendado').map(p => new Date(p.quando).getTime()));
+    const d = new Date(ultimo + 24 * 60 * 60 * 1000);
+    const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    setVarios(true); setModelo('classico'); setMarcados(escolherSete()); setInicioSugerido(dia);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // A primeira foto marcada é a grande; no máximo 3 por arte
@@ -190,6 +200,13 @@ export function InstagramPosts() {
       <ComoUsar />
 
       <Conexao agenda={agenda} />
+
+      {agenda.conta && (
+        <button type="button" onClick={proximaSemana}
+          className="w-full text-sm font-black text-white bg-blue-600 hover:bg-blue-700 px-5 py-4 rounded-3xl shadow-2xs">
+          📆 Montar a próxima semana (7 posts variados)
+        </button>
+      )}
 
       <Datas agenda={agenda} produtos={lista} disponivel={(p, data) => !situacaoDo(p) && !foraDeEpoca(nomeDo(p), data)}
         sugerir={(ids, m, inicio) => { setVarios(true); setModelo(m); setMarcados(ids); setInicioSugerido(inicio); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
