@@ -16,13 +16,15 @@ const paraCampo = (d: Date) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${d
 
 type Props = {
   agenda: ReturnType<typeof useAgenda>; escolhidos: Product[]; tirar: (id: string) => void;
-  modelo: Modelo; mudarModelo: (m: Modelo) => void;
+  modelo: Modelo; mudarModelo: (m: Modelo) => void; inicioSugerido?: string;
 };
 
-export function AgendarVarios({ agenda, escolhidos, tirar, modelo, mudarModelo }: Props) {
+export function AgendarVarios({ agenda, escolhidos, tirar, modelo, mudarModelo, inicioSugerido }: Props) {
   const [inicio, setInicio] = useState('');
   const [hora, setHora] = useState('19:00');
   const [andamento, setAndamento] = useState('');
+  // quando o painel monta a semana de uma data especial, já vem com o primeiro dia certo
+  React.useEffect(() => { if (inicioSugerido) setInicio(inicioSugerido); }, [inicioSugerido]);
 
   // sugestão: o dia seguinte ao último post agendado (ou amanhã)
   const ultimo = Math.max(Date.now(), ...agenda.posts.filter(p => p.status === 'agendado').map(p => new Date(p.quando).getTime()));

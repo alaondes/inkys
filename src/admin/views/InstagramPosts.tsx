@@ -11,6 +11,8 @@ import { Conexao, ListaDePosts } from './instagram/Paineis';
 import { AgendarVarios } from './instagram/Varios';
 import { Calendario } from './instagram/Calendario';
 import { Desempenho } from './instagram/Desempenho';
+import { Datas } from './instagram/Datas';
+import { ComoUsar } from './instagram/ComoUsar';
 import { carregarArte, fotosDo, slidesEmJpeg, storyEmJpeg } from './instagram/fotos';
 import { foraDeEpoca, legendaDo, nomeDo, temaDo } from './instagram/legendas';
 
@@ -37,6 +39,7 @@ export function InstagramPosts() {
   const agenda = useAgenda();
   const [variante, setVariante] = useState(0);
   const [modelo, setModelo] = useState<Modelo>('classico');
+  const [inicioSugerido, setInicioSugerido] = useState('');
   const [formato, setFormato] = useState<'post' | 'carrossel' | 'story'>('post');
   const [storyPrevia, setStoryPrevia] = useState('');
   const [varios, setVarios] = useState(false);
@@ -184,7 +187,12 @@ export function InstagramPosts() {
         <p className="text-slate-500 text-xs font-medium">Escolha um produto. A arte e a legenda ficam prontas para postar.</p>
       </div>
 
+      <ComoUsar />
+
       <Conexao agenda={agenda} />
+
+      <Datas agenda={agenda} produtos={lista} disponivel={(p, data) => !situacaoDo(p) && !foraDeEpoca(nomeDo(p), data)}
+        sugerir={(ids, m, inicio) => { setVarios(true); setModelo(m); setMarcados(ids); setInicioSugerido(inicio); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
 
       <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 items-start">
         <div className={`${cartao} space-y-3`}>
@@ -230,7 +238,7 @@ export function InstagramPosts() {
         </div>
 
         {varios ? (
-          <AgendarVarios agenda={agenda} modelo={modelo} mudarModelo={mudarModelo}
+          <AgendarVarios agenda={agenda} modelo={modelo} mudarModelo={mudarModelo} inicioSugerido={inicioSugerido}
             escolhidos={marcados.map(id => lista.find(p => String(p.id) === id)).filter((p): p is Product => !!p)}
             tirar={id => setMarcados(atual => atual.filter(x => x !== id))} />
         ) : !produto ? (
