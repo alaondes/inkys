@@ -5,7 +5,7 @@ import { auth } from '../../../lib/banco';
 export type PostAgendado = {
   id: string; produto: string; image_url: string; legenda: string; quando: string;
   status: 'agendado' | 'publicando' | 'publicado' | 'erro'; erro: string | null;
-  preco?: string; modelo?: string;
+  preco?: string; modelo?: string; slides?: number;
 };
 
 /** Post que já está no Instagram mas não saiu pelo painel. */
@@ -61,7 +61,7 @@ export function useAgenda() {
   return {
     conta, posts, usados, externos, recentes, carregando, falha,
     salvarChave: (chave: string) => fazer({ action: 'chave', chave }),
-    agendar: (dados: { imagem: string; legenda: string; quando: string; produto: string; preco: string; modelo: string }) => fazer({ action: 'agendar', ...dados }),
+    agendar: (dados: { imagem: string; legenda: string; quando: string; produto: string; preco: string; modelo: string; extras?: string[] }) => fazer({ action: 'agendar', ...dados }),
     editar: (id: string, quando: string, legenda: string, arte?: { imagem: string; preco: string }) =>
       fazer({ action: 'editar', id, quando, legenda, ...arte }),
     apagar: (id: string) => fazer({ action: 'apagar', id }),

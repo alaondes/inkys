@@ -19,6 +19,7 @@ import { avisar } from './_lib/avisar.js';
 const BALDE = 'instagram';
 const IG_DA_LOJA = '17841410929487059'; // @inkyspersonalizados (número público da conta)
 const MAX_IMAGEM = 3_000_000; // bytes
+const MAX_SLIDES = 5; // capa + 4 fotos
 const RENOVAR_APOS = 30 * 24 * 60 * 60 * 1000; // a chave do Instagram vale 60 dias
 
 type Conta = { chave: string; servidor: string; igId: string; usuario: string; salvaEm: string };
@@ -117,16 +118,32 @@ async function postsDoInstagram(conta: Conta, jaDoPainel: Set<string>) {
 const atualizar = (filtro: string, mudanca: any) =>
   sb(`instagram_posts?${filtro}`, { method: 'PATCH', prefer: 'return=representation', body: mudanca });
 
-async function publicarUm(post: any, conta: Conta) {
-  const base = `${conta.servidor}/${conta.igId}`;
-  const rascunho = await meta(`${base}/media`, { image_url: post.image_url, caption: post.legenda, access_token: conta.chave }, 'POST');
-  // a Meta leva alguns segundos para baixar a imagem
+/** A Meta leva alguns segundos para baixar a imagem: espera o rascunho ficar pronto. */
+async function esperarPronto(id: string, conta: Conta) {
   for (let i = 0; i < 10; i++) {
-    const s = await meta(`${conta.servidor}/${rascunho.id}`, { fields: 'status_code', access_token: conta.chave });
-    if (s.status_code === 'FINISHED') break;
+    const s = await meta(`${conta.servidor}/${id}`, { fields: 'status_code', access_token: conta.chave });
+    if (s.status_code === 'FINISHED') return;
     if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error('O Instagram não aceitou a imagem.');
     await new Promise(r => setTimeout(r, 2000));
   }
+}
+
+async function publicarUm(post: any, conta: Conta) {
+  const base = `${conta.servidor}/${conta.igId}`;
+  const extras: { url: string }[] = Array.isArray(post.extras) ? post.extras : [];
+  let rascunho: any;
+  if (extras.length) {
+    // carrossel: um rascunho por slide e, no fim, um rascunho que reúne todos
+    const slides = await Promise.all([post.image_url, ...extras.map(e => e.url)].map(async url => {
+      const filho = await meta(`${base}/media`, { image_url: url, is_carousel_item: 'true', access_token: conta.chave }, 'POST');
+      await esperarPronto(filho.id, conta);
+      return filho.id as string;
+    }));
+    rascunho = await meta(`${base}/media`, { media_type: 'CAROUSEL', children: slides.join(','), caption: post.legenda, access_token: conta.chave }, 'POST');
+  } else {
+    rascunho = await meta(`${base}/media`, { image_url: post.image_url, caption: post.legenda, access_token: conta.chave }, 'POST');
+  }
+  await esperarPronto(rascunho.id, conta);
   const final = await meta(`${base}/media_publish`, { creation_id: rascunho.id, access_token: conta.chave }, 'POST');
   return String(final.id);
 }
@@ -187,7 +204,7 @@ export default async function handler(req: any, res: any) {
 
     if (req.method === 'GET') {
       const conta: Conta | null = await segredo('conta');
-      const posts = await sb('instagram_posts?select=id,produto,image_url,legenda,quando,status,erro,preco,modelo,media_id&order=quando.desc&limit=60');
+      const posts = await sb('instagram_posts?select=id,produto,image_url,legenda,quando,status,erro,preco,modelo,media_id,extras&order=quando.desc&limit=60');
       // nomes de tudo que já foi publicado, para marcar "Já postado" na lista de produtos
       const publicados = await sb('instagram_posts?select=produto&status=eq.publicado&limit=1000');
       const usados = [...new Set((publicados || []).map((p: any) => p.produto))];
@@ -196,7 +213,8 @@ export default async function handler(req: any, res: any) {
       const externos = recentes.filter((m: any) => !m.doPainel);
       return res.status(200).json({
         conta: conta ? { usuario: conta.usuario } : null,
-        posts: (posts || []).map(({ media_id, ...resto }: any) => resto),
+        // o navegador só precisa saber quantos slides o post tem
+        posts: (posts || []).map(({ media_id, extras, ...resto }: any) => ({ ...resto, slides: 1 + (Array.isArray(extras) ? extras.length : 0) })),
         usados, externos, recentes,
       });
     }
@@ -226,12 +244,22 @@ export default async function handler(req: any, res: any) {
       if (!legenda || legenda.length > 2200) return res.status(400).json({ error: 'A legenda precisa ter de 1 a 2200 letras.' });
       if (bytes.length < 1000 || bytes.length > MAX_IMAGEM || bytes[0] !== 0xff || bytes[1] !== 0xd8)
         return res.status(400).json({ error: 'Imagem inválida.' });
+      // carrossel: os outros slides vêm em "extras" (no máximo 4, além da capa)
+      const brutos: string[] = Array.isArray(body.extras) ? body.extras.slice(0, MAX_SLIDES - 1) : [];
+      const extrasBytes = brutos.map(b => Buffer.from(String(b).replace(/^data:image\/jpeg;base64,/, ''), 'base64'));
+      if (extrasBytes.some(b => b.length < 1000 || b.length > MAX_IMAGEM || b[0] !== 0xff || b[1] !== 0xd8))
+        return res.status(400).json({ error: 'Imagem inválida.' });
       const nome = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
       const url = await enviarImagem(bytes, nome);
+      const extras = [];
+      for (const b of extrasBytes) {
+        const n = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        extras.push({ url: await enviarImagem(b, n), path: n });
+      }
       await sb('instagram_posts', {
         method: 'POST', prefer: 'return=minimal',
         body: [{
-          produto: String(body.produto || '').slice(0, 200), legenda, quando: quando.toISOString(), image_url: url, image_path: nome,
+          produto: String(body.produto || '').slice(0, 200), legenda, quando: quando.toISOString(), image_url: url, image_path: nome, extras,
           preco: String(body.preco || '').slice(0, 20),
           modelo: MODELOS.includes(body.modelo) ? body.modelo : 'classico',
         }],
@@ -274,6 +302,7 @@ export default async function handler(req: any, res: any) {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'Post inválido' });
       const apagados = await sb(`instagram_posts?id=eq.${id}`, { method: 'DELETE', prefer: 'return=representation' });
       if (apagados?.[0]?.image_path) await apagarImagem(apagados[0].image_path);
+      for (const e of Array.isArray(apagados?.[0]?.extras) ? apagados[0].extras : []) await apagarImagem(e.path);
       return res.status(200).json({ ok: true });
     }
 

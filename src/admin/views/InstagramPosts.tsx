@@ -11,7 +11,7 @@ import { Conexao, ListaDePosts } from './instagram/Paineis';
 import { AgendarVarios } from './instagram/Varios';
 import { Calendario } from './instagram/Calendario';
 import { Desempenho } from './instagram/Desempenho';
-import { carregarArte, fotosDo } from './instagram/fotos';
+import { carregarArte, fotosDo, slidesEmJpeg } from './instagram/fotos';
 import { foraDeEpoca, legendaDo, nomeDo, temaDo } from './instagram/legendas';
 
 const rotulo = 'text-[10px] uppercase tracking-wider font-black text-slate-500';
@@ -37,6 +37,7 @@ export function InstagramPosts() {
   const agenda = useAgenda();
   const [variante, setVariante] = useState(0);
   const [modelo, setModelo] = useState<Modelo>('classico');
+  const [carrossel, setCarrossel] = useState(false);
   const [varios, setVarios] = useState(false);
   const [marcados, setMarcados] = useState<string[]>([]);
 
@@ -63,6 +64,7 @@ export function InstagramPosts() {
     // começa numa frase diferente a cada post já feito, para não repetir
     const n = agenda.posts.length;
     setProdutoId(id);
+    setCarrossel(false);
     setEscolhidas(fotosDo(p).slice(0, 3));
     setVariante(n);
     setLegenda(legendaDo(p, n, modelo));
@@ -147,7 +149,8 @@ export function InstagramPosts() {
     if (!(hora.getTime() > Date.now())) { toast.error('Escolha um dia e hora no futuro.'); return; }
     setAgendando(true);
     try {
-      await agenda.agendar({ imagem: tela.toDataURL('image/jpeg', 0.92), legenda, quando: hora.toISOString(), produto: nomeDo(produto), preco: formatPrice(produto.price), modelo });
+      const extras = carrossel ? await slidesEmJpeg(produto, modelo) : undefined;
+      await agenda.agendar({ extras, imagem: tela.toDataURL('image/jpeg', 0.92), legenda, quando: hora.toISOString(), produto: nomeDo(produto), preco: formatPrice(produto.price), modelo });
       toast.success('Post agendado!');
     } catch (e: any) {
       toast.error(e.message);
@@ -226,6 +229,18 @@ export function InstagramPosts() {
               <span className={rotulo}>2. Confira a arte</span>
               <EscolherModelo modelo={modelo} mudar={mudarModelo} />
               <canvas ref={telaRef} width={LARGURA} height={ALTURA} className="w-full max-w-[420px] h-auto mx-auto block rounded-2xl border border-slate-200" />
+              {fotosDo(produto).length > 1 && agenda.conta && (
+                <div className="space-y-1.5">
+                  <span className="block text-xs text-slate-500">Formato ao agendar</span>
+                  <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-2xl">
+                    {([[false, 'Um post'], [true, `Carrossel (${Math.min(fotosDo(produto).length, 4) + 1} fotos)`]] as const).map(([v, texto]) => (
+                      <button key={texto} type="button" onClick={() => setCarrossel(v)} aria-pressed={carrossel === v}
+                        className={`text-xs font-black py-2 rounded-xl ${carrossel === v ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`}>{texto}</button>
+                    ))}
+                  </div>
+                  {carrossel && <p className="text-xs text-slate-500">A arte acima é a capa; depois vem uma arte para cada foto do produto.</p>}
+                </div>
+              )}
               <p className="text-xs text-slate-500">Toque numa foto para tirar ou colocar (até 3). A de número 1 é a grande.</p>
               <div className="flex flex-wrap gap-2">
                 {fotosDo(produto).map(url => {

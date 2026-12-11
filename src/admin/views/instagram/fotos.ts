@@ -22,6 +22,18 @@ function carregarImagem(url: string) {
 export const carregarArte = (fotos: string[]) =>
   Promise.all([carregarImagem('/logo-inkys.png'), ...fotos.map(carregarImagem)]);
 
+/** Slides do carrossel: uma arte por foto do produto (até 4), além da capa. */
+export async function slidesEmJpeg(p: Product, modelo: Modelo) {
+  const [logo, ...fotos] = await carregarArte(fotosDo(p).slice(0, 4));
+  return fotos.map(foto => {
+    const tela = document.createElement('canvas');
+    tela.width = LARGURA;
+    tela.height = ALTURA;
+    desenharPost(tela.getContext('2d')!, logo, [foto], formatPrice(p.price), modelo);
+    return tela.toDataURL('image/jpeg', 0.85);
+  });
+}
+
 /** Monta a arte sem mostrar na tela (usado ao agendar vários) e devolve o JPEG. */
 export async function arteEmJpeg(p: Product, modelo: Modelo) {
   const [logo, ...fotos] = await carregarArte(fotosDo(p).slice(0, 3));

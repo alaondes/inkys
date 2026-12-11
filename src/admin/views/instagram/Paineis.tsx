@@ -167,12 +167,15 @@ export function ListaDePosts({ agenda }: { agenda: Agenda }) {
             <p className="text-xs font-bold text-slate-800 truncate">{p.produto || p.legenda}</p>
             <p className="text-xs text-slate-500">{new Date(p.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>
             {p.erro && <p className="text-xs text-red-600">{p.erro}</p>}
+            {(p.slides || 1) > 1 && <p className="text-xs text-slate-500">Carrossel com {p.slides} fotos</p>}
             {precoNovo(p) && (
               <p className="text-xs text-orange-700 font-bold">
                 O preço mudou: a arte mostra {p.preco} e agora é {formatPrice(precoNovo(p)!.price)}.{' '}
-                <button type="button" onClick={() => refazer(p)} disabled={refazendo === p.id} className="underline">
-                  {refazendo === p.id ? 'Refazendo...' : 'Refazer a arte'}
-                </button>
+                {(p.slides || 1) > 1 ? 'Apague este carrossel e agende de novo.' : (
+                  <button type="button" onClick={() => refazer(p)} disabled={refazendo === p.id} className="underline">
+                    {refazendo === p.id ? 'Refazendo...' : 'Refazer a arte'}
+                  </button>
+                )}
               </p>
             )}
           </div>
