@@ -22,11 +22,12 @@ export const MODELOS = [
   { id: 'natal', nome: '🎄 Natal' },
   { id: 'novidade', nome: '✨ Novidade' },
   { id: 'oferta', nome: '🔥 Oferta' },
+  { id: 'original', nome: '🖼️ Foto original' },
 ] as const;
 export type Modelo = typeof MODELOS[number]['id'];
 
 // molduras: cores do fundo, título e cor dos enfeites
-const MOLDURAS: Record<Exclude<Modelo, 'classico'>, { cores: [string, string]; titulo: string; texto: string; enfeite: string }> = {
+const MOLDURAS: Record<Exclude<Modelo, 'classico' | 'original'>, { cores: [string, string]; titulo: string; texto: string; enfeite: string }> = {
   natal: { cores: ['#b3121f', '#6d0a12'], titulo: 'PRESENTE DE NATAL', texto: '#ffffff', enfeite: '#ffffff' },
   novidade: { cores: ['#4b1fb8', '#e6157e'], titulo: 'NOVIDADE', texto: '#ffffff', enfeite: '#ffe066' },
   oferta: { cores: ['#ffd400', '#ff8a00'], titulo: 'OFERTA ESPECIAL', texto: '#1c1a1b', enfeite: '#ffffff' },
@@ -51,10 +52,11 @@ export function desenharStory(c: CanvasRenderingContext2D, logo: HTMLImageElemen
   const miolo = document.createElement('canvas');
   miolo.width = LARGURA;
   miolo.height = ALTURA;
-  desenharClassico(miolo.getContext('2d')!, logo, fotos, preco);
+  if (modelo === 'original') desenharOriginal(miolo.getContext('2d')!, fotos);
+  else desenharClassico(miolo.getContext('2d')!, logo, fotos, preco);
 
   c.globalCompositeOperation = 'source-over';
-  const m = modelo === 'classico' ? null : MOLDURAS[modelo];
+  const m = modelo === 'classico' || modelo === 'original' ? null : MOLDURAS[modelo];
   const fundo = c.createLinearGradient(0, 0, 0, ALTURA_STORY);
   if (m) {
     fundo.addColorStop(0, m.cores[0]);
@@ -91,6 +93,7 @@ export function desenharStory(c: CanvasRenderingContext2D, logo: HTMLImageElemen
 
 export function desenharPost(c: CanvasRenderingContext2D, logo: HTMLImageElement, fotos: HTMLImageElement[], preco: string, modelo: Modelo = 'classico') {
   if (modelo === 'classico') { desenharClassico(c, logo, fotos, preco); return; }
+  if (modelo === 'original') { desenharOriginal(c, fotos); return; }
   const m = MOLDURAS[modelo];
 
   // a arte clássica vai inteira dentro da moldura, assim as fotos continuam sobre fundo branco
@@ -121,6 +124,15 @@ export function desenharPost(c: CanvasRenderingContext2D, logo: HTMLImageElement
   c.imageSmoothingQuality = 'high';
   c.drawImage(miolo, x, y, w, h);
   c.restore();
+}
+
+/** Só a primeira foto, como ela é: sem logo, sem preço e sem as outras fotos. */
+function desenharOriginal(c: CanvasRenderingContext2D, fotos: HTMLImageElement[]) {
+  c.globalCompositeOperation = 'source-over';
+  c.fillStyle = '#ffffff';
+  c.fillRect(0, 0, LARGURA, ALTURA);
+  c.imageSmoothingQuality = 'high';
+  if (fotos[0]) encaixar(c, fotos[0], 0, 0, LARGURA, ALTURA);
 }
 
 function desenharClassico(c: CanvasRenderingContext2D, logo: HTMLImageElement, fotos: HTMLImageElement[], preco: string) {

@@ -94,7 +94,7 @@ async function apagarImagem(nome: string) {
   await fetch(`${cfg.url}/storage/v1/object/${BALDE}/${nome}`, { method: 'DELETE', headers: cabecalhos(cfg.key) }).catch(() => {});
 }
 
-const MODELOS = ['classico', 'natal', 'novidade', 'oferta'];
+const MODELOS = ['classico', 'natal', 'novidade', 'oferta', 'original'];
 
 /** Os últimos posts do Instagram, com curtidas e comentários; `doPainel` marca os que saíram pelo painel. */
 async function postsDoInstagram(conta: Conta, jaDoPainel: Set<string>) {
