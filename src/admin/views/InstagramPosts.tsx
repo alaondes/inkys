@@ -203,7 +203,7 @@ export function InstagramPosts() {
         imagem = slides[0];
         extras = slides.slice(1);
       }
-      await agenda.agendar({ extras, imagem, tipo: story ? 'story' : 'feed', legenda, quando: hora.toISOString(), produto: nomeDo(produto), preco: formatPrice(produto.price), modelo });
+      await agenda.agendar({ extras, imagem, tipo: story ? 'story' : 'feed', legenda, quando: hora.toISOString(), produto: nomeDo(produto), preco: '', modelo });
       toast.success(formato === 'story' ? 'Story agendado!' : 'Post agendado!');
     } catch (e: any) {
       toast.error(e.message);

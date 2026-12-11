@@ -1,5 +1,5 @@
 // Legendas dos posts: a frase de abertura muda conforme o tema do produto.
-import { formatPrice, Product } from '../../../data/products';
+import { Product } from '../../../data/products';
 import type { Modelo } from './arte';
 
 export const nomeDo = (p: Product) => p.name.replace(/\s+/g, ' ').trim();
@@ -75,6 +75,6 @@ export function legendaDo(p: Product, variante = 0, modelo: Modelo = 'classico')
     : /azulejo/i.test(nome) ? '#azulejopersonalizado'
     : /camis/i.test(nome) ? '#camisetapersonalizada'
     : '#produtopersonalizado';
-  return `${frases[variante % frases.length]}\n${nome} – ${formatPrice(p.price)}\n\n`
+  return `${frases[variante % frases.length]}\n${nome}\n\n`
     + `🚚 Enviamos para todo o Brasil\n👉 Peça em www.inkys.com.br\n\n${tipo} #presentepersonalizado #presente #inkys${modelo === 'natal' ? ' #natal #presentedenatal' : ''}`;
 }

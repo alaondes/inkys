@@ -163,8 +163,7 @@ function desenharClassico(c: CanvasRenderingContext2D, logo: HTMLImageElement, f
   c.fillStyle = '#ffffff';
   c.font = "bold 40px 'Segoe UI', Arial, sans-serif";
   c.textBaseline = 'middle';
-  c.textAlign = 'left';
-  c.fillText(preco, 75, ALTURA - 50);
-  c.textAlign = 'right';
-  c.fillText('www.inkys.com.br', LARGURA - 75, ALTURA - 50);
+  // o preço não aparece na arte: só o endereço da loja
+  c.textAlign = 'center';
+  c.fillText('www.inkys.com.br', LARGURA / 2, ALTURA - 50);
 }
