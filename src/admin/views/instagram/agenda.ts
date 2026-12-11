@@ -1,0 +1,54 @@
+// Conversa com /api/instagram: conta conectada e posts agendados.
+import { useCallback, useEffect, useState } from 'react';
+import { auth } from '../../../lib/banco';
+
+export type PostAgendado = {
+  id: string; produto: string; image_url: string; legenda: string; quando: string;
+  status: 'agendado' | 'publicando' | 'publicado' | 'erro'; erro: string | null;
+};
+
+async function chamar(corpo?: any) {
+  const token = await auth.currentUser?.getIdToken();
+  const r = await fetch('/api/instagram', {
+    method: corpo ? 'POST' : 'GET',
+    headers: { Authorization: `Bearer ${token}`, ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
+    body: corpo ? JSON.stringify(corpo) : undefined,
+  });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j) throw new Error(j?.error || 'O servidor não respondeu. Tente de novo.');
+  return j;
+}
+
+export function useAgenda() {
+  const [conta, setConta] = useState<{ usuario: string } | null>(null);
+  const [posts, setPosts] = useState<PostAgendado[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [falha, setFalha] = useState('');
+
+  const recarregar = useCallback(async () => {
+    try {
+      const j = await chamar();
+      setConta(j.conta);
+      setPosts(j.posts);
+      setFalha('');
+    } catch (e: any) {
+      setFalha(e.message);
+    } finally {
+      setCarregando(false);
+    }
+  }, []);
+
+  useEffect(() => { recarregar(); }, [recarregar]);
+
+  const fazer = async (corpo: any) => {
+    await chamar(corpo);
+    await recarregar();
+  };
+
+  return {
+    conta, posts, carregando, falha,
+    salvarChave: (chave: string) => fazer({ action: 'chave', chave }),
+    agendar: (dados: { imagem: string; legenda: string; quando: string; produto: string }) => fazer({ action: 'agendar', ...dados }),
+    apagar: (id: string) => fazer({ action: 'apagar', id }),
+  };
+}

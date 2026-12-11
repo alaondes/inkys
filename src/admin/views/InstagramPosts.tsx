@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, Download, Search } from 'lucide-react';
+import { CalendarClock, Copy, Download, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useProducts } from '../../context/ProductContext';
 import { formatPrice, Product } from '../../data/products';
 import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import { desenharPost, ALTURA, LARGURA } from './instagram/arte';
+import { useAgenda } from './instagram/agenda';
+import { Conexao, ListaDePosts } from './instagram/Paineis';
 
 const rotulo = 'text-[10px] uppercase tracking-wider font-black text-slate-500';
 const cartao = 'bg-white border border-slate-200/80 p-6 rounded-3xl shadow-2xs';
@@ -21,6 +23,13 @@ function legendaDo(p: Product) {
     : '#produtopersonalizado';
   return `Um presente para lembrar todos os dias 💙\n${nome} – ${formatPrice(p.price)}\n\n`
     + `🚚 Enviamos para todo o Brasil\n👉 Peça em www.inkys.com.br\n\n${tipo} #presentepersonalizado #presente #inkys`;
+}
+
+// sugestão: amanhã às 19h, no formato do campo de data e hora
+function amanhaAsSete() {
+  const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const dois = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}T19:00`;
 }
 
 function carregarImagem(url: string) {
@@ -44,6 +53,9 @@ export function InstagramPosts() {
   const [escolhidas, setEscolhidas] = useState<string[]>([]);
   const [legenda, setLegenda] = useState('');
   const [pronta, setPronta] = useState(false);
+  const [quando, setQuando] = useState(amanhaAsSete);
+  const [agendando, setAgendando] = useState(false);
+  const agenda = useAgenda();
 
   const lista = (products || []).filter(p => !p.hidden && p.image);
   const filtrados = lista.filter(p => nomeDo(p).toLowerCase().includes(busca.trim().toLowerCase()));
@@ -93,6 +105,22 @@ export function InstagramPosts() {
     }, 'image/jpeg', 0.95);
   };
 
+  const agendar = async () => {
+    const tela = telaRef.current;
+    const hora = new Date(quando);
+    if (!tela || !produto) return;
+    if (!(hora.getTime() > Date.now())) { toast.error('Escolha um dia e hora no futuro.'); return; }
+    setAgendando(true);
+    try {
+      await agenda.agendar({ imagem: tela.toDataURL('image/jpeg', 0.92), legenda, quando: hora.toISOString(), produto: nomeDo(produto) });
+      toast.success('Post agendado!');
+    } catch (e: any) {
+      toast.error(e.message);
+    } finally {
+      setAgendando(false);
+    }
+  };
+
   const copiar = () => {
     navigator.clipboard.writeText(legenda)
       .then(() => toast.success('Legenda copiada.'))
@@ -105,6 +133,8 @@ export function InstagramPosts() {
         <h2 className="text-xl font-black text-slate-900 tracking-tight mb-1">Posts do Instagram</h2>
         <p className="text-slate-500 text-xs font-medium">Escolha um produto. A arte e a legenda ficam prontas para postar.</p>
       </div>
+
+      <Conexao agenda={agenda} />
 
       <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 items-start">
         <div className={`${cartao} space-y-3`}>
@@ -155,6 +185,17 @@ export function InstagramPosts() {
                 <span className={rotulo}>3. Legenda (pode mudar)</span>
                 <textarea value={legenda} onChange={e => setLegenda(e.target.value)} rows={11} className="w-full text-sm border border-slate-200 rounded-2xl p-3 outline-none focus:border-blue-500" />
               </label>
+              {agenda.conta && (
+                <div className="space-y-2 border-b border-slate-100 pb-4">
+                  <label className="block space-y-1.5">
+                    <span className={rotulo}>4. Quando publicar</span>
+                    <input type="datetime-local" value={quando} onChange={e => setQuando(e.target.value)} className="w-full text-sm border border-slate-200 rounded-2xl px-3 py-2.5 outline-none focus:border-blue-500" />
+                  </label>
+                  <button type="button" onClick={agendar} disabled={!pronta || agendando || !legenda.trim()} className="w-full text-sm font-black text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 px-5 py-3 rounded-2xl flex items-center justify-center gap-2">
+                    <CalendarClock size={18} /> {agendando ? 'Agendando...' : 'Agendar'}
+                  </button>
+                </div>
+              )}
               <button type="button" onClick={baixar} disabled={!pronta} className="w-full text-sm font-black text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-5 py-3 rounded-2xl flex items-center justify-center gap-2">
                 <Download size={18} /> {pronta ? 'Baixar a arte' : 'Montando a arte...'}
               </button>
@@ -165,6 +206,8 @@ export function InstagramPosts() {
           </div>
         )}
       </div>
+
+      <ListaDePosts agenda={agenda} />
     </div>
   );
 }

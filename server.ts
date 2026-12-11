@@ -13,6 +13,7 @@ import emailOrder from "./api/email/order.ts";
 import emailStatus from "./api/email/status-update.ts";
 import notifyOrder from "./api/notify/order.ts";
 import pushSubscribe from "./api/push/subscribe.ts";
+import instagram from "./api/instagram.ts";
 
 async function startServer() {
   const app = express();
@@ -32,6 +33,7 @@ async function startServer() {
     "/api/email/status-update": emailStatus,
     "/api/notify/order": notifyOrder,
     "/api/push/subscribe": pushSubscribe,
+    "/api/instagram": instagram,
   };
   for (const [route, handler] of Object.entries(routes)) {
     app.all(route, (req, res) => Promise.resolve(handler(req, res)).catch((e) => {
