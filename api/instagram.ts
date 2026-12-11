@@ -1,7 +1,7 @@
 // Vercel function: agenda e publica os posts do Instagram.
 //
 // Painel (Authorization: Bearer <token do painel>, quem tem a permissão "products"):
-//   GET  /api/instagram                                      -> { conta, posts }
+//   GET  /api/instagram                                      -> { conta, posts, usados }
 //   POST { action: 'chave', chave }                          salva a chave de publicação
 //   POST { action: 'agendar', imagem, legenda, quando, produto }
 //   POST { action: 'apagar', id }
@@ -163,7 +163,10 @@ export default async function handler(req: any, res: any) {
     if (req.method === 'GET') {
       const conta: Conta | null = await segredo('conta');
       const posts = await sb('instagram_posts?select=id,produto,image_url,legenda,quando,status,erro&order=quando.desc&limit=60');
-      return res.status(200).json({ conta: conta ? { usuario: conta.usuario } : null, posts: posts || [] });
+      // nomes de tudo que já foi publicado, para marcar "Já postado" na lista de produtos
+      const publicados = await sb('instagram_posts?select=produto&status=eq.publicado&limit=1000');
+      const usados = [...new Set((publicados || []).map((p: any) => p.produto))];
+      return res.status(200).json({ conta: conta ? { usuario: conta.usuario } : null, posts: posts || [], usados });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Use GET ou POST' });
 

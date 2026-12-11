@@ -1,48 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CalendarClock, Copy, Download, Search } from 'lucide-react';
+import { CalendarClock, Copy, Download, RefreshCw, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useProducts } from '../../context/ProductContext';
 import { formatPrice, Product } from '../../data/products';
-import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
+import { smallImageUrl } from '../../lib/urlUtils';
 import { desenharPost, ALTURA, LARGURA } from './instagram/arte';
 import { useAgenda } from './instagram/agenda';
 import { Conexao, ListaDePosts } from './instagram/Paineis';
+import { AgendarVarios } from './instagram/Varios';
+import { carregarArte, fotosDo } from './instagram/fotos';
+import { legendaDo, nomeDo } from './instagram/legendas';
 
 const rotulo = 'text-[10px] uppercase tracking-wider font-black text-slate-500';
 const cartao = 'bg-white border border-slate-200/80 p-6 rounded-3xl shadow-2xs';
-
-const fotosDo = (p: Product) =>
-  [...new Set([p.image, ...(p.gallery || [])].filter(Boolean).map(u => convertGoogleDriveUrl(u)))];
-const nomeDo = (p: Product) => p.name.replace(/\s+/g, ' ').trim();
-
-function legendaDo(p: Product) {
-  const nome = nomeDo(p);
-  const tipo = /caneca|x[íi]cara/i.test(nome) ? '#canecapersonalizada'
-    : /azulejo/i.test(nome) ? '#azulejopersonalizado'
-    : /camis/i.test(nome) ? '#camisetapersonalizada'
-    : '#produtopersonalizado';
-  return `Um presente para lembrar todos os dias 💙\n${nome} – ${formatPrice(p.price)}\n\n`
-    + `🚚 Enviamos para todo o Brasil\n👉 Peça em www.inkys.com.br\n\n${tipo} #presentepersonalizado #presente #inkys`;
-}
 
 // sugestão: amanhã às 19h, no formato do campo de data e hora
 function amanhaAsSete() {
   const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const dois = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}T19:00`;
-}
-
-function carregarImagem(url: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new window.Image();
-    // sem isto o navegador não deixa salvar a arte
-    img.crossOrigin = 'anonymous';
-    // o Google recusa parte das fotos quando recebe o endereço da página de origem
-    img.referrerPolicy = 'no-referrer';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(url));
-    img.src = smallImageUrl(url, 1200);
-  });
 }
 
 export function InstagramPosts() {
@@ -56,16 +32,42 @@ export function InstagramPosts() {
   const [quando, setQuando] = useState(amanhaAsSete);
   const [agendando, setAgendando] = useState(false);
   const agenda = useAgenda();
+  const [variante, setVariante] = useState(0);
+  const [varios, setVarios] = useState(false);
+  const [marcados, setMarcados] = useState<string[]>([]);
 
   const lista = (products || []).filter(p => !p.hidden && p.image);
   const filtrados = lista.filter(p => nomeDo(p).toLowerCase().includes(busca.trim().toLowerCase()));
   const produto = lista.find(p => String(p.id) === produtoId) || null;
 
-  const escolher = (p: Product) => {
-    setProdutoId(String(p.id));
-    setEscolhidas(fotosDo(p).slice(0, 3));
-    setLegenda(legendaDo(p));
+  // o que já saiu (ou está para sair), pelo nome do produto
+  const situacaoDo = (p: Product) => {
+    const dele = agenda.posts.filter(x => x.produto === nomeDo(p).slice(0, 200));
+    if (dele.some(x => x.status === 'agendado' || x.status === 'publicando')) return 'agendado';
+    return agenda.usados.includes(nomeDo(p).slice(0, 200)) ? 'postado' : '';
   };
+
+  const escolher = (p: Product) => {
+    const id = String(p.id);
+    if (varios) {
+      setMarcados(atual => atual.includes(id) ? atual.filter(x => x !== id) : [...atual, id]);
+      return;
+    }
+    // começa numa frase diferente a cada post já feito, para não repetir
+    const n = agenda.posts.length;
+    setProdutoId(id);
+    setEscolhidas(fotosDo(p).slice(0, 3));
+    setVariante(n);
+    setLegenda(legendaDo(p, n));
+  };
+
+  const outraLegenda = () => {
+    if (!produto) return;
+    setVariante(variante + 1);
+    setLegenda(legendaDo(produto, variante + 1));
+  };
+
+  const marcarSete = () => setMarcados(lista.filter(p => !situacaoDo(p)).slice(0, 7).map(p => String(p.id)));
 
   // A primeira foto marcada é a grande; no máximo 3 por arte
   const marcar = (url: string) => setEscolhidas(atual =>
@@ -80,7 +82,7 @@ export function InstagramPosts() {
     const c = telaRef.current?.getContext('2d');
     if (!c || !preco || escolhidas.length === 0) return;
     let cancelado = false;
-    Promise.all([carregarImagem('/logo-inkys.png'), ...escolhidas.map(carregarImagem)])
+    carregarArte(escolhidas)
       .then(([logo, ...fotos]) => {
         if (cancelado) return;
         desenharPost(c, logo, fotos, preco);
@@ -88,7 +90,7 @@ export function InstagramPosts() {
       })
       .catch(() => { if (!cancelado) toast.error('Não consegui carregar uma das fotos. Marque outra.'); });
     return () => { cancelado = true; };
-  }, [escolhidas, preco]);
+  }, [escolhidas, preco, varios]);
 
   const baixar = () => {
     telaRef.current?.toBlob(blob => {
@@ -139,26 +141,51 @@ export function InstagramPosts() {
       <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 items-start">
         <div className={`${cartao} space-y-3`}>
           <span className={rotulo}>1. Escolha o produto</span>
+          {agenda.conta && (
+            <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-2xl">
+              {([[false, 'Um por vez'], [true, 'Vários de uma vez']] as const).map(([v, texto]) => (
+                <button key={texto} type="button" onClick={() => setVarios(v)} aria-pressed={varios === v}
+                  className={`text-xs font-black py-2 rounded-xl ${varios === v ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`}>{texto}</button>
+              ))}
+            </div>
+          )}
+          {varios && (
+            <button type="button" onClick={marcarSete} className="w-full text-xs font-bold text-blue-700 underline">Marcar 7 que ainda não postei</button>
+          )}
           <label className="flex items-center gap-2 border border-slate-200 rounded-2xl px-3 py-2.5">
             <Search size={16} className="text-slate-400" />
             <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Procurar produto" className="flex-1 min-w-0 text-sm outline-none bg-transparent" />
           </label>
           <div className="max-h-72 lg:max-h-[640px] overflow-y-auto space-y-1">
-            {filtrados.map(p => (
-              <button key={p.id} type="button" onClick={() => escolher(p)} aria-pressed={String(p.id) === produtoId}
-                className={`w-full flex items-center gap-3 p-2 rounded-2xl border text-left transition-all ${String(p.id) === produtoId ? 'border-blue-600 bg-blue-50' : 'border-transparent hover:bg-slate-50'}`}>
+            {filtrados.map(p => {
+              const ativo = varios ? marcados.includes(String(p.id)) : String(p.id) === produtoId;
+              const situacao = situacaoDo(p);
+              return (
+              <button key={p.id} type="button" onClick={() => escolher(p)} aria-pressed={ativo}
+                className={`w-full flex items-center gap-3 p-2 rounded-2xl border text-left transition-all ${ativo ? 'border-blue-600 bg-blue-50' : 'border-transparent hover:bg-slate-50'}`}>
+                {varios && <input type="checkbox" checked={ativo} readOnly tabIndex={-1} className="pointer-events-none accent-blue-600" />}
                 <img referrerPolicy="no-referrer" loading="lazy" src={smallImageUrl(p.image, 100)} alt="" className="w-11 h-11 rounded-xl object-cover bg-slate-100" />
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block text-xs font-bold text-slate-800 truncate">{nomeDo(p)}</span>
                   <span className="block text-xs text-slate-500">{formatPrice(p.price)}</span>
                 </span>
+                {situacao && (
+                  <span className={`shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-md ${situacao === 'agendado' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                    {situacao === 'agendado' ? 'Agendado' : 'Já postado'}
+                  </span>
+                )}
               </button>
-            ))}
+              );
+            })}
             {filtrados.length === 0 && <p className="text-xs text-slate-500 p-2">Nenhum produto encontrado.</p>}
           </div>
         </div>
 
-        {!produto ? (
+        {varios ? (
+          <AgendarVarios agenda={agenda}
+            escolhidos={marcados.map(id => lista.find(p => String(p.id) === id)).filter((p): p is Product => !!p)}
+            tirar={id => setMarcados(atual => atual.filter(x => x !== id))} />
+        ) : !produto ? (
           <div className={`${cartao} text-sm text-slate-500`}>Clique em um produto para ver a arte aqui.</div>
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
@@ -185,6 +212,9 @@ export function InstagramPosts() {
                 <span className={rotulo}>3. Legenda (pode mudar)</span>
                 <textarea value={legenda} onChange={e => setLegenda(e.target.value)} rows={11} className="w-full text-sm border border-slate-200 rounded-2xl p-3 outline-none focus:border-blue-500" />
               </label>
+              <button type="button" onClick={outraLegenda} className="text-xs font-black text-blue-700 flex items-center gap-1.5">
+                <RefreshCw size={14} /> Outra legenda
+              </button>
               {agenda.conta && (
                 <div className="space-y-2 border-b border-slate-100 pb-4">
                   <label className="block space-y-1.5">

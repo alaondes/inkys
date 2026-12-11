@@ -1,0 +1,33 @@
+// Fotos do produto e montagem da arte.
+import { formatPrice, Product } from '../../../data/products';
+import { convertGoogleDriveUrl, smallImageUrl } from '../../../lib/urlUtils';
+import { desenharPost, ALTURA, LARGURA } from './arte';
+
+export const fotosDo = (p: Product) =>
+  [...new Set([p.image, ...(p.gallery || [])].filter(Boolean).map(u => convertGoogleDriveUrl(u)))];
+
+function carregarImagem(url: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new window.Image();
+    // sem isto o navegador não deixa salvar a arte
+    img.crossOrigin = 'anonymous';
+    // o Google recusa parte das fotos quando recebe o endereço da página de origem
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(url));
+    img.src = smallImageUrl(url, 1200);
+  });
+}
+
+export const carregarArte = (fotos: string[]) =>
+  Promise.all([carregarImagem('/logo-inkys.png'), ...fotos.map(carregarImagem)]);
+
+/** Monta a arte sem mostrar na tela (usado ao agendar vários) e devolve o JPEG. */
+export async function arteEmJpeg(p: Product) {
+  const [logo, ...fotos] = await carregarArte(fotosDo(p).slice(0, 3));
+  const tela = document.createElement('canvas');
+  tela.width = LARGURA;
+  tela.height = ALTURA;
+  desenharPost(tela.getContext('2d')!, logo, fotos, formatPrice(p.price));
+  return tela.toDataURL('image/jpeg', 0.92);
+}

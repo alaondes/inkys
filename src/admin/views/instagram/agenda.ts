@@ -22,6 +22,7 @@ async function chamar(corpo?: any) {
 export function useAgenda() {
   const [conta, setConta] = useState<{ usuario: string } | null>(null);
   const [posts, setPosts] = useState<PostAgendado[]>([]);
+  const [usados, setUsados] = useState<string[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [falha, setFalha] = useState('');
 
@@ -30,6 +31,7 @@ export function useAgenda() {
       const j = await chamar();
       setConta(j.conta);
       setPosts(j.posts);
+      setUsados(j.usados || []);
       setFalha('');
     } catch (e: any) {
       setFalha(e.message);
@@ -46,7 +48,7 @@ export function useAgenda() {
   };
 
   return {
-    conta, posts, carregando, falha,
+    conta, posts, usados, carregando, falha,
     salvarChave: (chave: string) => fazer({ action: 'chave', chave }),
     agendar: (dados: { imagem: string; legenda: string; quando: string; produto: string }) => fazer({ action: 'agendar', ...dados }),
     apagar: (id: string) => fazer({ action: 'apagar', id }),
