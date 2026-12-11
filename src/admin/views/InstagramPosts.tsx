@@ -47,7 +47,10 @@ export function InstagramPosts() {
   const situacaoDo = (p: Product) => {
     const dele = agenda.posts.filter(x => x.produto === nomeDo(p).slice(0, 200));
     if (dele.some(x => x.status === 'agendado' || x.status === 'publicando')) return 'agendado';
-    return agenda.usados.includes(nomeDo(p).slice(0, 200)) ? 'postado' : '';
+    if (agenda.usados.includes(nomeDo(p).slice(0, 200))) return 'postado';
+    // posts que saíram por fora do painel: o nome do produto aparece na legenda
+    const nome = nomeDo(p).toLowerCase();
+    return agenda.externos.some(x => x.legenda.toLowerCase().replace(/\s+/g, ' ').includes(nome)) ? 'postado' : '';
   };
 
   const escolher = (p: Product) => {
@@ -122,7 +125,7 @@ export function InstagramPosts() {
     if (!(hora.getTime() > Date.now())) { toast.error('Escolha um dia e hora no futuro.'); return; }
     setAgendando(true);
     try {
-      await agenda.agendar({ imagem: tela.toDataURL('image/jpeg', 0.92), legenda, quando: hora.toISOString(), produto: nomeDo(produto) });
+      await agenda.agendar({ imagem: tela.toDataURL('image/jpeg', 0.92), legenda, quando: hora.toISOString(), produto: nomeDo(produto), preco: formatPrice(produto.price), modelo });
       toast.success('Post agendado!');
     } catch (e: any) {
       toast.error(e.message);

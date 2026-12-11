@@ -5,7 +5,11 @@ import { auth } from '../../../lib/banco';
 export type PostAgendado = {
   id: string; produto: string; image_url: string; legenda: string; quando: string;
   status: 'agendado' | 'publicando' | 'publicado' | 'erro'; erro: string | null;
+  preco?: string; modelo?: string;
 };
+
+/** Post que já está no Instagram mas não saiu pelo painel. */
+export type PostDeFora = { id: string; quando: string; image_url: string; legenda: string };
 
 async function chamar(corpo?: any) {
   const token = await auth.currentUser?.getIdToken();
@@ -23,6 +27,7 @@ export function useAgenda() {
   const [conta, setConta] = useState<{ usuario: string } | null>(null);
   const [posts, setPosts] = useState<PostAgendado[]>([]);
   const [usados, setUsados] = useState<string[]>([]);
+  const [externos, setExternos] = useState<PostDeFora[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [falha, setFalha] = useState('');
 
@@ -32,6 +37,7 @@ export function useAgenda() {
       setConta(j.conta);
       setPosts(j.posts);
       setUsados(j.usados || []);
+      setExternos(j.externos || []);
       setFalha('');
     } catch (e: any) {
       setFalha(e.message);
@@ -48,10 +54,11 @@ export function useAgenda() {
   };
 
   return {
-    conta, posts, usados, carregando, falha,
+    conta, posts, usados, externos, carregando, falha,
     salvarChave: (chave: string) => fazer({ action: 'chave', chave }),
-    agendar: (dados: { imagem: string; legenda: string; quando: string; produto: string }) => fazer({ action: 'agendar', ...dados }),
-    editar: (id: string, quando: string, legenda: string) => fazer({ action: 'editar', id, quando, legenda }),
+    agendar: (dados: { imagem: string; legenda: string; quando: string; produto: string; preco: string; modelo: string }) => fazer({ action: 'agendar', ...dados }),
+    editar: (id: string, quando: string, legenda: string, arte?: { imagem: string; preco: string }) =>
+      fazer({ action: 'editar', id, quando, legenda, ...arte }),
     apagar: (id: string) => fazer({ action: 'apagar', id }),
   };
 }

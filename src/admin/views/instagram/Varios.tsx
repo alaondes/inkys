@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { CalendarClock, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import type { Product } from '../../../data/products';
+import { formatPrice, type Product } from '../../../data/products';
 import type { useAgenda } from './agenda';
 import type { Modelo } from './arte';
 import { EscolherModelo } from './EscolherModelo';
@@ -43,7 +43,7 @@ export function AgendarVarios({ agenda, escolhidos, tirar, modelo, mudarModelo }
     try {
       for (const { produto, quando, variante } of fila) {
         setAndamento(`Agendando ${feitos + 1} de ${fila.length}...`);
-        await agenda.agendar({ imagem: await arteEmJpeg(produto, modelo), legenda: legendaDo(produto, variante, modelo), quando, produto: nomeDo(produto) });
+        await agenda.agendar({ imagem: await arteEmJpeg(produto, modelo), legenda: legendaDo(produto, variante, modelo), quando, produto: nomeDo(produto), preco: formatPrice(produto.price), modelo });
         tirar(String(produto.id));
         feitos++;
       }

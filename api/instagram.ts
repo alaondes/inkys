@@ -1,10 +1,10 @@
 // Vercel function: agenda e publica os posts do Instagram.
 //
 // Painel (Authorization: Bearer <token do painel>, quem tem a permissão "products"):
-//   GET  /api/instagram                                      -> { conta, posts, usados }
+//   GET  /api/instagram                                      -> { conta, posts, usados, externos }
 //   POST { action: 'chave', chave }                          salva a chave de publicação
-//   POST { action: 'agendar', imagem, legenda, quando, produto }
-//   POST { action: 'editar', id, quando, legenda }           muda um post que ainda não saiu
+//   POST { action: 'agendar', imagem, legenda, quando, produto, preco, modelo }
+//   POST { action: 'editar', id, quando, legenda, imagem?, preco? }  muda um post que ainda não saiu
 //   POST { action: 'apagar', id }
 //
 // Relógio do banco (Supabase, a cada 5 minutos; cabeçalho x-cron-key):
@@ -14,6 +14,7 @@
 
 import { sb, sbConfig, redact } from './_lib/supabase.js';
 import { panelUser } from './_lib/panel.js';
+import { avisar } from './_lib/avisar.js';
 
 const BALDE = 'instagram';
 const IG_DA_LOJA = '17841410929487059'; // @inkyspersonalizados (número público da conta)
@@ -92,6 +93,25 @@ async function apagarImagem(nome: string) {
   await fetch(`${cfg.url}/storage/v1/object/${BALDE}/${nome}`, { method: 'DELETE', headers: cabecalhos(cfg.key) }).catch(() => {});
 }
 
+const MODELOS = ['classico', 'natal', 'novidade', 'oferta'];
+
+/** Posts que já estão no Instagram mas não saíram pelo painel (ex.: Meta Business Suite). */
+async function postsDeFora(conta: Conta, jaDoPainel: Set<string>) {
+  try {
+    const url = `${conta.servidor}/${conta.igId}/media?${new URLSearchParams({
+      fields: 'id,caption,timestamp,media_type,media_url,thumbnail_url', limit: '50', access_token: conta.chave,
+    })}`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const j: any = await r.json();
+    if (!r.ok || j?.error) return [];
+    return (j.data || []).filter((m: any) => !jaDoPainel.has(m.id)).map((m: any) => ({
+      id: m.id, quando: m.timestamp, image_url: m.thumbnail_url || m.media_url || '', legenda: String(m.caption || '').slice(0, 400),
+    }));
+  } catch {
+    return [];
+  }
+}
+
 const atualizar = (filtro: string, mudanca: any) =>
   sb(`instagram_posts?${filtro}`, { method: 'PATCH', prefer: 'return=representation', body: mudanca });
 
@@ -139,7 +159,9 @@ async function publicarPendentes() {
       await atualizar(`id=eq.${post.id}`, { status: 'publicado', media_id: mediaId, erro: null });
       publicados++;
     } catch (e) {
-      await atualizar(`id=eq.${post.id}`, { status: 'erro', erro: semChave(e).slice(0, 300) });
+      const motivo = semChave(e).slice(0, 300);
+      await atualizar(`id=eq.${post.id}`, { status: 'erro', erro: motivo });
+      await avisar('⚠️ Post do Instagram não saiu', `${post.produto || 'Um post'}: ${motivo}`, '/admin/instagram');
     }
   }
   return { publicados };
@@ -163,11 +185,16 @@ export default async function handler(req: any, res: any) {
 
     if (req.method === 'GET') {
       const conta: Conta | null = await segredo('conta');
-      const posts = await sb('instagram_posts?select=id,produto,image_url,legenda,quando,status,erro&order=quando.desc&limit=60');
+      const posts = await sb('instagram_posts?select=id,produto,image_url,legenda,quando,status,erro,preco,modelo,media_id&order=quando.desc&limit=60');
       // nomes de tudo que já foi publicado, para marcar "Já postado" na lista de produtos
       const publicados = await sb('instagram_posts?select=produto&status=eq.publicado&limit=1000');
       const usados = [...new Set((publicados || []).map((p: any) => p.produto))];
-      return res.status(200).json({ conta: conta ? { usuario: conta.usuario } : null, posts: posts || [], usados });
+      const externos = conta ? await postsDeFora(conta, new Set((posts || []).map((p: any) => p.media_id).filter(Boolean))) : [];
+      return res.status(200).json({
+        conta: conta ? { usuario: conta.usuario } : null,
+        posts: (posts || []).map(({ media_id, ...resto }: any) => resto),
+        usados, externos,
+      });
     }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Use GET ou POST' });
 
@@ -199,7 +226,11 @@ export default async function handler(req: any, res: any) {
       const url = await enviarImagem(bytes, nome);
       await sb('instagram_posts', {
         method: 'POST', prefer: 'return=minimal',
-        body: [{ produto: String(body.produto || '').slice(0, 200), legenda, quando: quando.toISOString(), image_url: url, image_path: nome }],
+        body: [{
+          produto: String(body.produto || '').slice(0, 200), legenda, quando: quando.toISOString(), image_url: url, image_path: nome,
+          preco: String(body.preco || '').slice(0, 20),
+          modelo: MODELOS.includes(body.modelo) ? body.modelo : 'classico',
+        }],
       });
       return res.status(200).json({ ok: true });
     }
@@ -212,9 +243,25 @@ export default async function handler(req: any, res: any) {
       if (Number.isNaN(quando.getTime()) || quando.getTime() < Date.now() - 60_000)
         return res.status(400).json({ error: 'Escolha um dia e hora no futuro.' });
       if (!legenda || legenda.length > 2200) return res.status(400).json({ error: 'A legenda precisa ter de 1 a 2200 letras.' });
+      const mudanca: any = { quando: quando.toISOString(), legenda, status: 'agendado', erro: null };
+      let antigaImagem = '';
+      if (body.imagem) {
+        // arte refeita (ex.: preço novo): guarda a nova e depois apaga a velha
+        const bytes = Buffer.from(String(body.imagem).replace(/^data:image\/jpeg;base64,/, ''), 'base64');
+        if (bytes.length < 1000 || bytes.length > MAX_IMAGEM || bytes[0] !== 0xff || bytes[1] !== 0xd8)
+          return res.status(400).json({ error: 'Imagem inválida.' });
+        const atual = await sb(`instagram_posts?id=eq.${id}&status=in.(agendado,erro)&select=image_path`);
+        if (!atual?.length) return res.status(409).json({ error: 'Esse post já saiu ou está saindo agora.' });
+        antigaImagem = atual[0].image_path;
+        const nome = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+        mudanca.image_url = await enviarImagem(bytes, nome);
+        mudanca.image_path = nome;
+        mudanca.preco = String(body.preco || '').slice(0, 20);
+      }
       // só mexe no que ainda não saiu; um post que deu erro volta para a fila
-      const mudados = await atualizar(`id=eq.${id}&status=in.(agendado,erro)`, { quando: quando.toISOString(), legenda, status: 'agendado', erro: null });
+      const mudados = await atualizar(`id=eq.${id}&status=in.(agendado,erro)`, mudanca);
       if (!mudados?.length) return res.status(409).json({ error: 'Esse post já saiu ou está saindo agora.' });
+      if (antigaImagem) await apagarImagem(antigaImagem);
       return res.status(200).json({ ok: true });
     }
 

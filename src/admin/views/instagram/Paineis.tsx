@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { CheckCircle2, Pencil, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { PostAgendado, useAgenda } from './agenda';
+import { useProducts } from '../../../context/ProductContext';
+import { formatPrice } from '../../../data/products';
+import { arteEmJpeg } from './fotos';
+import { nomeDo } from './legendas';
+import type { Modelo } from './arte';
 
 type Agenda = ReturnType<typeof useAgenda>;
 
@@ -112,7 +117,33 @@ function Edicao({ post, agenda, fechar }: { post: PostAgendado; agenda: Agenda; 
 
 export function ListaDePosts({ agenda }: { agenda: Agenda }) {
   const [editando, setEditando] = useState('');
+  const [refazendo, setRefazendo] = useState('');
+  const { products } = useProducts();
   if (!agenda.conta) return null;
+
+  // preço atual do produto, quando a arte do post mostra outro valor
+  const precoNovo = (p: PostAgendado) => {
+    if (!p.preco || (p.status !== 'agendado' && p.status !== 'erro')) return null;
+    const iguais = (products || []).filter(x => nomeDo(x).slice(0, 200) === p.produto);
+    if (!iguais.length || iguais.some(x => formatPrice(x.price) === p.preco)) return null;
+    return iguais[0];
+  };
+
+  const refazer = async (p: PostAgendado) => {
+    const produto = precoNovo(p);
+    if (!produto) return;
+    const novo = formatPrice(produto.price);
+    setRefazendo(p.id);
+    try {
+      const legenda = p.legenda.split(p.preco!).join(novo);
+      await agenda.editar(p.id, p.quando, legenda, { imagem: await arteEmJpeg(produto, (p.modelo || 'classico') as Modelo), preco: novo });
+      toast.success('Arte refeita com o preço novo!');
+    } catch (e: any) {
+      toast.error(/^https?:/.test(e.message) ? 'Uma foto não carregou. Tente de novo.' : e.message);
+    } finally {
+      setRefazendo('');
+    }
+  };
 
   // primeiro o que ainda vai sair (o mais próximo no topo), depois o que já saiu
   const espera = (p: PostAgendado) => p.status !== 'publicado';
@@ -136,6 +167,14 @@ export function ListaDePosts({ agenda }: { agenda: Agenda }) {
             <p className="text-xs font-bold text-slate-800 truncate">{p.produto || p.legenda}</p>
             <p className="text-xs text-slate-500">{new Date(p.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>
             {p.erro && <p className="text-xs text-red-600">{p.erro}</p>}
+            {precoNovo(p) && (
+              <p className="text-xs text-orange-700 font-bold">
+                O preço mudou: a arte mostra {p.preco} e agora é {formatPrice(precoNovo(p)!.price)}.{' '}
+                <button type="button" onClick={() => refazer(p)} disabled={refazendo === p.id} className="underline">
+                  {refazendo === p.id ? 'Refazendo...' : 'Refazer a arte'}
+                </button>
+              </p>
+            )}
           </div>
           <span className={`text-[11px] font-black px-2 py-1 rounded-lg ${SITUACAO[p.status][1]}`}>{SITUACAO[p.status][0]}</span>
           {(p.status === 'agendado' || p.status === 'erro') && (

@@ -15,6 +15,11 @@ export function Calendario({ agenda }: { agenda: ReturnType<typeof useAgenda> })
     ...Array<null>(mes.getDay()).fill(null),
     ...Array.from({ length: diasNoMes }, (_, i) => new Date(mes.getFullYear(), mes.getMonth(), i + 1)),
   ];
+  // posts do painel + os que já estão no Instagram (feitos por fora), todos no mesmo formato
+  const itens = [
+    ...agenda.posts.map(p => ({ id: p.id, quando: p.quando, image_url: p.image_url, produto: p.produto, status: p.status })),
+    ...agenda.externos.map(x => ({ id: x.id, quando: x.quando, image_url: x.image_url, produto: x.legenda.split(String.fromCharCode(10))[0], status: 'publicado' as const })),
+  ];
   const andar = (n: number) => setMes(new Date(mes.getFullYear(), mes.getMonth() + n, 1));
   const seta = 'p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50';
 
@@ -33,7 +38,7 @@ export function Calendario({ agenda }: { agenda: ReturnType<typeof useAgenda> })
         {SEMANA.map(d => <span key={d} className="text-[10px] font-black text-slate-400 text-center">{d}</span>)}
         {casas.map((dia, i) => {
           if (!dia) return <span key={`v${i}`} />;
-          const doDia = agenda.posts
+          const doDia = itens
             .filter(p => new Date(p.quando).toDateString() === dia.toDateString())
             .sort((a, b) => a.quando.localeCompare(b.quando));
           const eHoje = dia.toDateString() === hoje.toDateString();
