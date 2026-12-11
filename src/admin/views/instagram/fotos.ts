@@ -23,7 +23,7 @@ export const carregarArte = (fotos: string[]) =>
   Promise.all([carregarImagem('/logo-inkys.png'), ...fotos.map(carregarImagem)]);
 
 /** Arte vertical do Story. */
-export async function storyEmJpeg(p: Product, modelo: Modelo, urls = fotosDo(p).slice(0, 3)) {
+export async function storyEmJpeg(p: Product, modelo: Modelo, urls = fotosDo(p).slice(0, 1)) {
   const [logo, ...fotos] = await carregarArte(urls);
   const tela = document.createElement('canvas');
   tela.width = LARGURA;
@@ -46,7 +46,7 @@ export async function slidesEmJpeg(p: Product, modelo: Modelo) {
 
 /** Monta a arte sem mostrar na tela (usado ao agendar vários) e devolve o JPEG. */
 export async function arteEmJpeg(p: Product, modelo: Modelo) {
-  const [logo, ...fotos] = await carregarArte(fotosDo(p).slice(0, 3));
+  const [logo, ...fotos] = await carregarArte(fotosDo(p).slice(0, 1));
   const tela = document.createElement('canvas');
   tela.width = LARGURA;
   tela.height = ALTURA;

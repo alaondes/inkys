@@ -73,7 +73,7 @@ export function InstagramPosts() {
     const n = agenda.posts.length;
     setProdutoId(id);
     setFormato('post');
-    setEscolhidas(fotosDo(p).slice(0, 3));
+    setEscolhidas(fotosDo(p).slice(0, 1));
     setVariante(n);
     setLegenda(legendaDo(p, n, modelo));
   };
@@ -300,7 +300,7 @@ export function InstagramPosts() {
                   {formato === 'story' && <p className="text-xs text-slate-500">O Story fica no ar por 24 horas e não tem legenda.</p>}
                 </div>
               )}
-              <p className="text-xs text-slate-500">Toque numa foto para tirar ou colocar (até 3). A de número 1 é a grande.</p>
+              <p className="text-xs text-slate-500">Cada post usa 1 caneca. Para juntar mais, toque em outras fotos (até 3). A de número 1 é a grande.</p>
               <div className="flex flex-wrap gap-2">
                 {fotosDo(produto).map(url => {
                   const ordem = escolhidas.indexOf(url) + 1;
