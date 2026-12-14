@@ -99,7 +99,7 @@ export default async function handler(req: any, res: any) {
     const settings = comEnderecoDoMolde(sem(await loadSettings(), CONFIG_PRIVADA));
 
     // Cache curto e sem "tolerância" de resposta velha: o que se edita no painel aparece em ~10 segundos.
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10');
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30');
     res.status(200).json({ products, settings, source: 'supabase', generatedAt: new Date().toISOString() });
   } catch (err: any) {
     console.error('catalog error', redact(err));

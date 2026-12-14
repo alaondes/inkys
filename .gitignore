@@ -8,3 +8,5 @@ coverage/
 !.env.example
 
 chaves-vapid.txt
+
+.wrangler/
