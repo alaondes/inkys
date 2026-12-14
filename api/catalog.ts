@@ -67,7 +67,10 @@ async function enviarPaginaDoProduto(req: any, res: any, parte: string) {
   if (produto.hidden) return volta();
 
   if (!indexMemo || Date.now() - indexMemo.at > 300_000) {
-    const r = await fetch(`${SITE}/index.html`);
+    // Busca o modelo da página no próprio site que está respondendo (só em endereços da Inkys).
+    const host = String(req.headers?.host || '');
+    const proprio = /^([a-z0-9-]+\.)*(inkys\.pages\.dev|inkys\.com\.br)$/i.test(host) ? `https://${host}` : SITE;
+    const r = await fetch(`${proprio}/index.html`);
     if (!r.ok) return volta();
     indexMemo = { html: await r.text(), at: Date.now() };
   }
