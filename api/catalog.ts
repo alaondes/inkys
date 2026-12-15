@@ -4,7 +4,7 @@
 // por alguns segundos, então milhares de visitas viram poucas consultas ao Supabase.
 
 import { sb, sbConfig, redact, revive } from './_lib/supabase.js';
-import { SITE, idDaUrl, mapaDoSite, paginaDoProduto } from './_lib/seo.js';
+import { SITE, idDaUrl, mapaDoSite, feedDoGoogle, paginaDoProduto } from './_lib/seo.js';
 
 // As configurações são grandes e mudam pouco: ficam na memória da função por 2 minutos.
 let settingsMemo: { value: any; at: number } | null = null;
@@ -84,6 +84,13 @@ export default async function handler(req: any, res: any) {
     if (!sbConfig()) throw new Error('Supabase não configurado');
     if (req.query?.template) return await enviarMolde(res, String(req.query.template));
     if (req.query?.pagina) return await enviarPaginaDoProduto(req, res, String(req.query.pagina));
+    if (req.query?.feed) {
+      const todos: { id: string; data: any }[] = (await sb('products?select=id,data')) || [];
+      const lista = todos.map(r => ({ ...sem(revive(r.data), PRODUTO_PRIVADO), id: r.id })).sort((a: any, b: any) => String(a.id).localeCompare(String(b.id)));
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600');
+      return res.status(200).send(feedDoGoogle(lista));
+    }
     if (req.query?.sitemap) {
       const todos: { id: string; data: any }[] = (await sb('products?select=id,data')) || [];
       const lista = todos.map(r => ({ ...revive(r.data), id: r.id })).sort((a: any, b: any) => String(a.id).localeCompare(String(b.id)));

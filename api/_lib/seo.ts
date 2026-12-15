@@ -63,6 +63,39 @@ export function paginaDoProduto(indexHtml: string, p: any): string {
     .replace('<div id="root">', () => corpo);
 }
 
+/** Lista de produtos no formato do Google Merchant Center (aparecer de graça no Google Shopping). */
+export function feedDoGoogle(produtos: any[]): string {
+  const itens: string[] = [];
+  for (const p of produtos) {
+    if (p?.hidden || !p?.name) continue;
+    const preco = Number(p.price) || 0;
+    const imagens: string[] = [p.image, ...(Array.isArray(p.gallery) ? p.gallery : [])].filter((u: any) => /^https?:\/\//.test(String(u || '')));
+    if (!(preco > 0) || !imagens.length) continue; // o Google recusa produto sem preço ou sem foto
+    const nome = String(p.name).replace(/\s+/g, ' ').trim().slice(0, 150);
+    const descricao = String(p.description || '').replace(/\s+/g, ' ').trim().slice(0, 4900) || `${nome}. Presente personalizado Inkys. Entrega para todo o Brasil.`;
+    const esgotado = typeof p.stock === 'number' && p.stock <= 0;
+    const ehCaneca = /caneca|x[íi]cara/i.test(nome);
+    itens.push([
+      '    <item>',
+      `      <g:id>${esc(p.sku || p.id)}</g:id>`,
+      `      <g:title>${esc(nome)}</g:title>`,
+      `      <g:description>${esc(descricao)}</g:description>`,
+      `      <g:link>${esc(urlDoProduto(p))}</g:link>`,
+      `      <g:image_link>${esc(imagens[0])}</g:image_link>`,
+      ...imagens.slice(1, 6).map(u => `      <g:additional_image_link>${esc(u)}</g:additional_image_link>`),
+      `      <g:availability>${esgotado ? 'out_of_stock' : 'in_stock'}</g:availability>`,
+      `      <g:price>${preco.toFixed(2)} BRL</g:price>`,
+      '      <g:condition>new</g:condition>',
+      '      <g:brand>Inkys</g:brand>',
+      '      <g:identifier_exists>no</g:identifier_exists>',
+      ehCaneca ? '      <g:google_product_category>Home &amp; Garden &gt; Kitchen &amp; Dining &gt; Tableware &gt; Drinkware &gt; Mugs</g:google_product_category>' : '',
+      p.category ? `      <g:product_type>${esc(p.category)}</g:product_type>` : '',
+      '    </item>',
+    ].filter(Boolean).join('\n'));
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n  <channel>\n    <title>Inkys</title>\n    <link>${SITE}/</link>\n    <description>Canecas e presentes personalizados</description>\n${itens.join('\n')}\n  </channel>\n</rss>\n`;
+}
+
 export function mapaDoSite(produtos: any[]): string {
   const linhas = [`  <url><loc>${SITE}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>`];
   for (const p of produtos) {
