@@ -146,6 +146,7 @@ export function Orders({ initialMode }: OrdersProps) {
   const [pixBusy, setPixBusy] = useState(false);
   const [comEntrada, setComEntrada] = useState(false);
   const [entradaInput, setEntradaInput] = useState('');
+  const [cpfInput, setCpfInput] = useState('');
 
   // Gera (ou mostra de novo) o PIX do Asaas deste pedido; o pagamento cai sozinho pelo webhook.
   // parte: 'total' (tudo de uma vez), 'entrada' ou 'restante' (depois de a entrada estar paga).
@@ -159,7 +160,7 @@ export function Orders({ initialMode }: OrdersProps) {
       const r = await fetch('/api/orders/cobrar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ orderId: selectedOrder.id, parte, valor: valorEntrada }),
+        body: JSON.stringify({ orderId: selectedOrder.id, parte, valor: valorEntrada, cpf: cpfInput }),
       });
       const j: any = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.error || 'Não foi possível gerar o PIX.');
@@ -208,6 +209,7 @@ export function Orders({ initialMode }: OrdersProps) {
       const fAtual = Number(selectedOrder.shippingCost ?? siF.shippingCost ?? siF.cost ?? 0) || 0;
       setFreteInput(fAtual ? String(fAtual).replace('.', ',') : '');
       setPixInfo(null);
+      setCpfInput('');
       const dp = Number(selectedOrder.downPayment) || 0;
       const tot = Number(selectedOrder.total) || 0;
       setComEntrada(dp > 0 && dp < tot);
@@ -1149,6 +1151,15 @@ export function Orders({ initialMode }: OrdersProps) {
                         }
                         return (
                           <>
+                            {!(so.doc || so.shippingInfo?.cpf) && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs text-gray-600">CPF/CNPJ do cliente</span>
+                                <input type="text" inputMode="numeric" value={cpfInput} maxLength={18}
+                                  onChange={e => setCpfInput(e.target.value.replace(/[^0-9.\-\/]/g, ''))}
+                                  className="w-44 border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white" placeholder="000.000.000-00" />
+                                <span className="text-[11px] text-gray-500">O Asaas exige para cobrar.</span>
+                              </div>
+                            )}
                             <div className="flex gap-2">
                               <button type="button" onClick={() => setComEntrada(false)}
                                 className={`px-3 py-1.5 rounded-md text-xs font-bold border ${!comEntrada ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-gray-600 border-gray-300'}`}>Cobrar tudo de uma vez</button>

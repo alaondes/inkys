@@ -89,7 +89,8 @@ export default async function handler(req: any, res: any) {
     }
 
     const si = order.shippingInfo || {};
-    const cpf = String(order.doc || si.cpf || '').replace(/\D/g, '');
+    const cpf = String(order.doc || si.cpf || body.cpf || '').replace(/\D/g, '');
+    if (cpf.length !== 11 && cpf.length !== 14) return res.status(400).json({ error: 'Informe o CPF (11 números) ou CNPJ (14 números) do cliente.' });
     const nome = String(order.customer || '').trim();
     if (!nome) return res.status(400).json({ error: 'O pedido está sem nome do cliente.' });
     const email = String(order.email || si.email || '').trim();
@@ -119,6 +120,7 @@ export default async function handler(req: any, res: any) {
 
     const pix = await pixDe(pago.id);
     const patch: any = { [campo]: pago.id, paymentMethod: order.paymentMethod || 'PIX', updatedAt: new Date().toISOString() };
+    if (!order.doc && !si.cpf) patch.doc = cpf; // guarda para as próximas cobranças e para o recibo
     if (parte === 'total') patch.asaasInvoiceUrl = pago.invoiceUrl || '';
     if (parte === 'entrada') patch.downPayment = valor;
     await mergeRow('orders', orderId, patch);
