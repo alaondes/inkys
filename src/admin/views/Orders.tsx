@@ -1151,7 +1151,7 @@ export function Orders({ initialMode }: OrdersProps) {
                         }
                         return (
                           <>
-                            {!(so.doc || so.shippingInfo?.cpf) && (
+                            {![so.doc, so.shippingInfo?.cpf].some((v: any) => [11, 14].includes(String(v || '').replace(/\D/g, '').length)) && (
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-xs text-gray-600">CPF/CNPJ do cliente</span>
                                 <input type="text" inputMode="numeric" value={cpfInput} maxLength={18}
