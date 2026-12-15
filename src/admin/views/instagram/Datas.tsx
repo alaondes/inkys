@@ -36,7 +36,7 @@ const DIA = 24 * 60 * 60 * 1000;
 type Props = {
   agenda: ReturnType<typeof useAgenda>;
   produtos: Product[];
-  disponivel: (p: Product, data: Date) => boolean;
+  disponivel: (p: Product, data: Date, modelo: Modelo) => boolean;
   sugerir: (ids: string[], modelo: Modelo, inicio: string) => void;
 };
 
@@ -65,10 +65,9 @@ export function Datas({ agenda, produtos, disponivel, sugerir }: Props) {
         escolhidos.push(p);
       }
     }
-    // termina no dia anterior à data; se não der tempo, começa logo depois do último post agendado
-    const ultimo = Math.max(hoje.getTime(), ...agenda.posts.filter(p => p.status === 'agendado').map(p => new Date(p.quando).setHours(0, 0, 0, 0)));
+    // termina no dia anterior à data; se não der tempo, começa amanhã (mesmo que já haja posts na fila: pode ter 2 no dia)
     const ideal = d.data.getTime() - escolhidos.length * DIA;
-    sugerir(escolhidos.map(p => String(p.id)), d.modelo, paraCampo(new Date(Math.max(ideal, ultimo + DIA))));
+    sugerir(escolhidos.map(p => String(p.id)), d.modelo, paraCampo(new Date(Math.max(ideal, hoje.getTime() + DIA))));
   };
 
   return (
@@ -76,7 +75,7 @@ export function Datas({ agenda, produtos, disponivel, sugerir }: Props) {
       <span className="flex items-center gap-2 text-[10px] uppercase tracking-wider font-black text-slate-500"><CalendarHeart size={14} /> Próximas datas que vendem</span>
       {proximas.map(d => {
         const dias = Math.round((d.data.getTime() - hoje.getTime()) / DIA);
-        const candidatos = produtos.filter(p => disponivel(p, d.data) && d.combina(nomeDo(p)));
+        const candidatos = produtos.filter(p => disponivel(p, d.data, d.modelo) && d.combina(nomeDo(p)));
         return (
           <div key={d.chave} className="flex flex-wrap items-center gap-3 border border-slate-100 rounded-2xl p-3">
             <div className="min-w-0 flex-1">

@@ -168,7 +168,8 @@ async function resumoDiario() {
   const aProduzir = pedidos.filter(p => p.s === 'Pago' && !['Pronto', 'Entregue'].includes(String(p.e || ''))).length;
   const atrasados = pedidos.filter(p => p.s === 'Pago' && !['Pronto', 'Entregue'].includes(String(p.e || '')) && /^\d{4}-\d{2}-\d{2}/.test(String(p.p || '')) && String(p.p).slice(0, 10) < hojeTexto).length;
 
-  const agendados: any[] = (await sb('instagram_posts?select=id,status&status=in.(agendado,erro)&limit=200')) || [];
+  const agendados: any[] = (await sb('instagram_posts?select=id,status,quando&status=in.(agendado,erro)&limit=200')) || [];
+  const proximos3Dias = agendados.filter(p => p.status === 'agendado' && quando(p.quando) <= agora + 3 * DIA).length;
   const comErro = agendados.filter(p => p.status === 'erro').length;
   const proximos = agendados.length - comErro;
 
@@ -179,6 +180,10 @@ async function resumoDiario() {
     `${proximos} post(s) agendado(s) no Instagram${comErro ? `, ${comErro} com erro` : ''}`,
   ].filter(Boolean);
   await avisar('📋 Resumo da Inkys', partes.join(' · '), '/admin');
+
+  if (proximos3Dias === 0) {
+    await avisar('📅 Fila do Instagram vazia', 'Não há post agendado para os próximos 3 dias. Toque para montar a próxima semana.', '/admin/instagram');
+  }
 
   // Pedidos pagos parados na mesma etapa há mais de 3 dias
   const parados = pedidos.filter(p => p.s === 'Pago' && !['Pronto', 'Entregue'].includes(String(p.e || '')) && quando(p.u) < agora - 3 * DIA);
