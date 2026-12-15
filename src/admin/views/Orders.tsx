@@ -140,9 +140,43 @@ export function Orders({ initialMode }: OrdersProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [isSyncingAccounting, setIsSyncingAccounting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [freteInput, setFreteInput] = useState('');
+  const [freteBusy, setFreteBusy] = useState(false);
+
+  // Cobrar ou não o frete de um pedido que ainda não foi pago (o servidor refaz o total e a cobrança do Asaas).
+  const aplicarFrete = async (modo: 'gratis' | 'pago') => {
+    if (!selectedOrder) return;
+    const valor = modo === 'gratis' ? 0 : Number(String(freteInput).replace(',', '.'));
+    if (modo === 'pago' && (!Number.isFinite(valor) || valor <= 0)) { toast.error('Digite o valor do frete.'); return; }
+    if (modo === 'gratis' && !window.confirm('Não cobrar o frete deste pedido?')) return;
+    setFreteBusy(true);
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const r = await fetch('/api/orders/frete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ orderId: selectedOrder.id, modo, valor }),
+      });
+      const j: any = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j?.error || 'Não foi possível mudar o frete.');
+      setSelectedOrder(prev => prev ? ({
+        ...prev, total: j.total, shippingMode: j.modo, shippingCost: j.frete,
+        shippingInfo: { ...(prev.shippingInfo || {}), mode: j.modo, cost: j.frete, shippingCost: j.frete },
+      }) as any : prev);
+      setFreteInput(j.frete ? String(j.frete).replace('.', ',') : '');
+      toast.success(modo === 'gratis' ? 'Frete não será cobrado.' : 'Frete atualizado.');
+    } catch (e: any) {
+      toast.error(e?.message || 'Não foi possível mudar o frete.');
+    } finally {
+      setFreteBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (selectedOrder) {
+      const siF: any = selectedOrder.shippingInfo || {};
+      const fAtual = Number(selectedOrder.shippingCost ?? siF.shippingCost ?? siF.cost ?? 0) || 0;
+      setFreteInput(fAtual ? String(fAtual).replace('.', ',') : '');
       setLocalStatus(selectedOrder.status);
       setLocalStage(selectedOrder.productionStage);
       setLocalTracking(selectedOrder.trackingCode || '');
@@ -1017,9 +1051,41 @@ export function Orders({ initialMode }: OrdersProps) {
                   {(selectedOrder.discount || 0) > 0 && (
                     <div className="flex justify-between text-emerald-700"><span>Desconto</span><span>- {formatPrice(selectedOrder.discount || 0)}</span></div>
                   )}
-                  {(selectedOrder.shippingMode || selectedOrder.shippingInfo?.mode) && (selectedOrder.shippingMode || selectedOrder.shippingInfo?.mode) !== 'retirada' && (
-                    <div className="flex justify-between"><span>Frete</span><span>{(selectedOrder.shippingMode || selectedOrder.shippingInfo?.mode) === 'gratis' ? 'Grátis' : formatPrice(Number(selectedOrder.shippingCost ?? selectedOrder.shippingInfo?.shippingCost ?? selectedOrder.shippingInfo?.cost ?? 0))}</span></div>
-                  )}
+                  {(() => {
+                    const si: any = selectedOrder.shippingInfo;
+                    const modoAtual = selectedOrder.shippingMode || si?.mode || '';
+                    if (!si || modoAtual === 'retirada') return null;
+                    const freteAtual = Number(selectedOrder.shippingCost ?? si?.shippingCost ?? si?.cost ?? 0) || 0;
+                    const editavel = selectedOrder.status === 'Pendente' || selectedOrder.status === 'Orçamento';
+                    return (
+                      <div>
+                        <div className="flex justify-between"><span>Frete</span><span>{modoAtual === 'gratis' || freteAtual === 0 ? 'Grátis' : formatPrice(freteAtual)}</span></div>
+                        {editavel ? (
+                          <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
+                            <p className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Frete deste pedido</p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs text-gray-600">R$</span>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={freteInput}
+                                onChange={e => setFreteInput(e.target.value.replace(/[^0-9,.]/g, ''))}
+                                className="w-24 border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white"
+                                placeholder="0,00"
+                              />
+                              <button type="button" disabled={freteBusy} onClick={() => aplicarFrete('pago')}
+                                className="px-3 py-1.5 rounded-md bg-gray-900 text-white text-xs font-bold disabled:opacity-50">Cobrar este valor</button>
+                              <button type="button" disabled={freteBusy || (modoAtual === 'gratis' || freteAtual === 0)} onClick={() => aplicarFrete('gratis')}
+                                className="px-3 py-1.5 rounded-md border border-emerald-600 text-emerald-700 text-xs font-bold disabled:opacity-40">Não cobrar frete</button>
+                            </div>
+                            <p className="text-[11px] text-gray-500">O total do pedido é refeito sozinho. Se o cliente já tem um PIX gerado, o valor dele também é atualizado.</p>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-gray-400 mt-1">Pedido já pago: o frete não pode mais ser mudado aqui. Para devolver, faça o estorno no Asaas.</p>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="flex justify-between items-center pt-2 font-bold text-lg">
                   <span className="text-gray-900">Total</span>
