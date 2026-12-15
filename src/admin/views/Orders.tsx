@@ -142,6 +142,29 @@ export function Orders({ initialMode }: OrdersProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [freteInput, setFreteInput] = useState('');
   const [freteBusy, setFreteBusy] = useState(false);
+  const [pixInfo, setPixInfo] = useState<{ pixCode: string; pixQrCodeUrl: string; invoiceUrl: string; valor: number } | null>(null);
+  const [pixBusy, setPixBusy] = useState(false);
+
+  // Gera (ou mostra de novo) o PIX do Asaas deste pedido; o pagamento cai sozinho pelo webhook.
+  const gerarPix = async () => {
+    if (!selectedOrder) return;
+    setPixBusy(true);
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const r = await fetch('/api/orders/cobrar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ orderId: selectedOrder.id }),
+      });
+      const j: any = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j?.error || 'Não foi possível gerar o PIX.');
+      setPixInfo({ pixCode: j.pixCode || '', pixQrCodeUrl: j.pixQrCodeUrl || '', invoiceUrl: j.invoiceUrl || '', valor: Number(j.valor) || 0 });
+    } catch (e: any) {
+      toast.error(e?.message || 'Não foi possível gerar o PIX.');
+    } finally {
+      setPixBusy(false);
+    }
+  };
 
   // Cobrar ou não o frete de um pedido que ainda não foi pago (o servidor refaz o total e a cobrança do Asaas).
   const aplicarFrete = async (modo: 'gratis' | 'pago') => {
@@ -164,6 +187,7 @@ export function Orders({ initialMode }: OrdersProps) {
         shippingInfo: { ...(prev.shippingInfo || {}), mode: j.modo, cost: j.frete, shippingCost: j.frete },
       }) as any : prev);
       setFreteInput(j.frete ? String(j.frete).replace('.', ',') : '');
+      setPixInfo(null); // o valor mudou: o PIX mostrado antes não vale mais
       toast.success(modo === 'gratis' ? 'Frete não será cobrado.' : 'Frete atualizado.');
     } catch (e: any) {
       toast.error(e?.message || 'Não foi possível mudar o frete.');
@@ -177,6 +201,7 @@ export function Orders({ initialMode }: OrdersProps) {
       const siF: any = selectedOrder.shippingInfo || {};
       const fAtual = Number(selectedOrder.shippingCost ?? siF.shippingCost ?? siF.cost ?? 0) || 0;
       setFreteInput(fAtual ? String(fAtual).replace('.', ',') : '');
+      setPixInfo(null);
       setLocalStatus(selectedOrder.status);
       setLocalStage(selectedOrder.productionStage);
       setLocalTracking(selectedOrder.trackingCode || '');
@@ -1091,6 +1116,35 @@ export function Orders({ initialMode }: OrdersProps) {
                   <span className="text-gray-900">Total</span>
                   <span className="text-[var(--color-primary)]">{formatPrice(selectedOrder.total)}</span>
                 </div>
+                {(selectedOrder.status === 'Pendente' || selectedOrder.status === 'Orçamento') && (
+                  <div className="mt-3 p-3 bg-sky-50 border border-sky-200 rounded-lg space-y-2">
+                    <p className="text-[11px] font-bold text-sky-800 uppercase tracking-wider">Cobrar por PIX (Asaas)</p>
+                    {!pixInfo ? (
+                      <>
+                        <button type="button" disabled={pixBusy} onClick={gerarPix}
+                          className="px-3 py-1.5 rounded-md bg-sky-700 text-white text-xs font-bold disabled:opacity-50">
+                          {pixBusy ? 'Gerando...' : (selectedOrder as any).asaasPaymentId ? 'Ver PIX deste pedido' : 'Gerar PIX deste pedido'}
+                        </button>
+                        <p className="text-[11px] text-gray-500">Quando o cliente pagar, o pedido vira "Pago" sozinho, com recibo e contabilidade.</p>
+                      </>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-xs text-gray-700">Valor: <strong>{formatPrice(pixInfo.valor)}</strong></p>
+                        {pixInfo.pixQrCodeUrl && <img src={pixInfo.pixQrCodeUrl} alt="QR Code PIX" className="w-40 h-40 bg-white border rounded" />}
+                        <div className="flex flex-wrap gap-2">
+                          {pixInfo.pixCode && (
+                            <button type="button" onClick={() => { navigator.clipboard?.writeText(pixInfo.pixCode); toast.success('PIX copia e cola copiado!'); }}
+                              className="px-3 py-1.5 rounded-md bg-gray-900 text-white text-xs font-bold">Copiar PIX copia e cola</button>
+                          )}
+                          {pixInfo.invoiceUrl && (
+                            <button type="button" onClick={() => { navigator.clipboard?.writeText(pixInfo.invoiceUrl); toast.success('Link de pagamento copiado!'); }}
+                              className="px-3 py-1.5 rounded-md border border-gray-400 text-gray-700 text-xs font-bold">Copiar link de pagamento</button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {(selectedOrder.paymentMethod || selectedOrder.paidAt) && (
                   <p className="text-xs text-gray-500 pt-1">
                     {selectedOrder.paymentMethod ? 'Forma de pagamento: ' + selectedOrder.paymentMethod : ''}

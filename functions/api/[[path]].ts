@@ -5,6 +5,7 @@ import store from '../../api/store';
 import instagram from '../../api/instagram';
 import automacao from '../../api/automacao';
 import orderFrete from '../../api/orders/frete';
+import orderCobrar from '../../api/orders/cobrar';
 import adminUsers from '../../api/admin/users';
 import createPayment from '../../api/asaas/create-payment';
 import asaasWebhook from '../../api/asaas/webhook';
@@ -19,6 +20,7 @@ const ROTAS: Record<string, any> = {
   'instagram': instagram,
   'automacao': automacao,
   'orders/frete': orderFrete,
+  'orders/cobrar': orderCobrar,
   'admin/users': adminUsers,
   'asaas/create-payment': createPayment,
   'asaas/webhook': asaasWebhook,
