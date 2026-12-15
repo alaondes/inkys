@@ -1179,6 +1179,18 @@ export function Orders({ initialMode }: OrdersProps) {
                         <p className="text-xs text-gray-700">{pixInfo.parte === 'entrada' ? 'PIX da ENTRADA' : pixInfo.parte === 'restante' ? 'PIX do RESTANTE' : 'PIX do pedido'}: <strong>{formatPrice(pixInfo.valor)}</strong></p>
                         {pixInfo.pixQrCodeUrl && <img src={pixInfo.pixQrCodeUrl} alt="QR Code PIX" className="w-40 h-40 bg-white border rounded" />}
                         <div className="flex flex-wrap gap-2">
+                          <button type="button" onClick={() => {
+                            const so: any = selectedOrder;
+                            let fone = String(so.phone || '').replace(/\D/g, '');
+                            if (fone && fone.length <= 11) fone = '55' + fone;
+                            const nome = String(so.customer || '').trim().split(/\s+/)[0];
+                            const oque = pixInfo.parte === 'entrada' ? 'a entrada' : pixInfo.parte === 'restante' ? 'o restante' : 'o pagamento';
+                            const msg = `Olá${nome ? ', ' + nome : ''}! Segue ${oque} do seu pedido #${so.id} na Inkys: ${formatPrice(pixInfo.valor)}.\n\n` +
+                              (pixInfo.invoiceUrl ? `Pague pelo link: ${pixInfo.invoiceUrl}\n\n` : '') +
+                              (pixInfo.pixCode ? `PIX copia e cola:\n${pixInfo.pixCode}\n\n` : '') +
+                              'Assim que o pagamento cair, avisamos você. Obrigado! 💛';
+                            window.open(`https://wa.me/${fone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+                          }} className="px-3 py-1.5 rounded-md bg-emerald-600 text-white text-xs font-bold">Enviar pelo WhatsApp</button>
                           {pixInfo.pixCode && (
                             <button type="button" onClick={() => { navigator.clipboard?.writeText(pixInfo.pixCode); toast.success('PIX copia e cola copiado!'); }}
                               className="px-3 py-1.5 rounded-md bg-gray-900 text-white text-xs font-bold">Copiar PIX copia e cola</button>
