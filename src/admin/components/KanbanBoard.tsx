@@ -82,14 +82,19 @@ export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
     setUpdatingId(orderId);
 
     try {
+      // A situação acompanha a etapa: entregue = enviado; voltou da entrega = pago.
+      let novoStatus = order.status;
+      if (newStage === 'Entregue' && order.status === 'Pago') novoStatus = 'Enviado';
+      else if (newStage !== 'Entregue' && order.status === 'Enviado') novoStatus = 'Pago';
       await updateDoc(doc(db, 'orders', orderId), {
         productionStage: newStage,
+        ...(novoStatus !== order.status ? { status: novoStatus } : {}),
         updatedAt: new Date().toISOString()
       });
       // Mantém a página pública "Acompanhe seu pedido" em dia (só pedidos da loja têm link).
       if (order.trackToken) {
         setDoc(doc(db, 'order_tracking', String(order.trackToken)), {
-          status: order.status,
+          status: novoStatus,
           stage: newStage,
           trackingCode: order.trackingCode || '',
           updatedAt: new Date().toISOString()

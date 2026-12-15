@@ -1306,7 +1306,12 @@ export function Orders({ initialMode }: OrdersProps) {
                       {(['Pendente', 'Pago', 'Enviado', 'Cancelado', 'Orçamento'] as OrderStatus[]).map(status => (
                         <button
                           key={status}
-                          onClick={() => setLocalStatus(status)}
+                          onClick={() => {
+                            setLocalStatus(status);
+                            // A etapa acompanha a situação: enviado = entregue; voltou para pago = ainda não entregue.
+                            if (status === 'Enviado') setLocalStage('Entregue');
+                            else if (status === 'Pago' && localStage === 'Entregue') setLocalStage('Pronto');
+                          }}
                           className={`w-full text-xs px-2 py-2.5 rounded-lg font-bold border transition-all ${
                             localStatus === status
                               ? `border-${statusConfig[status].color.split('-')[1]}-500 text-${statusConfig[status].color.split('-')[1]}-600 bg-${statusConfig[status].color.split('-')[1]}-50`
@@ -1340,7 +1345,12 @@ export function Orders({ initialMode }: OrdersProps) {
                       {PRODUCTION_STAGES.map(stage => (
                         <button
                           key={stage}
-                          onClick={() => setLocalStage(stage)}
+                          onClick={() => {
+                            setLocalStage(stage);
+                            // A situação acompanha a etapa: entregue = enviado; voltou da entrega = pago.
+                            if (stage === 'Entregue' && localStatus === 'Pago') setLocalStatus('Enviado');
+                            else if (stage !== 'Entregue' && localStatus === 'Enviado') setLocalStatus('Pago');
+                          }}
                           title={PRODUCTION_STAGE_LABELS[stage]}
                           className={`w-full text-xs px-2 py-2.5 rounded-lg font-bold border transition-all leading-tight ${
                             localStage === stage
