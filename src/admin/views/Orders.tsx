@@ -142,23 +142,29 @@ export function Orders({ initialMode }: OrdersProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [freteInput, setFreteInput] = useState('');
   const [freteBusy, setFreteBusy] = useState(false);
-  const [pixInfo, setPixInfo] = useState<{ pixCode: string; pixQrCodeUrl: string; invoiceUrl: string; valor: number } | null>(null);
+  const [pixInfo, setPixInfo] = useState<{ pixCode: string; pixQrCodeUrl: string; invoiceUrl: string; valor: number; parte: string } | null>(null);
   const [pixBusy, setPixBusy] = useState(false);
+  const [comEntrada, setComEntrada] = useState(false);
+  const [entradaInput, setEntradaInput] = useState('');
 
   // Gera (ou mostra de novo) o PIX do Asaas deste pedido; o pagamento cai sozinho pelo webhook.
-  const gerarPix = async () => {
+  // parte: 'total' (tudo de uma vez), 'entrada' ou 'restante' (depois de a entrada estar paga).
+  const gerarPix = async (parte: 'total' | 'entrada' | 'restante') => {
     if (!selectedOrder) return;
+    const valorEntrada = Number(String(entradaInput).replace(',', '.'));
+    if (parte === 'entrada' && (!Number.isFinite(valorEntrada) || valorEntrada <= 0)) { toast.error('Digite o valor da entrada.'); return; }
     setPixBusy(true);
     try {
       const token = await auth.currentUser?.getIdToken();
       const r = await fetch('/api/orders/cobrar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ orderId: selectedOrder.id }),
+        body: JSON.stringify({ orderId: selectedOrder.id, parte, valor: valorEntrada }),
       });
       const j: any = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.error || 'Não foi possível gerar o PIX.');
-      setPixInfo({ pixCode: j.pixCode || '', pixQrCodeUrl: j.pixQrCodeUrl || '', invoiceUrl: j.invoiceUrl || '', valor: Number(j.valor) || 0 });
+      setPixInfo({ pixCode: j.pixCode || '', pixQrCodeUrl: j.pixQrCodeUrl || '', invoiceUrl: j.invoiceUrl || '', valor: Number(j.valor) || 0, parte: j.parte || parte });
+      if (parte === 'entrada') setSelectedOrder(prev => prev ? ({ ...prev, downPayment: Number(j.valor) || 0 }) as any : prev);
     } catch (e: any) {
       toast.error(e?.message || 'Não foi possível gerar o PIX.');
     } finally {
@@ -202,6 +208,10 @@ export function Orders({ initialMode }: OrdersProps) {
       const fAtual = Number(selectedOrder.shippingCost ?? siF.shippingCost ?? siF.cost ?? 0) || 0;
       setFreteInput(fAtual ? String(fAtual).replace('.', ',') : '');
       setPixInfo(null);
+      const dp = Number(selectedOrder.downPayment) || 0;
+      const tot = Number(selectedOrder.total) || 0;
+      setComEntrada(dp > 0 && dp < tot);
+      setEntradaInput(String(dp > 0 && dp < tot ? dp : Math.round(tot * 50) / 100).replace('.', ','));
       setLocalStatus(selectedOrder.status);
       setLocalStage(selectedOrder.productionStage);
       setLocalTracking(selectedOrder.trackingCode || '');
@@ -1120,16 +1130,53 @@ export function Orders({ initialMode }: OrdersProps) {
                   <div className="mt-3 p-3 bg-sky-50 border border-sky-200 rounded-lg space-y-2">
                     <p className="text-[11px] font-bold text-sky-800 uppercase tracking-wider">Cobrar por PIX (Asaas)</p>
                     {!pixInfo ? (
-                      <>
-                        <button type="button" disabled={pixBusy} onClick={gerarPix}
-                          className="px-3 py-1.5 rounded-md bg-sky-700 text-white text-xs font-bold disabled:opacity-50">
-                          {pixBusy ? 'Gerando...' : (selectedOrder as any).asaasPaymentId ? 'Ver PIX deste pedido' : 'Gerar PIX deste pedido'}
-                        </button>
-                        <p className="text-[11px] text-gray-500">Quando o cliente pagar, o pedido vira "Pago" sozinho, com recibo e contabilidade.</p>
-                      </>
+                      (() => {
+                        const so: any = selectedOrder;
+                        const entradaPaga = Number(so.entradaPaga?.valor) || 0;
+                        const totalPed = Number(so.total) || 0;
+                        const entradaNum = Number(String(entradaInput).replace(',', '.')) || 0;
+                        if (entradaPaga > 0) {
+                          return (
+                            <>
+                              <p className="text-xs text-emerald-700 font-semibold">✓ Entrada de {formatPrice(entradaPaga)} já recebida.</p>
+                              <button type="button" disabled={pixBusy} onClick={() => gerarPix('restante')}
+                                className="px-3 py-1.5 rounded-md bg-sky-700 text-white text-xs font-bold disabled:opacity-50">
+                                {pixBusy ? 'Gerando...' : `Gerar PIX do restante (${formatPrice(totalPed - entradaPaga)})`}
+                              </button>
+                              <p className="text-[11px] text-gray-500">Quando o restante cair, o pedido vira "Pago" sozinho, com recibo e contabilidade.</p>
+                            </>
+                          );
+                        }
+                        return (
+                          <>
+                            <div className="flex gap-2">
+                              <button type="button" onClick={() => setComEntrada(false)}
+                                className={`px-3 py-1.5 rounded-md text-xs font-bold border ${!comEntrada ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-gray-600 border-gray-300'}`}>Cobrar tudo de uma vez</button>
+                              <button type="button" onClick={() => setComEntrada(true)}
+                                className={`px-3 py-1.5 rounded-md text-xs font-bold border ${comEntrada ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-gray-600 border-gray-300'}`}>Entrada + restante</button>
+                            </div>
+                            {comEntrada && (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs text-gray-600">Entrada R$</span>
+                                <input type="text" inputMode="decimal" value={entradaInput}
+                                  onChange={e => setEntradaInput(e.target.value.replace(/[^0-9,.]/g, ''))}
+                                  className="w-24 border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white" />
+                                <span className="text-[11px] text-gray-500">Restante: {formatPrice(Math.max(0, totalPed - entradaNum))}</span>
+                              </div>
+                            )}
+                            <button type="button" disabled={pixBusy} onClick={() => gerarPix(comEntrada ? 'entrada' : 'total')}
+                              className="px-3 py-1.5 rounded-md bg-sky-700 text-white text-xs font-bold disabled:opacity-50">
+                              {pixBusy ? 'Gerando...' : comEntrada ? 'Gerar PIX da entrada' : (so.asaasPaymentId ? 'Ver PIX deste pedido' : 'Gerar PIX deste pedido')}
+                            </button>
+                            <p className="text-[11px] text-gray-500">
+                              {comEntrada ? 'Quando a entrada cair, você recebe um aviso e o pedido continua pendente até o restante ser pago.' : 'Quando o cliente pagar, o pedido vira "Pago" sozinho, com recibo e contabilidade.'}
+                            </p>
+                          </>
+                        );
+                      })()
                     ) : (
                       <div className="space-y-2">
-                        <p className="text-xs text-gray-700">Valor: <strong>{formatPrice(pixInfo.valor)}</strong></p>
+                        <p className="text-xs text-gray-700">{pixInfo.parte === 'entrada' ? 'PIX da ENTRADA' : pixInfo.parte === 'restante' ? 'PIX do RESTANTE' : 'PIX do pedido'}: <strong>{formatPrice(pixInfo.valor)}</strong></p>
                         {pixInfo.pixQrCodeUrl && <img src={pixInfo.pixQrCodeUrl} alt="QR Code PIX" className="w-40 h-40 bg-white border rounded" />}
                         <div className="flex flex-wrap gap-2">
                           {pixInfo.pixCode && (

@@ -59,6 +59,22 @@ export default async function handler(req: any, res: any) {
       }
     }
 
+    // Cobrança do restante (depois da entrada paga): acompanha o novo total
+    const entradaPaga = Number(order.entradaPaga?.valor) || 0;
+    if (order.asaasRestanteId && entradaPaga > 0 && chave) {
+      const base = chave.includes('hmlg') || chave.includes('sandbox') ? 'https://api-sandbox.asaas.com/v3' : 'https://api.asaas.com/v3';
+      const cab = { 'Content-Type': 'application/json', access_token: chave };
+      const r0 = await fetch(`${base}/payments/${encodeURIComponent(order.asaasRestanteId)}`, { headers: cab });
+      if (r0.ok) {
+        const p: any = await r0.json();
+        if (p.status === 'PENDING' || p.status === 'OVERDUE') {
+          const r = await fetch(`${base}/payments/${encodeURIComponent(order.asaasRestanteId)}`, { method: 'PUT', headers: cab, body: JSON.stringify({ value: arredonda(total - entradaPaga) }) });
+          if (!r.ok) return res.status(502).json({ error: 'O Asaas não aceitou o novo valor do restante: ' + redact((await r.text()).slice(0, 200)) });
+          asaas = 'atualizada';
+        }
+      }
+    }
+
     await mergeRow('orders', orderId, {
       total,
       shippingMode: modo,

@@ -244,7 +244,8 @@ export default async function handler(req: any, res: any) {
       return res.json({ received: true, ignored: true });
     }
 
-    const orderId = payment.externalReference;
+    // "INK-1027" = pedido inteiro; "INK-1027:entrada" e "INK-1027:restante" = cobranças parciais do painel.
+    const [orderId, parteCobranca] = String(payment.externalReference || '').split(':');
     if (!orderId) {
       console.warn(`Cobrança ${paymentId} sem número de pedido (externalReference).`);
       return res.json({ received: true, warning: 'no orderId' });
@@ -267,6 +268,20 @@ export default async function handler(req: any, res: any) {
         notes: `${order.notes ? order.notes + '\n' : ''}ATENÇÃO: pagamento ${paymentId} confirmado pelo Asaas com o pedido cancelado.`
       });
       return res.json({ received: true, warning: 'order cancelled' });
+    }
+
+    // Entrada recebida: guarda no pedido e avisa o dono. O pedido só vira "Pago" quando o restante cair.
+    if (parteCobranca === 'entrada') {
+      if (order.entradaPaga?.asaasPaymentId === paymentId) return res.json({ received: true, alreadyPaid: true });
+      const valorEntrada = Number(payment.value) || 0;
+      const emIso = new Date().toISOString();
+      await mergeRow('orders', String(orderId), {
+        entradaPaga: { valor: valorEntrada, em: emIso, asaasPaymentId: paymentId },
+        updatedAt: emIso,
+        notes: `${order.notes ? order.notes + '\n' : ''}Entrada de ${money(valorEntrada)} recebida pelo Asaas em ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.`,
+      });
+      await avisar('💰 Entrada recebida', `Pedido #${orderId} de ${order.customer || 'cliente'}: ${money(valorEntrada)}. Pode começar a produzir.`, '/admin/orders');
+      return res.json({ received: true, orderId, entrada: true });
     }
 
     const nowIso = new Date().toISOString();
