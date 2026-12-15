@@ -26,6 +26,7 @@ function datasDoAno(ano: number): Data[] {
     { chave: 'criancas', nome: 'Dia das Crianças', data: new Date(ano, 9, 12), combina: n => /crian|filh|infantil|kids/i.test(n), modelo: 'classico', verbo: 'presentes para as crianças' },
     { chave: 'bf', nome: 'Black Friday', data: enesimo(ano, 10, 5, 4), combina: todos, modelo: 'oferta', verbo: 'ofertas' },
     { chave: 'natal', nome: 'Natal', data: new Date(ano, 11, 25), combina: todos, modelo: 'natal', verbo: 'presentes de Natal' },
+    { chave: 'anonovo', nome: 'Ano Novo', data: new Date(ano + 1, 0, 1), combina: todos, modelo: 'anonovo', verbo: 'presentes para começar o ano' },
   ];
 }
 

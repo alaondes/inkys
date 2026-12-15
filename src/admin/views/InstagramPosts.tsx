@@ -249,7 +249,7 @@ export function InstagramPosts() {
 
       <PostProprio agenda={agenda} />
 
-      <Datas agenda={agenda} produtos={lista} disponivel={(p, data, m) => !foraDeEpoca(nomeDo(p), data) && (m === 'natal' || m === 'oferta'
+      <Datas agenda={agenda} produtos={lista} disponivel={(p, data, m) => !foraDeEpoca(nomeDo(p), data) && (m === 'natal' || m === 'oferta' || m === 'anonovo'
           // artes de Natal e de oferta são diferentes das normais: só fica de fora quem já tem post do mesmo modelo
           ? !agenda.posts.some(x => x.produto === nomeDo(p).slice(0, 200) && x.modelo === m && x.status !== 'erro')
           : !situacaoDo(p))}

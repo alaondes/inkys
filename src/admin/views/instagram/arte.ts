@@ -20,6 +20,7 @@ const POSICOES: [number, number, number][][] = [
 export const MODELOS = [
   { id: 'classico', nome: 'Clássico' },
   { id: 'natal', nome: '🎄 Natal' },
+  { id: 'anonovo', nome: '🎆 Ano Novo' },
   { id: 'novidade', nome: '✨ Novidade' },
   { id: 'oferta', nome: '🔥 Oferta' },
   { id: 'original', nome: '🖼️ Foto original' },
@@ -29,6 +30,7 @@ export type Modelo = typeof MODELOS[number]['id'];
 // molduras: cores do fundo, título e cor dos enfeites
 const MOLDURAS: Record<Exclude<Modelo, 'classico' | 'original'>, { cores: [string, string]; titulo: string; texto: string; enfeite: string }> = {
   natal: { cores: ['#b3121f', '#6d0a12'], titulo: 'PRESENTE DE NATAL', texto: '#ffffff', enfeite: '#ffffff' },
+  anonovo: { cores: ['#0b1d4d', '#050b24'], titulo: 'FELIZ ANO NOVO', texto: '#ffd24a', enfeite: '#ffd24a' },
   novidade: { cores: ['#4b1fb8', '#e6157e'], titulo: 'NOVIDADE', texto: '#ffffff', enfeite: '#ffe066' },
   oferta: { cores: ['#ffd400', '#ff8a00'], titulo: 'OFERTA ESPECIAL', texto: '#1c1a1b', enfeite: '#ffffff' },
 };

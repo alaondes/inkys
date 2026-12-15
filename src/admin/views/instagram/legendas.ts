@@ -48,6 +48,11 @@ const DO_MODELO: Partial<Record<Modelo, string[]>> = {
     'Já garantiu o presente de Natal? 🎁',
     'Natal com presente personalizado é outra emoção ✨',
   ],
+  anonovo: [
+    'Comece o ano com um presente que tem a sua cara 🎆',
+    'Ano novo, caneca nova ☕✨',
+    'Que o ano novo comece com o pé direito (e uma caneca linda) 🥂',
+  ],
   novidade: ['Acabou de chegar na Inkys ✨', 'Novidade fresquinha para você 👀', 'Olha o que tem de novo por aqui 🤩'],
   oferta: ['Oferta especial na Inkys 🔥', 'Aproveite e garanta o seu 🏃‍♀️', 'Preço bom para presentear quem você ama 💛'],
 };
@@ -76,5 +81,5 @@ export function legendaDo(p: Product, variante = 0, modelo: Modelo = 'classico')
     : /camis/i.test(nome) ? '#camisetapersonalizada'
     : '#produtopersonalizado';
   return `${frases[variante % frases.length]}\n${nome}\n\n`
-    + `🚚 Enviamos para todo o Brasil\n👉 Peça em www.inkys.com.br\n\n${tipo} #presentepersonalizado #presente #inkys${modelo === 'natal' ? ' #natal #presentedenatal' : ''}`;
+    + `🚚 Enviamos para todo o Brasil\n👉 Peça em www.inkys.com.br\n\n${tipo} #presentepersonalizado #presente #inkys${modelo === 'natal' ? ' #natal #presentedenatal' : modelo === 'anonovo' ? ' #anonovo #felizanonovo' : ''}`;
 }
