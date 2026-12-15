@@ -7,6 +7,7 @@ import { ResumoCarrinho } from './checkout/ResumoCarrinho';
 import { DadosCliente } from './checkout/DadosCliente';
 import { OpcoesPagamento } from './checkout/OpcoesPagamento';
 import toast from 'react-hot-toast';
+import { cotarFrete } from '../lib/frete';
 
 interface CheckoutPageProps {
   cart: CartItem[];
@@ -85,9 +86,16 @@ export function CheckoutPage({
           }));
           
           setCalculatingShipping(true);
-          // Simulate shipping options calculation based on settings
+          // Primeiro tenta o frete real dos Correios; se falhar, usa a tabela fixa abaixo
           setTimeout(async () => {
             try {
+              const reais = await cotarFrete(cepClean, cart.map(c => ({ id: String(c.id), quantity: c.quantity })));
+              if (reais) {
+                setShippingOptions(reais);
+                setSelectedShipping(reais[0]);
+                setCalculatingShipping(false);
+                return;
+              }
               const shipJson: any = await fetch('/api/store?a=shipping').then(r => r.json()).catch(() => ({}));
               let options = [
                 { id: 'pac', name: 'Correios PAC', days: 7, price: 15.90 },

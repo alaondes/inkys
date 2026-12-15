@@ -1,4 +1,5 @@
 import { convertGoogleDriveUrl, smallImageUrl } from '../lib/urlUtils';
+import { cotarFrete } from '../lib/frete';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Product, formatPrice } from '../data/products';
@@ -274,7 +275,12 @@ export function ProductDetails({ product: baseProduct, onBack, onAddToCart }: Pr
     
     setShippingLoading(true);
     try {
-      // Simulate API call to fetch state from CEP
+      const reais = await cotarFrete(cep, [{ id: String(product.id), quantity: 1 }]);
+      if (reais) {
+        setShippingOptions(reais.map(o => ({ name: o.name.replace('Correios ', ''), price: o.price, days: o.days })));
+        return;
+      }
+      // sem o serviço dos Correios: usa a tabela fixa da loja
       const response = await fetch(`https://viacep.com.br/ws/${cep.replace(/\D/g, '')}/json/`);
       const data = await response.json();
       
