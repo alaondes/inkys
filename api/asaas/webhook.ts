@@ -205,8 +205,10 @@ export default async function handler(req: any, res: any) {
   }
 
   // 1. Only Asaas knows the token typed in its webhook settings.
-  const expectedToken = process.env.ASAAS_WEBHOOK_TOKEN;
-  if (expectedToken && req.headers['asaas-access-token'] !== expectedToken) {
+  // Tolera espaços, aspas e o nome "ASAAS_WEBHOOK_TOKEN=" colados junto com o token.
+  const limpa = (v: any) => String(v || '').trim().replace(/^ASAAS_WEBHOOK_TOKEN\s*=\s*/i, '').replace(/^["']|["']$/g, '').trim();
+  const expectedToken = limpa(process.env.ASAAS_WEBHOOK_TOKEN);
+  if (expectedToken && limpa(req.headers['asaas-access-token']) !== expectedToken) {
     console.warn('Webhook Asaas recusado: token inválido.');
     return res.status(401).json({ error: 'Token inválido' });
   }
