@@ -159,7 +159,7 @@ async function resumoDiario() {
 
   const desde = encodeURIComponent(new Date(agora - 60 * DIA).toISOString());
   const pedidos: any[] = (await sb(
-    `orders?select=id,s:data->>status,t:data->>total,d:data->date->>iso,e:data->>productionStage,p:data->>deliveryDate&updated_at=gte.${desde}&limit=1000`)) || [];
+    `orders?select=id,u:updated_at,s:data->>status,t:data->>total,d:data->date->>iso,e:data->>productionStage,p:data->>deliveryDate&updated_at=gte.${desde}&limit=1000`)) || [];
 
   const novos = pedidos.filter(p => quando(p.d) >= agora - DIA);
   const pagos = novos.filter(p => p.s === 'Pago' || p.s === 'Enviado');
@@ -180,6 +180,19 @@ async function resumoDiario() {
   ].filter(Boolean);
   await avisar('📋 Resumo da Inkys', partes.join(' · '), '/admin');
 
+  // Pedidos pagos parados na mesma etapa há mais de 3 dias
+  const parados = pedidos.filter(p => p.s === 'Pago' && !['Pronto', 'Entregue'].includes(String(p.e || '')) && quando(p.u) < agora - 3 * DIA);
+  if (parados.length) {
+    await avisar('⏳ Pedidos parados', `${parados.length} pedido(s) pago(s) sem andar há mais de 3 dias: ${parados.slice(0, 4).map(p => '#' + p.id).join(', ')}${parados.length > 4 ? '…' : ''}`, '/admin');
+  }
+
+  // Materiais no estoque mínimo (só quando o mínimo foi preenchido na tela de Materiais)
+  const materiais: any[] = (await sb('materials?select=n:data->>name,s:data->>stock,m:data->>minStock&limit=500').catch(() => [])) || [];
+  const acabando = materiais.filter(m => m.m !== null && m.m !== '' && m.m !== undefined && Number(m.s) <= Number(m.m)).map(m => String(m.n || 'Material'));
+  if (acabando.length) {
+    await avisar('📦 Estoque baixo', `${acabando.slice(0, 4).join(', ')}${acabando.length > 4 ? ` e mais ${acabando.length - 4}` : ''}: hora de comprar`, '/admin');
+  }
+
   const semPost = await produtosSemPost(agora).catch(() => []);
   if (semPost.length) {
     await avisar('📸 Produto novo sem post', `${semPost.slice(0, 3).join(', ')}${semPost.length > 3 ? ` e mais ${semPost.length - 3}` : ''}: agende no Instagram`, '/admin/instagram');
@@ -187,7 +200,7 @@ async function resumoDiario() {
   for (const d of await datasProximas(hojeBr)) {
     await avisar(`🎯 ${d}`, 'Hora de criar as artes, os produtos e agendar os posts da data.', '/admin/instagram');
   }
-  return { resumo: partes, semPost: semPost.length };
+  return { resumo: partes, semPost: semPost.length, parados: parados.length, estoqueBaixo: acabando.length };
 }
 
 export default async function handler(req: any, res: any) {
