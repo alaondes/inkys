@@ -520,7 +520,10 @@ export function Orders({ initialMode }: OrdersProps) {
       }
       
       // Trigger status update email if status changed or if it is pending (reminder)
-      if (localStatus !== selectedOrder.status || localStatus === 'Pendente') {
+      // Também avisa quando o pedido já estava Enviado e o código de rastreio foi digitado agora.
+      const codigoNovo = localStatus === 'Enviado' && localStatus === selectedOrder.status
+        && !!localTracking.trim() && localTracking.trim() !== String((selectedOrder as any).trackingCode || '').trim();
+      if (localStatus !== selectedOrder.status || localStatus === 'Pendente' || codigoNovo) {
         let statusKey = '';
         if (localStatus === 'Pago') statusKey = 'paid';
         else if (localStatus === 'Enviado') statusKey = 'shipped';
