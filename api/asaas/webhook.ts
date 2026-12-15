@@ -10,6 +10,7 @@
 
 import nodemailer from 'nodemailer';
 import { getRow, mergeRow, putRow } from '../_lib/panel.js';
+import { avisar } from '../_lib/avisar.js';
 
 // E-mail templates and sending, shared by the order, status-update and Asaas webhook functions.
 // Everything that comes from an order is escaped before it goes into the HTML.
@@ -326,6 +327,15 @@ export default async function handler(req: any, res: any) {
     });
 
     console.log(`Pedido ${orderId} marcado como Pago pelo Asaas (cobrança ${paymentId}).`);
+
+    // A página "Acompanhe seu pedido" do cliente também passa a mostrar "Pago".
+    if (order.trackToken) {
+      try { await mergeRow('order_tracking', String(order.trackToken), { status: 'Pago', updatedAt: nowIso }); }
+      catch (e) { console.warn('Página de acompanhamento não atualizada:', e); }
+    }
+
+    // Avisa o dono no celular.
+    await avisar('💰 Pagamento confirmado', `Pedido #${orderId} de ${order.customer || 'cliente'}: ${money(total)}`, '/admin/orders');
 
     // 5. "Payment confirmed" e-mail to the customer (works once GMAIL_USER / GMAIL_PASS are set).
     if ((order.email || order.shippingInfo?.email) && mailConfigured()) {
