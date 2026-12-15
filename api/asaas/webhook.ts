@@ -290,8 +290,15 @@ export default async function handler(req: any, res: any) {
     const paidAt = payment.clientPaymentDate || payment.paymentDate || payment.confirmedDate || nowIso.slice(0, 10);
     const total = Number(order.total) || Number(payment.value) || 0;
 
+    // Pedido sem arte para aprovar (nenhum item personalizado) já entra em produção; o personalizado
+    // continua em "Aguardando Arte" até você aprovar a arte e mover no painel.
+    const personalizado = (order.items || []).some((i: any) => i?.customText || i?.customMusic || i?.fileUrl || i?.customImage);
+    const estagio = order.productionStage;
+    const iniciaProducao = !personalizado && (!estagio || estagio === 'Aguardando Arte');
+
     await mergeRow('orders', String(orderId), {
       status: 'Pago',
+      ...(iniciaProducao ? { productionStage: 'Em Produção' } : {}),
       paidAt,
       asaasPaymentId: paymentId,
       updatedAt: nowIso,
@@ -347,7 +354,7 @@ export default async function handler(req: any, res: any) {
 
     // A página "Acompanhe seu pedido" do cliente também passa a mostrar "Pago".
     if (order.trackToken) {
-      try { await mergeRow('order_tracking', String(order.trackToken), { status: 'Pago', updatedAt: nowIso }); }
+      try { await mergeRow('order_tracking', String(order.trackToken), { status: 'Pago', ...(iniciaProducao ? { stage: 'Na Impressora / Produção' } : {}), updatedAt: nowIso }); }
       catch (e) { console.warn('Página de acompanhamento não atualizada:', e); }
     }
 
