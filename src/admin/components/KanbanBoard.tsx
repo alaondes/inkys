@@ -7,6 +7,7 @@ import { db } from '../../lib/banco';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { syncOrderToAccounting } from '../utils/accountingSync';
+import { ETAPAS_COM_AVISO, waNumber, linkWhatsEtapa, toastEtapa, cobrarRestante, emailEnviado, entradaPaga, faltaPagar } from '../utils/avisarEtapa';
 import { PRODUCTION_STAGE_LABELS, ProductionStage, getProductionStage, getPaymentStatus, isPaidStatus, buildReceipt } from '../utils/orderStatus';
 
 interface KanbanBoardProps {
@@ -40,15 +41,6 @@ function deadlineInfo(o: any) {
   return { late: false, label: `Entrega ${d}/${m}`, cls: 'bg-slate-50 text-slate-600 border-slate-200' };
 }
 
-const waNumber = (phone?: string) => {
-  const d = (phone || '').replace(/\D/g, '');
-  return d ? (d.startsWith('55') || d.length > 11 ? d : '55' + d) : '';
-};
-const readyMessage = (o: any) => {
-  const first = String(o.customer || '').trim().split(' ')[0];
-  const retirada = /retirada/i.test(String(o.shippingMode || 'Retirada'));
-  return `Olá${first ? ', ' + first : ''}! Seu pedido #${String(o.id).slice(0, 8)} da Inkys está pronto 🎉 ${retirada ? 'Já pode retirar com a gente.' : 'Em breve enviaremos o código de rastreio.'}`;
-};
 
 export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
   const navigate = useNavigate();
@@ -100,7 +92,12 @@ export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
           updatedAt: new Date().toISOString()
         }, { merge: true }).catch(e => console.warn('Tracking page not updated:', e?.message));
       }
-      toast.success(`Pedido movido para "${STAGES[targetIndex].title}"`);
+      const depois = { ...order, status: novoStatus, productionStage: newStage };
+      toastEtapa(depois, newStage, `Pedido movido para "${STAGES[targetIndex].title}"`);
+      // Entregue = Enviado: o cliente recebe o e-mail de envio (com o código de rastreio, se houver).
+      if (newStage === 'Entregue' && novoStatus === 'Enviado' && order.status !== 'Enviado') {
+        emailEnviado(depois).then(ok => { if (ok) toast.success('E-mail de envio enviado ao cliente.'); });
+      }
     } catch (err) {
       console.error(err);
       toast.error("Erro ao mover o pedido.");
@@ -291,7 +288,7 @@ export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
                         </div>
                       ) : (
                         <div className="flex items-center justify-between gap-1.5 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1">
-                          <span className="flex items-center gap-1"><AlertCircle size={12} /> Aguardando pagamento</span>
+                          <span className="flex items-center gap-1"><AlertCircle size={12} /> {entradaPaga(order) > 0 ? `Entrada paga · falta ${formatPrice(faltaPagar(order))}` : 'Aguardando pagamento'}</span>
                           <button
                             onClick={() => handleMarkPaid(order)}
                             disabled={updatingId === order.id}
@@ -304,14 +301,26 @@ export function KanbanBoard({ orders, onOpenOrder }: KanbanBoardProps) {
                       )}
 
                       {/* Avisar o cliente quando está pronto */}
-                      {stage.id === 'Pronto' && waNumber(order.phone) && (
+                      {ETAPAS_COM_AVISO.includes(stage.id) && waNumber(order.phone) && (
                         <a
-                          href={`https://wa.me/${waNumber(order.phone)}?text=${encodeURIComponent(readyMessage(order))}`}
+                          href={linkWhatsEtapa(order, stage.id)}
                           target="_blank" rel="noopener noreferrer"
                           className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#25D366]/10 text-[#128C4A] text-xs lg:text-[11px] font-bold"
                         >
                           <MessageCircle size={14} /> Avisar cliente no WhatsApp
                         </a>
+                      )}
+
+                      {/* Pedido com entrada que chegou em Pronto: cobra o restante */}
+                      {stage.id === 'Pronto' && order.status === 'Pendente' && entradaPaga(order) > 0 && faltaPagar(order) >= 5 && waNumber(order.phone) && (
+                        <button
+                          type="button"
+                          onClick={() => cobrarRestante(order)}
+                          className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-blue-50 text-blue-700 text-xs lg:text-[11px] font-bold"
+                          title="Gera o PIX do que falta e abre o WhatsApp com o código"
+                        >
+                          <DollarSign size={14} /> Cobrar restante ({formatPrice(faltaPagar(order))})
+                        </button>
                       )}
 
                       {/* Ação principal + menu */}

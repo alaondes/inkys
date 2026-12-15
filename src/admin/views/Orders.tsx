@@ -6,6 +6,7 @@ import { db, auth } from '../../lib/banco';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, setDoc, deleteDoc, deleteField } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
 import toast from 'react-hot-toast';
+import { toastEtapa } from '../utils/avisarEtapa';
 import { useSettings } from '../../context/SettingsContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { syncOrderToAccounting } from '../utils/accountingSync';
@@ -484,6 +485,9 @@ export function Orders({ initialMode }: OrdersProps) {
       }
 
       await updateDoc(orderRef, updateData);
+      if (localStage !== (selectedOrder as any).productionStage) {
+        toastEtapa({ ...selectedOrder, status: localStatus, trackingCode: localTracking }, localStage, `Etapa: ${PRODUCTION_STAGE_LABELS[localStage as keyof typeof PRODUCTION_STAGE_LABELS] || localStage}`);
+      }
       if (localStatus !== selectedOrder.status || localStage !== (selectedOrder as any).productionStage) {
         logAudit('Alterou pedido', selectedOrder.id, `status ${selectedOrder.status || '-'} → ${localStatus}; etapa → ${localStage}`);
       }
