@@ -1536,7 +1536,10 @@ export function Storefront() {
         </div>
         
         <div className="max-w-[1400px] mx-auto px-4 mt-12 pt-8 border-t border-black/20 text-sm flex flex-col md:flex-row justify-between items-center gap-4 opacity-75">
-          <p>© {new Date().getFullYear()} {settings.storeName || 'Nossa Loja'}. Todos os direitos reservados.</p>
+          <p>
+            © {new Date().getFullYear()} {settings.storeName || 'Nossa Loja'}. Todos os direitos reservados.
+            <a href="/politica-de-devolucao.html" className="ml-3 underline hover:opacity-100">Trocas e devoluções</a>
+          </p>
           <p>
             Desenvolvido por {settings.storeName || 'Nossa Loja'}
             {/* Discreet staff access (the Admin button was removed from the header) */}
