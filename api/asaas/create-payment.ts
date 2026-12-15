@@ -52,7 +52,8 @@ export default async function handler(req: any, res: any) {
     ? 'https://api-sandbox.asaas.com/v3'
     : 'https://api.asaas.com/v3';
 
-  const headers = { 'Content-Type': 'application/json', 'access_token': apiKey };
+  // O Asaas recusa chamadas sem User-Agent (a Cloudflare não manda um sozinha).
+  const headers = { 'Content-Type': 'application/json', 'access_token': apiKey, 'User-Agent': 'inkys-loja' };
 
   try {
     const cleanCpf = String(customer.cpf || '').replace(/\D/g, '');

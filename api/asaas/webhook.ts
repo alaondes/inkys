@@ -232,7 +232,7 @@ export default async function handler(req: any, res: any) {
       ? 'https://api-sandbox.asaas.com/v3'
       : 'https://api.asaas.com/v3';
     const check = await fetch(`${ASAAS_URL}/payments/${encodeURIComponent(paymentId)}`, {
-      headers: { 'Content-Type': 'application/json', 'access_token': apiKey }
+      headers: { 'Content-Type': 'application/json', 'access_token': apiKey, 'User-Agent': 'inkys-loja' }
     });
     if (!check.ok) {
       console.error('Não foi possível conferir a cobrança no Asaas:', await check.text());

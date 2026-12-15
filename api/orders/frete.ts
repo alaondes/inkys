@@ -45,7 +45,7 @@ export default async function handler(req: any, res: any) {
     const chave = process.env.ASAAS_API_KEY;
     if (order.asaasPaymentId && chave) {
       const base = chave.includes('hmlg') || chave.includes('sandbox') ? 'https://api-sandbox.asaas.com/v3' : 'https://api.asaas.com/v3';
-      const cab = { 'Content-Type': 'application/json', access_token: chave };
+      const cab = { 'Content-Type': 'application/json', access_token: chave, 'User-Agent': 'inkys-loja' };
       const atual = await fetch(`${base}/payments/${encodeURIComponent(order.asaasPaymentId)}`, { headers: cab });
       if (atual.ok) {
         const p: any = await atual.json();
@@ -63,7 +63,7 @@ export default async function handler(req: any, res: any) {
     const entradaPaga = Number(order.entradaPaga?.valor) || 0;
     if (order.asaasRestanteId && entradaPaga > 0 && chave) {
       const base = chave.includes('hmlg') || chave.includes('sandbox') ? 'https://api-sandbox.asaas.com/v3' : 'https://api.asaas.com/v3';
-      const cab = { 'Content-Type': 'application/json', access_token: chave };
+      const cab = { 'Content-Type': 'application/json', access_token: chave, 'User-Agent': 'inkys-loja' };
       const r0 = await fetch(`${base}/payments/${encodeURIComponent(order.asaasRestanteId)}`, { headers: cab });
       if (r0.ok) {
         const p: any = await r0.json();

@@ -31,7 +31,8 @@ export default async function handler(req: any, res: any) {
   const parte: 'total' | 'entrada' | 'restante' = body.parte === 'entrada' ? 'entrada' : body.parte === 'restante' ? 'restante' : 'total';
 
   const base = apiKey.includes('hmlg') || apiKey.includes('sandbox') ? 'https://api-sandbox.asaas.com/v3' : 'https://api.asaas.com/v3';
-  const headers = { 'Content-Type': 'application/json', access_token: apiKey };
+  // O Asaas recusa chamadas sem User-Agent (a Cloudflare não manda um sozinha).
+  const headers = { 'Content-Type': 'application/json', access_token: apiKey, 'User-Agent': 'inkys-loja' };
 
   const pixDe = async (paymentId: string) => {
     const r = await fetch(`${base}/payments/${encodeURIComponent(paymentId)}/pixQrCode`, { headers });
