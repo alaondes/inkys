@@ -90,6 +90,9 @@ export interface AppSettings {
   categoryGroups?: Record<string, string[]>;
   freeShippingThreshold?: number;
   fixedShippingRates?: Record<string, number>;
+  /** Frete dos Correios (Melhor Envio): CEP de onde a loja despacha e embalagem de cada tipo de produto (kg e cm). */
+  originCep?: string;
+  freightProfiles?: Record<string, { weight: number; length: number; width: number; height: number }>;
   customPageTitle?: string;
   customPageDescription?: string;
   /** Valor cobrado por arte quando a equipe cria (padrão R$ 10). */

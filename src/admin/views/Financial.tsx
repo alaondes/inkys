@@ -228,12 +228,34 @@ export function Financial() {
     }
   };
 
+  // Embalagem de cada tipo de produto para o frete dos Correios (mesmos valores de partida do servidor)
+  const PERFIS_FRETE: [string, string][] = [['caneca', 'Caneca'], ['azulejo', 'Azulejo'], ['camiseta', 'Camiseta'], ['outros', 'Outros produtos']];
+  const PERFIS_PADRAO: Record<string, { weight: number; length: number; width: number; height: number }> = {
+    caneca: { weight: 0.6, length: 12, width: 12, height: 12 },
+    azulejo: { weight: 0.5, length: 20, width: 20, height: 5 },
+    camiseta: { weight: 0.3, length: 30, width: 25, height: 5 },
+    outros: { weight: 0.5, length: 20, width: 15, height: 10 },
+  };
+  const [originCep, setOriginCep] = useState<string>(settings.originCep || '71884300');
+  const [freightProfiles, setFreightProfiles] = useState<Record<string, { weight: number; length: number; width: number; height: number }>>(
+    { ...PERFIS_PADRAO, ...(settings.freightProfiles || {}) }
+  );
+  const setPerfil = (tipo: string, campo: 'weight' | 'length' | 'width' | 'height', v: string) =>
+    setFreightProfiles(prev => ({ ...prev, [tipo]: { ...prev[tipo], [campo]: parseFloat(v.replace(',', '.')) || 0 } }));
+
   const handleSaveShipping = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cepLimpo = originCep.replace(/\D/g, '');
+    if (cepLimpo.length !== 8) { showToast('O CEP de origem precisa ter 8 números.', 'error'); return; }
+    if (Object.values(freightProfiles).some(p => !(p.weight > 0 && p.length > 0 && p.width > 0 && p.height > 0))) {
+      showToast('Preencha peso e tamanho de todos os tipos (maiores que zero).', 'error'); return;
+    }
     try {
       await updateSettings({
         freeShippingThreshold,
-        fixedShippingRates
+        fixedShippingRates,
+        originCep: cepLimpo,
+        freightProfiles
       });
       showToast('Configurações de frete salvas com sucesso!');
     } catch (error) {
@@ -957,6 +979,63 @@ export function Financial() {
                   Pedidos com valor igual ou superior a esta quantia receberão frete R$ 0,00 no carrinho.
                 </p>
               </div>
+            </div>
+
+            {/* Frete dos Correios: embalagem por tipo de produto */}
+            <div className="p-6 border border-gray-200/80 rounded-2xl bg-white space-y-4">
+              <h4 className="text-sm font-extrabold uppercase tracking-wider text-gray-800 flex items-center gap-2">
+                <Truck size={18} className="text-green-600" /> Frete dos Correios (PAC e SEDEX)
+              </h4>
+              <p className="text-xs text-gray-500">
+                O cliente digita o CEP e vê o preço real dos Correios. Para calcular, o site precisa saber de onde você envia e o peso e o tamanho da embalagem de cada tipo de produto (já com a caixa). Se o serviço ficar fora do ar, vale a tabela fixa abaixo.
+              </p>
+              <div className="space-y-1.5 max-w-xs">
+                <label className="text-[11px] uppercase tracking-wider text-gray-600 font-bold ml-1">CEP de onde a loja envia</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={9}
+                  value={originCep}
+                  onChange={e => setOriginCep(e.target.value)}
+                  placeholder="00000-000"
+                  className="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 text-sm font-bold focus:border-purple-600 outline-none"
+                />
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-[11px] uppercase tracking-wider text-gray-500">
+                      <th className="py-2 pr-3">Tipo de produto</th>
+                      <th className="py-2 pr-3">Peso (kg)</th>
+                      <th className="py-2 pr-3">Comprimento (cm)</th>
+                      <th className="py-2 pr-3">Largura (cm)</th>
+                      <th className="py-2 pr-3">Altura (cm)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {PERFIS_FRETE.map(([tipo, rotulo]) => (
+                      <tr key={tipo} className="border-t border-gray-100">
+                        <td className="py-2 pr-3 font-bold text-gray-800">{rotulo}</td>
+                        {(['weight', 'length', 'width', 'height'] as const).map(campo => (
+                          <td key={campo} className="py-2 pr-3">
+                            <input
+                              type="number"
+                              step={campo === 'weight' ? '0.05' : '1'}
+                              min="0"
+                              value={freightProfiles[tipo]?.[campo] ?? ''}
+                              onChange={e => setPerfil(tipo, campo, e.target.value)}
+                              className="w-24 bg-gray-50 border border-gray-200 rounded-lg p-2 text-sm font-bold focus:border-purple-600 outline-none"
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-[10px] text-gray-400">
+                O site escolhe o tipo pelo nome do produto (caneca, azulejo, camiseta). O que não combinar usa "Outros". Com vários itens no carrinho, o frete considera todos juntos. Mínimo dos Correios: 16 × 11 × 2 cm.
+              </p>
             </div>
 
             {/* Tabela de Fretes Fixos por Estado */}
