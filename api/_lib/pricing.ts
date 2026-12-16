@@ -89,8 +89,10 @@ export async function priceCheck(items: any[]): Promise<{ problem: string | null
  * sem opções configuradas, o PAC padrão. Nenhum pedido pode pagar menos que isso.
  */
 export async function shippingFloor(): Promise<number> {
+  // O frete agora vem dos Correios e pode ser bem menor que a tabela antiga (ex.: CEP perto da loja).
+  // O piso só existe para barrar valor adulterado, então fica baixo.
   const row = await getRow('settings', 'general');
   const opts = row?.data?.shipping?.options;
-  if (Array.isArray(opts) && opts.length) return Math.min(...opts.map((o: any) => Number(o?.price) || 0));
-  return 15.9;
+  const antigo = Array.isArray(opts) && opts.length ? Math.min(...opts.map((o: any) => Number(o?.price) || 0)) : 15.9;
+  return Math.min(antigo, 8);
 }

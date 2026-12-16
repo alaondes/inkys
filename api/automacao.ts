@@ -88,7 +88,12 @@ async function avaliacoes() {
         <p>Olá ${esc(primeiroNome(o))},</p>
         <p>Seu pedido <strong>#${esc(l.id)}</strong> já deve ter chegado. Esperamos que tenha amado!</p>
         <p>Pode responder este e-mail contando o que achou (e mandando uma foto, se quiser). Também adoramos ser marcados no Instagram: <strong>@inkyspersonalizados</strong>.</p>
-        <p>Sua opinião ajuda outras pessoas a escolherem a Inkys. Obrigado!</p>`), LOJA);
+        <p>Sua opinião ajuda outras pessoas a escolherem a Inkys. Obrigado!</p>
+        <div style="margin:20px 0;padding:16px;border:2px dashed #facc15;border-radius:12px;text-align:center;background:#fffbeb;">
+          <p style="margin:0 0 6px;">Para a sua próxima compra, use o cupom</p>
+          <p style="margin:0;font-size:24px;font-weight:bold;letter-spacing:2px;color:#111827;">VOLTEI10</p>
+          <p style="margin:6px 0 0;font-size:13px;color:#6b7280;">10% de desconto (até R$ 30) · uma vez por cliente · em <a href="${SITE}" style="color:#111827;">www.inkys.com.br</a></p>
+        </div>`), LOJA);
       enviados++;
     } catch (e) {
       console.error('avaliação não enviada', l.id, redact(e));

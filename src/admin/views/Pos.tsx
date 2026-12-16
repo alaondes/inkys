@@ -318,6 +318,17 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
       toast.error("Informe o nome do cliente.");
       return;
     }
+    // Sem um contato não dá para avisar do andamento nem pedir avaliação depois.
+    const emailPdv = String(customerInfo.email || '').trim();
+    const telefonePdv = String(customerInfo.phone || '').replace(/\D/g, '');
+    if (emailPdv && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailPdv)) {
+      toast.error("O e-mail do cliente parece incorreto. Confira e tente de novo.");
+      return;
+    }
+    if (!emailPdv && telefonePdv.length < 10) {
+      toast.error("Informe o telefone (com DDD) ou o e-mail do cliente.");
+      return;
+    }
     // Cupom de um uso por cliente: confere se este e-mail/telefone já usou.
     if (appliedCoupon?.onePerCustomer && status !== 'Orçamento') {
       try {
@@ -766,14 +777,14 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
-                  placeholder="Telefone / WhatsApp"
+                  placeholder="Telefone / WhatsApp (ou e-mail)"
                   value={customerInfo.phone}
                   onChange={(e) => setCustomerInfo({...customerInfo, phone: e.target.value})}
                   className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white transition-colors"
                 />
                 <input
                   type="email"
-                  placeholder="E-mail (opcional)"
+                  placeholder="E-mail (ou telefone)"
                   value={customerInfo.email}
                   onChange={(e) => setCustomerInfo({...customerInfo, email: e.target.value})}
                   className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white transition-colors"
@@ -1146,14 +1157,14 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
-                placeholder="Telefone / WhatsApp"
+                placeholder="Telefone / WhatsApp (ou e-mail)"
                 value={customerInfo.phone}
                 onChange={(e) => setCustomerInfo({...customerInfo, phone: e.target.value})}
                 className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white transition-colors"
               />
               <input
                 type="email"
-                placeholder="E-mail (opcional)"
+                placeholder="E-mail (ou telefone)"
                 value={customerInfo.email}
                 onChange={(e) => setCustomerInfo({...customerInfo, email: e.target.value})}
                 className="w-full text-sm bg-gray-50/50 hover:bg-gray-50 border border-gray-200/60 rounded-lg px-3 py-2 outline-none focus:border-[var(--color-primary)] focus:bg-white transition-colors"

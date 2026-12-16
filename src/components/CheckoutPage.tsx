@@ -61,6 +61,29 @@ export function CheckoutPage({
     window.scrollTo(0, 0);
   }, []);
 
+  // O frete dos Correios depende do que está no carrinho: se mudar item ou quantidade, cota de novo
+  const assinaturaCarrinho = cart.map(c => `${c.id}x${c.quantity}`).join(',');
+  const freteCotadoPara = useRef('');
+  useEffect(() => {
+    const cepLimpo = formData.cep.replace(/\D/g, '');
+    if (!freteCotadoPara.current || freteCotadoPara.current === assinaturaCarrinho) return;
+    if (cepLimpo.length !== 8 || cart.length === 0) return;
+    let cancelado = false;
+    setCalculatingShipping(true);
+    cotarFrete(cepLimpo, cart.map(c => ({ id: String(c.id), quantity: c.quantity }))).then(reais => {
+      if (cancelado) return;
+      if (reais) {
+        freteCotadoPara.current = assinaturaCarrinho;
+        setShippingOptions(reais);
+        // mantém PAC/SEDEX escolhido, só com o preço novo
+        setSelectedShipping((atual: any) => reais.find(o => o.id === atual?.id) || reais[0]);
+        toast('Frete atualizado para os itens do carrinho.', { icon: '🚚' });
+      }
+      setCalculatingShipping(false);
+    });
+    return () => { cancelado = true; };
+  }, [assinaturaCarrinho]);
+
   const handleCepChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawValue = e.target.value;
     const masked = maskCEP(rawValue);
@@ -91,6 +114,7 @@ export function CheckoutPage({
             try {
               const reais = await cotarFrete(cepClean, cart.map(c => ({ id: String(c.id), quantity: c.quantity })));
               if (reais) {
+                freteCotadoPara.current = assinaturaCarrinho;
                 setShippingOptions(reais);
                 setSelectedShipping(reais[0]);
                 setCalculatingShipping(false);
