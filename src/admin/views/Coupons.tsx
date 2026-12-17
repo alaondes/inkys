@@ -160,7 +160,7 @@ export function Coupons() {
         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input className={inputCls + ' pl-9'} placeholder="Buscar cupom pelo código..." value={q} onChange={e => setQ(e.target.value)} />
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+      <div className="flex gap-2 flex-wrap pb-1 -mx-1 px-1">
         <Chip id="todos" label="Todos" /><Chip id="ativo" label="Ativos" /><Chip id="pausado" label="Pausados" /><Chip id="agendado" label="Agendados" /><Chip id="expirado" label="Expirados" /><Chip id="esgotado" label="Esgotados" />
       </div>
 

@@ -201,7 +201,7 @@ export function Cash() {
       <PageHeader icon={DollarSign} title="Caixa" subtitle="Entradas, saídas, contas a receber e a pagar."
         actions={<button className={btnPrimary} onClick={() => setForm({ mode: 'registro', type: 'receita', amount: '', date: todayStr(), description: '', category: '', notYet: false })}><Plus size={18} /> Novo registro</button>} />
 
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+      <div className="flex gap-2 flex-wrap pb-1 -mx-1 px-1">
         <TabBtn id="visao" label="Visão" icon={LayoutGrid} /><TabBtn id="transacoes" label="Transações" icon={ArrowLeftRight} />
         <TabBtn id="receber" label="A Receber" icon={ArrowDownCircle} /><TabBtn id="pagar" label="A Pagar" icon={ArrowUpCircle} /><TabBtn id="fixos" label="Custos Fixos" icon={Repeat} />
       </div>

@@ -802,7 +802,7 @@ export function Orders({ initialMode }: OrdersProps) {
         )}
 
         {viewMode === 'table' && (
-          <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0">
+          <div className="flex gap-2 flex-wrap -mx-4 px-4 lg:mx-0 lg:px-0">
             {STATUS_CHIPS.filter(chip => chip.value !== 'Atrasados' || countByStatus('Atrasados') > 0 || statusFilter === 'Atrasados').map(chip => {
               const active = statusFilter === chip.value;
               const late = chip.value === 'Atrasados';

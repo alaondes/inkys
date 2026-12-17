@@ -233,7 +233,7 @@ export function Quotes() {
         <input className={inputCls + ' pl-9'} placeholder="Buscar por código, cliente ou telefone..." value={search} onChange={e => setSearch(e.target.value)} />
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+      <div className="flex gap-2 flex-wrap pb-1 -mx-1 px-1">
         <Chip id="abertos" label="Em aberto" count={open.length} />
         <Chip id="vencidos" label="Vencidos" count={expired.length} />
         <Chip id="aprovados" label="Aprovados" count={approved.length} />

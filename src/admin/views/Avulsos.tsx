@@ -287,7 +287,7 @@ export function Avulsos() {
         </div>
 
         {/* Filtro por Categorias em Pills Horizontal */}
-        <div className="flex items-center gap-2 overflow-x-auto p-4 border-b border-gray-100 scrollbar-none bg-white">
+        <div className="flex items-center gap-2 flex-wrap p-4 border-b border-gray-100 bg-white">
           <button
             type="button"
             onClick={() => setSelectedCategoryFilter('Todos')}

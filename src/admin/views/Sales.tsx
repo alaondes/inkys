@@ -132,7 +132,7 @@ export function Sales() {
         </select>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+      <div className="flex gap-2 flex-wrap pb-1 -mx-1 px-1">
         <Chip active={scope === 'pagas'} onClick={() => setScope('pagas')}>Vendas pagas</Chip>
         <Chip active={scope === 'receber'} onClick={() => setScope('receber')}>A receber</Chip>
         <Chip active={scope === 'todas'} onClick={() => setScope('todas')}>Todas</Chip>

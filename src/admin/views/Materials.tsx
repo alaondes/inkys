@@ -209,7 +209,7 @@ export function Materials(_props: { mode?: string }) {
         </select>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+      <div className="flex gap-2 flex-wrap pb-1 -mx-1 px-1">
         <Chip id="todos" label="Todos" /><Chip id="comprar" label="Precisa comprar" count={buyCount} /><Chip id="zerados" label="Zerados" count={zeroCount} /><Chip id="parados" label="Parados" count={staleCount} />
       </div>
 

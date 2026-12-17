@@ -582,7 +582,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
               </button>
             </div>
             
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex gap-2 flex-wrap pb-1">
               <button
                 onClick={() => setFilterType('todos')}
                 className={`whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors ${filterType === 'todos' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}

@@ -13,7 +13,7 @@ interface CategoryFilterPillsProps {
 /** Horizontal category pills ("Todos" + one per category, with counts). */
 export function CategoryFilterPills({ totalCount, categories, counts, selected, onSelect }: CategoryFilterPillsProps) {
   return (
-    <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none [scrollbar-width:none] -mx-4 px-4 lg:mx-0 lg:px-0">
+    <div className="flex items-center gap-2 flex-wrap pb-1 -mx-4 px-4 lg:mx-0 lg:px-0">
       <button
         type="button"
         onClick={() => onSelect('Todos')}
