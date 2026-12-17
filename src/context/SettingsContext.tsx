@@ -3,6 +3,7 @@ import { doc, onSnapshot, setDoc } from '../lib/db';
 import { db, auth } from '../lib/banco';
 import toast from 'react-hot-toast';
 import { PricingRulesConfig, defaultPricingRules } from '../lib/pricingUtils';
+import { definirTiposRemovidos } from '../utils/productType';
 
 export interface HeroBanner {
   id: string;
@@ -127,6 +128,10 @@ export interface AppSettings {
   footerHeadingColor?: string;
   footerLogoUrl?: string;
   footerDescription?: string;
+  /** Tipos de produto criados pela loja (além dos que já vêm de fábrica). */
+  customProductTypes?: string[];
+  /** Tipos de fábrica que a loja removeu da lista. */
+  removedProductTypes?: string[];
   pricingRules?: PricingRulesConfig;
   rawMaterials?: { id: string; name: string; cost: number }[];
   packagingModels?: { id: string; name: string; cost: number }[];
@@ -405,6 +410,9 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       throw error;
     }
   };
+
+  // Os tipos de fábrica removidos valem já nesta renderização (getProductType é uma função simples, sem acesso ao contexto).
+  definirTiposRemovidos(settings.removedProductTypes);
 
   return (
     <SettingsContext.Provider value={{ settings, updateSettings, isLoading, enableLiveSettings }}>

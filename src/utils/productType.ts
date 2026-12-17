@@ -17,11 +17,22 @@ const TYPES: [RegExp, string][] = [
 /** Tipos que o lojista pode escolher no cadastro do produto. */
 export const PRODUCT_TYPE_OPTIONS: string[] = TYPES.map(([, label]) => label);
 
-/** Descobre o tipo do produto pelo nome (ou pela categoria, se o nome não disser). */
+/** Tipos de fábrica que a loja removeu (vem das configurações; ver SettingsContext). */
+let TIPOS_REMOVIDOS: string[] = [];
+export const definirTiposRemovidos = (lista?: string[]) => { TIPOS_REMOVIDOS = lista || []; };
+
+/** Tipos de fábrica que ainda valem (não removidos). */
+export const tiposDeFabrica = (removidos: string[] = TIPOS_REMOVIDOS): string[] => PRODUCT_TYPE_OPTIONS.filter(t => !removidos.includes(t));
+
+/** Tipos de fábrica (não removidos) + os criados pela loja (sem repetir). */
+export const productTypeOptions = (custom?: string[], removidos: string[] = TIPOS_REMOVIDOS): string[] =>
+  [...tiposDeFabrica(removidos), ...(custom || []).filter(t => t && !PRODUCT_TYPE_OPTIONS.includes(t))];
+
+/** Descobre o tipo do produto pelo nome (ou pela categoria, se o nome não disser). Tipos removidos não são mais sugeridos. */
 export function getProductType(p: Pick<Product, 'name' | 'category'> & { productType?: string }): string {
   if (p.productType) return p.productType;
-  for (const [re, label] of TYPES) if (re.test(p.name)) return label;
-  for (const [re, label] of TYPES) if (re.test(p.category || '')) return label;
+  for (const [re, label] of TYPES) if (!TIPOS_REMOVIDOS.includes(label) && re.test(p.name)) return label;
+  for (const [re, label] of TYPES) if (!TIPOS_REMOVIDOS.includes(label) && re.test(p.category || '')) return label;
   return 'Outros';
 }
 

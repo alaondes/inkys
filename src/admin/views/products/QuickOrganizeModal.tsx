@@ -6,7 +6,8 @@ import { toast } from 'react-hot-toast';
 import type { Product } from '../../../data/products';
 import { useProducts } from '../../../context/ProductContext';
 import { useSettings } from '../../../context/SettingsContext';
-import { getProductType, PRODUCT_TYPE_OPTIONS } from '../../../utils/productType';
+import { getProductType, productTypeOptions } from '../../../utils/productType';
+import { TypesModal } from './TypesModal';
 import { generateNextSku } from './utils';
 
 const campo = 'w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm focus:border-[var(--color-primary)] outline-none';
@@ -22,7 +23,10 @@ export function QuickOrganizeModal({ product, onClose, onSaved }: { product: Pro
   const [saving, setSaving] = useState(false);
   const [gerCategorias, setGerCategorias] = useState(false);
 
+  const [gerTipos, setGerTipos] = useState(false);
+
   const categorias = settings.categories || [];
+  const tipos = productTypeOptions(settings.customProductTypes);
 
   const mudarCategoria = (nova: string) => {
     // Só troca o código sozinho se ele estiver vazio ou ainda for o automático da categoria antiga.
@@ -37,6 +41,14 @@ export function QuickOrganizeModal({ product, onClose, onSaved }: { product: Pro
     const existente = categorias.find(c => c.toLowerCase() === nome.toLowerCase());
     if (!existente) updateSettings({ categories: [...categorias, nome] });
     mudarCategoria(existente || nome);
+  };
+
+  const novoTipo = () => {
+    const nome = (window.prompt('Nome do novo tipo de produto:') || '').trim();
+    if (!nome) return;
+    const existente = tipos.find(t => t.toLowerCase() === nome.toLowerCase());
+    if (!existente) updateSettings({ customProductTypes: [...(settings.customProductTypes || []), nome] });
+    setType(existente || nome);
   };
 
   const salvar = async () => {
@@ -92,11 +104,17 @@ export function QuickOrganizeModal({ product, onClose, onSaved }: { product: Pro
         </div>
 
         <div className="space-y-1">
-          <label className={rotulo}>Tipo de produto</label>
+          <div className="flex items-center justify-between">
+            <label className={rotulo}>Tipo de produto</label>
+            <span className="flex gap-3">
+              <button type="button" onClick={() => setGerTipos(true)} className="text-[11px] font-bold text-gray-500 hover:underline">Editar / excluir</button>
+              <button type="button" onClick={novoTipo} className="text-[11px] font-bold text-blue-600 hover:underline">+ Novo tipo</button>
+            </span>
+          </div>
           <select value={type} onChange={e => setType(e.target.value)} className={campo}>
             <option value="">Automático (pelo nome: {getProductType({ name: product.name, category })})</option>
-            {type && !PRODUCT_TYPE_OPTIONS.includes(type) && <option value={type}>{type}</option>}
-            {PRODUCT_TYPE_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
+            {type && !tipos.includes(type) && <option value={type}>{type}</option>}
+            {tipos.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
         </div>
 
@@ -105,6 +123,7 @@ export function QuickOrganizeModal({ product, onClose, onSaved }: { product: Pro
           <button onClick={salvar} disabled={saving} className="flex-1 py-3 rounded-xl bg-slate-900 text-white text-sm font-black uppercase tracking-wider hover:bg-slate-700 disabled:opacity-60">{saving ? 'Salvando...' : 'Salvar'}</button>
         </div>
         {gerCategorias && createPortal(<div className="relative z-[70]"><CategoriesModal onClose={() => setGerCategorias(false)} /></div>, document.body)}
+        {gerTipos && <TypesModal onClose={() => setGerTipos(false)} />}
       </div>
     </div>
   );

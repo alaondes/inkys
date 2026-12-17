@@ -1,9 +1,12 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { CategoriesModal } from '../CategoriesModal';
+import { TypesModal } from '../TypesModal';
 import { Trash2, PlusCircle, MinusCircle, Bold, Italic, AlignLeft } from 'lucide-react';
 import type { Product } from '../../../../data/products';
 import { useSettings } from '../../../../context/SettingsContext';
 import { generateNextSku } from '../utils';
-import { getProductType, getPersonalization, PRODUCT_TYPE_OPTIONS } from '../../../../utils/productType';
+import { getProductType, getPersonalization, productTypeOptions } from '../../../../utils/productType';
 import { ProductFormTabProps, inputClass, labelClass } from './types';
 
 interface GeneralTabProps extends ProductFormTabProps {
@@ -13,8 +16,10 @@ interface GeneralTabProps extends ProductFormTabProps {
 
 /** "Cadastro Geral": name, SKU, category, observation, description, sizes and colors. */
 export function GeneralTab({ formData, setFormData, products }: GeneralTabProps) {
-  const { settings } = useSettings();
+  const { settings, updateSettings } = useSettings();
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const [gerCategorias, setGerCategorias] = useState(false);
+  const [gerTipos, setGerTipos] = useState(false);
 
   const insertFormatting = (tagStart: string, tagEnd: string) => {
     if (!descriptionRef.current) return;
@@ -44,6 +49,23 @@ export function GeneralTab({ formData, setFormData, products }: GeneralTabProps)
       updates.sku = generateNextSku(newCat, settings, products);
     }
     setFormData({ ...formData, ...updates });
+  };
+
+  const handleNewCategory = () => {
+    const nome = (window.prompt('Nome da nova categoria:') || '').trim();
+    if (!nome) return;
+    const existente = (settings.categories || []).find(c => c.toLowerCase() === nome.toLowerCase());
+    if (!existente) updateSettings({ categories: [...(settings.categories || []), nome] });
+    handleCategoryChange(existente || nome);
+  };
+
+  const handleNewType = () => {
+    const nome = (window.prompt('Nome do novo tipo de produto:') || '').trim();
+    if (!nome) return;
+    const todos = productTypeOptions(settings.customProductTypes);
+    const existente = todos.find(t => t.toLowerCase() === nome.toLowerCase());
+    if (!existente) updateSettings({ customProductTypes: [...(settings.customProductTypes || []), nome] });
+    setFormData({ ...formData, productType: existente || nome });
   };
 
   // Sizes
@@ -76,6 +98,8 @@ export function GeneralTab({ formData, setFormData, products }: GeneralTabProps)
 
   return (
     <>
+      {gerCategorias && createPortal(<div className="relative z-[70]"><CategoriesModal onClose={() => setGerCategorias(false)} /></div>, document.body)}
+      {gerTipos && <TypesModal onClose={() => setGerTipos(false)} />}
       <div className="space-y-1 col-span-2">
         <label className={labelClass}>Nome do Produto</label>
         <input required type="text" value={formData.name || ""} onChange={e => setFormData({ ...formData, name: e.target.value })} className={inputClass} />
@@ -84,10 +108,14 @@ export function GeneralTab({ formData, setFormData, products }: GeneralTabProps)
       <div className="space-y-1 col-span-2 md:col-span-1">
         <label className={labelClass}>Código / SKU</label>
         <input type="text" value={formData.sku || ""} onChange={e => setFormData({ ...formData, sku: e.target.value })} placeholder="Ex: CAN-001" className={inputClass} />
+        <p className="text-[11px] text-gray-400">Gerado sozinho ao escolher a categoria (ex.: CAN-001). Pode trocar por outro código.</p>
       </div>
 
       <div className="space-y-1 col-span-2 md:col-span-1">
-        <label className={labelClass}>Categoria</label>
+        <div className="flex items-center justify-between gap-2">
+          <label className={labelClass}>Categoria</label>
+          <span className="flex gap-3"><button type="button" onClick={() => setGerCategorias(true)} className="text-[11px] font-bold text-gray-500 hover:underline">Editar / excluir</button><button type="button" onClick={handleNewCategory} className="text-[11px] font-bold text-blue-600 hover:underline">+ Nova categoria</button></span>
+        </div>
         <select value={formData.category || ""} onChange={e => handleCategoryChange(e.target.value)} className={inputClass}>
           <option value="">Selecione uma categoria...</option>
           {settings.categories?.map((cat, idx) => (
@@ -97,10 +125,14 @@ export function GeneralTab({ formData, setFormData, products }: GeneralTabProps)
       </div>
 
       <div className="space-y-1 col-span-2 md:col-span-1">
-        <label className={labelClass}>Tipo de produto</label>
+        <div className="flex items-center justify-between gap-2">
+          <label className={labelClass}>Tipo de produto</label>
+          <span className="flex gap-3"><button type="button" onClick={() => setGerTipos(true)} className="text-[11px] font-bold text-gray-500 hover:underline">Editar / excluir</button><button type="button" onClick={handleNewType} className="text-[11px] font-bold text-blue-600 hover:underline">+ Novo tipo</button></span>
+        </div>
         <select value={formData.productType || ""} onChange={e => setFormData({ ...formData, productType: e.target.value || undefined })} className={inputClass}>
           <option value="">Automático (pelo nome: {getProductType({ name: formData.name || '', category: formData.category || '' })})</option>
-          {PRODUCT_TYPE_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
+          {formData.productType && !productTypeOptions(settings.customProductTypes).includes(formData.productType) && <option value={formData.productType}>{formData.productType}</option>}
+          {productTypeOptions(settings.customProductTypes).map(t => <option key={t} value={t}>{t}</option>)}
         </select>
       </div>
 
