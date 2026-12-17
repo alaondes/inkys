@@ -489,8 +489,10 @@ export function Storefront() {
   const featuredProducts: Product[] = (() => {
     const lists = categories.map(c => getProductsByCategory(c));
     const out: Product[] = [];
-    for (let i = 0; out.length < 8 && i < 8; i++) {
-      for (const l of lists) { if (l[i] && out.length < 8) out.push(l[i]); }
+    const maior = Math.max(0, ...lists.map(l => l.length));
+    // Todos os produtos da loja, alternando os temas para a faixa não mostrar vários seguidos do mesmo.
+    for (let i = 0; i < maior; i++) {
+      for (const l of lists) { if (l[i]) out.push(l[i]); }
     }
     return out;
   })();
@@ -1429,7 +1431,7 @@ export function Storefront() {
                       <h2 className="text-[#111827] text-2xl md:text-3xl font-extrabold">Em destaque</h2>
                       <button onClick={() => { setSearchParams({ category: 'all' }); window.scrollTo(0, 0); }} className="text-sm font-bold text-amber-700 hover:underline">Ver todos →</button>
                     </div>
-                    <ProductCarousel products={featuredProducts} onAddToCart={openProduct} />
+                    <ProductCarousel products={featuredProducts} onAddToCart={openProduct} autoplay />
                     {products.length > 8 && (
                       <div className="text-center mt-6">
                         <button onClick={() => { setSearchParams({ category: 'all' }); window.scrollTo(0, 0); }} className="px-6 py-2.5 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-slate-800 text-sm font-bold transition-colors">
@@ -1440,7 +1442,8 @@ export function Storefront() {
                   </section>
 
                   {(() => {
-                    const featuredIds = new Set(featuredProducts.map(p => String(p.id)));
+                    // Os blocos por tema continuam como antes: só escondem os 8 primeiros da faixa (a faixa agora tem todos).
+                    const featuredIds = new Set(featuredProducts.slice(0, 8).map(p => String(p.id)));
                     const typeList = [...productTypes.map(t => t.type), ...(themesOfType('Outros').length > 0 ? ['Outros'] : [])];
                     return typeList.flatMap(type => themesOfType(type).map(({ theme }) => ({ type, theme }))).map(({ type, theme }) => {
                       const shown = visibleProducts.filter(p => getProductType(p) === type && (p.category || 'Outros') === theme && !featuredIds.has(String(p.id)));
