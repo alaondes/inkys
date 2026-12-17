@@ -724,7 +724,7 @@ export function Orders({ initialMode }: OrdersProps) {
                 viewMode === 'kanban' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <LayoutGrid size={15} /> Fila Kanban
+              <LayoutGrid size={15} /> Quadro de produção
             </button>
             <button
               onClick={() => setViewMode('table')}
@@ -732,7 +732,7 @@ export function Orders({ initialMode }: OrdersProps) {
                 viewMode === 'table' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <List size={15} /> Tabela
+              <List size={15} /> Lista
             </button>
           </div>
 

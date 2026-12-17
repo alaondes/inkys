@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { TermHelp } from '../components/TermHelp';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, setDoc as updateDoc } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
 import { db } from '../../lib/banco';
@@ -749,7 +750,7 @@ export function AccountingView() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-gray-500">Margem Líquida:</span>
+                    <span className="text-gray-500 inline-flex items-center gap-0.5">Margem Líquida: <TermHelp nome="Margem" /></span>
                     <span className={`font-bold ${dreData.margemLucro >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
                       {dreData.margemLucro.toFixed(1)}%
                     </span>
@@ -761,7 +762,7 @@ export function AccountingView() {
               <div className="bg-white border border-gray-200/80 rounded-3xl p-6 shadow-sm space-y-4">
                 <div className="flex items-center justify-between border-b border-gray-100 pb-4">
                   <div>
-                    <h3 className="text-base font-bold uppercase tracking-wider text-gray-900">Demonstração do Resultado do Exercício (DRE)</h3>
+                    <h3 className="text-base font-bold uppercase tracking-wider text-gray-900 flex items-center gap-1">Demonstração do Resultado do Exercício (DRE) <TermHelp nome="DRE" /></h3>
                     <p className="text-xs text-gray-500">Apuração de resultado financeiro no padrão contábil brasileiro.</p>
                   </div>
                   <span className="bg-blue-50 text-blue-700 text-xs font-bold px-3 py-1 rounded-full border border-blue-100">
@@ -1007,7 +1008,7 @@ export function AccountingView() {
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 border border-gray-200/80 rounded-3xl shadow-sm">
                 <div>
-                  <h3 className="text-base font-bold uppercase tracking-wider text-gray-900">Plano de Contas Padronizado</h3>
+                  <h3 className="text-base font-bold uppercase tracking-wider text-gray-900 flex items-center gap-1">Plano de Contas Padronizado <TermHelp nome="Plano de contas" /></h3>
                   <p className="text-xs text-gray-500">Classificação hierárquica das contas de Ativo, Passivo, Receitas e Despesas.</p>
                 </div>
                 <button

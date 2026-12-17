@@ -42,6 +42,7 @@ const Mockups = lazy(() => import('./views/Mockups').then(m => ({ default: m.Moc
 const InstagramPosts = lazy(() => import('./views/InstagramPosts').then(m => ({ default: m.InstagramPosts })));
 import { Login } from './components/Login';
 import { TabbedPage } from './components/TabbedPage';
+import { ScreenHelp } from './components/ScreenHelp';
 import { MENU_CATALOG, defaultName, hintOf } from './menuCatalog';
 import { useSettings } from '../context/SettingsContext';
 import { useProducts } from '../context/ProductContext';
@@ -635,16 +636,7 @@ export function AdminApp() {
             </Suspense>
           </div>
 
-          {!location.pathname.startsWith('/admin/feedback') && !location.pathname.startsWith('/admin/help') && (
-            <Link
-              to="/admin/help"
-              aria-label="Ajuda e sugestões"
-              title="Ajuda e sugestões"
-              className="hidden lg:flex fixed lg:bottom-24 right-4 lg:right-6 z-30 w-12 h-12 rounded-full bg-white border border-slate-200 shadow-lg flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition"
-            >
-              <HelpCircle size={22} />
-            </Link>
-          )}
+          <ScreenHelp />
 
           <FloatingActionButton
             onOpenCalculator={() => setIsCalculatorOpen(true)}

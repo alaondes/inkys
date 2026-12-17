@@ -4,11 +4,12 @@ import { collection, onSnapshot } from '../../lib/db';
 import { subscribeShared } from '../hooks/sharedSnapshot';
 import {
   Clock, Printer, PackageCheck, ChevronRight, ShoppingCart, ArrowDownRight,
-  Package, Users, BookOpen, BarChart3, Wallet, ClipboardList
+  Package, Users, BookOpen, BarChart3, Wallet, ClipboardList, CheckCircle2, Circle
 } from 'lucide-react';
 import { db } from '../../lib/banco';
 import { formatPrice } from '../../data/products';
 import { useSettings } from '../../context/SettingsContext';
+import { useProducts } from '../../context/ProductContext';
 import { getPaymentStatus, getProductionStage, isPaidStatus, PaymentStatus, ProductionStage } from '../utils/orderStatus';
 
 // "Início" screen of the panel, made to look like a store app on the phone:
@@ -62,6 +63,14 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
   const [orders, setOrders] = useState<HomeOrder[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [contas, setContas] = useState<any[]>([]);
+  const { products, isLoading: produtosCarregando } = useProducts();
+  const [clientesTotal, setClientesTotal] = useState<number | null>(null);
+  const [passosOff, setPassosOff] = useState(() => { try { return localStorage.getItem('inkys_primeiros_passos_off') === '1'; } catch { return false; } });
+  useEffect(() => {
+    if (!permissions?.customers) return;
+    const unsub = subscribeShared('customers', (snap) => setClientesTotal(snap.docs.length), () => {});
+    return () => unsub();
+  }, [permissions?.customers]);
 
   const brandBg = settings?.headerColor || '#FACC15';
   const brandText = settings?.headerTextColor || '#111827';
@@ -99,6 +108,15 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
     const unsub = subscribeShared('finance_pending', (snap) => setContas(snap.docs.map(d => ({ id: d.id, ...d.data() }))), () => {});
     return () => unsub();
   }, [permissions?.financial]);
+  // "Primeiros passos": só aparece enquanto falta algo e pode ser dispensado.
+  const passos = [
+    { titulo: 'Cadastrar o primeiro produto', ok: products.length > 0, path: '/admin/products', show: !!permissions?.products },
+    { titulo: 'Cadastrar um cliente', ok: clientesTotal === null || clientesTotal > 0, path: '/admin/customers', show: !!permissions?.customers },
+    { titulo: 'Fazer o primeiro pedido', ok: orders.length > 0, path: '/admin/pos', show: !!permissions?.pos },
+  ].filter(p => p.show);
+  const mostrarPassos = loaded && !produtosCarregando && !passosOff && passos.length > 0 && passos.some(p => !p.ok);
+  const dispensarPassos = () => { try { localStorage.setItem('inkys_primeiros_passos_off', '1'); } catch { /* sem armazenamento */ } setPassosOff(true); };
+
   const hojeISO = new Date().toLocaleDateString('en-CA');
   const limite7 = new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-CA');
   const abertas = contas.filter(c => !c.paid && c.dueDate);
@@ -167,6 +185,29 @@ export function Home({ permissions, onOpenExpense }: HomeProps) {
           <span className="opacity-80">Em {monthName}: <strong>{formatPrice(stats.month)}</strong></span>
         </div>
       </section>
+
+      {mostrarPassos && (
+        <section className="bg-white rounded-3xl border border-amber-100 shadow-[0_1px_8px_rgba(15,23,42,0.04)] p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">Primeiros passos</h3>
+              <p className="text-xs text-slate-500">{passos.filter(p => p.ok).length} de {passos.length} feitos. Faça na ordem para começar a vender.</p>
+            </div>
+            <button type="button" onClick={dispensarPassos} className="text-xs font-bold text-slate-400 hover:text-slate-700 shrink-0">Dispensar</button>
+          </div>
+          <ul className="mt-3 space-y-2">
+            {passos.map(p => (
+              <li key={p.path}>
+                <button type="button" onClick={() => navigate(p.path)} disabled={p.ok} className={`w-full flex items-center gap-3 text-left text-sm font-semibold rounded-2xl px-3 py-2.5 border transition-colors ${p.ok ? 'text-slate-400 border-transparent' : 'text-slate-800 border-slate-200 hover:bg-slate-50'}`}>
+                  {p.ok ? <CheckCircle2 size={18} className="text-emerald-500 shrink-0" /> : <Circle size={18} className="text-slate-300 shrink-0" />}
+                  <span className={p.ok ? 'line-through' : ''}>{p.titulo}</span>
+                  {!p.ok && <ChevronRight size={16} className="ml-auto text-slate-400" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {permissions?.financial && (vencidasPagar.length + vencidasReceber.length + vencem7.length) > 0 && (
         <button onClick={() => navigate('/admin/cash')} className="w-full text-left bg-rose-50 border border-rose-200 rounded-3xl px-5 py-4 flex items-center gap-3 active:scale-[0.99] transition-transform">

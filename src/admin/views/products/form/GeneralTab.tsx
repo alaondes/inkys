@@ -8,6 +8,7 @@ import { useSettings } from '../../../../context/SettingsContext';
 import { generateNextSku } from '../utils';
 import { getProductType, getPersonalization, productTypeOptions } from '../../../../utils/productType';
 import { ProductFormTabProps, inputClass, labelClass } from './types';
+import { TermHelp } from '../../../components/TermHelp';
 
 interface GeneralTabProps extends ProductFormTabProps {
   /** Catalog used to continue SKU numbering when the category changes. */
@@ -106,7 +107,7 @@ export function GeneralTab({ formData, setFormData, products }: GeneralTabProps)
       </div>
 
       <div className="space-y-1 col-span-2 md:col-span-1">
-        <label className={labelClass}>Código / SKU</label>
+        <label className={`${labelClass} inline-flex items-center gap-1`}>Código / SKU <TermHelp nome="SKU" /></label>
         <input type="text" value={formData.sku || ""} onChange={e => setFormData({ ...formData, sku: e.target.value })} placeholder="Ex: CAN-001" className={inputClass} />
         <p className="text-[11px] text-gray-400">Gerado sozinho ao escolher a categoria (ex.: CAN-001). Pode trocar por outro código.</p>
       </div>

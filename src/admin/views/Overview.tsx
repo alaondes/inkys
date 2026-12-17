@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { TermHelp } from '../components/TermHelp';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { 
   DollarSign, Package, ShoppingCart, TrendingUp, TrendingDown, 
@@ -435,7 +436,7 @@ export function Overview() {
                 <BarChart3 className="text-[#3b3373]" size={20} />
               </div>
               <div>
-                <h3 className="font-bold text-[15px] text-slate-800">DRE Simplificada & Relatórios</h3>
+                <h3 className="font-bold text-[15px] text-slate-800 flex items-center gap-1">DRE Simplificada & Relatórios <TermHelp nome="DRE" /></h3>
                 <p className="text-slate-500 text-[13px] font-medium mt-0.5">
                   Consulte a separação do Faturamento Bruto (GMV), Receita Líquida, CMV e exporte.
                 </p>
