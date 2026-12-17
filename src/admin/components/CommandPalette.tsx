@@ -11,9 +11,11 @@ interface CommandPaletteProps {
   onOpenExpense: () => void;
   /** Permissões do usuário: a busca só mostra o que ele pode abrir. */
   permissions?: Record<string, boolean> | null;
+  /** Telas do menu que a pessoa pode abrir (nome, explicação e endereço). */
+  screens?: { label: string; hint?: string; path: string }[];
 }
 
-export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpense, permissions }: CommandPaletteProps) {
+export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpense, permissions, screens = [] }: CommandPaletteProps) {
   const navigate = useNavigate();
   const can = (key?: string) => !key || !!permissions?.[key];
   const [searchTerm, setSearchTerm] = useState('');
@@ -138,7 +140,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
       icon: FileText,
       color: 'text-indigo-600 bg-indigo-50',
       action: () => {
-        navigate('/admin/nfe');
+        navigate('/admin/cash?aba=notas');
         onClose();
       }
     },
@@ -160,7 +162,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
       icon: TrendingUp,
       color: 'text-emerald-600 bg-emerald-50',
       action: () => {
-        navigate('/admin/dre');
+        navigate('/admin/cash?aba=contabilidade');
         onClose();
       }
     },
@@ -203,6 +205,12 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
     can(act.permission) && act.title.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const termoBusca = semAcento(searchTerm.trim());
+  const telasEncontradas = termoBusca
+    ? screens.filter(t => semAcento(t.label + ' ' + (t.hint || '')).includes(termoBusca)).slice(0, 6)
+    : [];
+
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-start justify-center pt-16 sm:pt-24 p-4 animate-in fade-in duration-150">
       <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[80vh]">
@@ -213,7 +221,7 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
           <input
             type="text"
             autoFocus
-            placeholder="Digite o que deseja fazer ou buscar (ex: 'Criar Pedido', 'DRE', 'Cliente')..."
+            placeholder="Buscar tela, pedido, cliente ou produto (ex: 'estoque', 'DRE', 'frete')..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full text-base font-semibold text-slate-900 bg-transparent outline-none placeholder:text-slate-400"
@@ -229,6 +237,23 @@ export function CommandPalette({ isOpen, onClose, onOpenCalculator, onOpenExpens
         {/* Results List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           
+          {telasEncontradas.length > 0 && (
+            <div className="space-y-2">
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 px-3 block">Ir para a tela</span>
+              <div className="space-y-1">
+                {telasEncontradas.map(t => (
+                  <div key={t.path} onClick={() => { navigate(t.path); onClose(); }} className="p-3 hover:bg-slate-100 rounded-2xl cursor-pointer flex items-center justify-between group transition-colors">
+                    <div>
+                      <h4 className="font-bold text-xs text-slate-900">{t.label}</h4>
+                      {t.hint && <span className="text-[10px] text-slate-500">{t.hint}</span>}
+                    </div>
+                    <ArrowRight size={16} className="text-slate-300 group-hover:text-slate-700 transition-colors" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Real-time search database results */}
           {searchResults.length > 0 && (
             <div className="space-y-2">

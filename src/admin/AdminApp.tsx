@@ -58,6 +58,19 @@ import { PushSetup } from './components/PushSetup';
 import { unlockAlertSound, playNewOrderSound, showUnseenBadge } from './utils/newOrderAlert';
 import toast from 'react-hot-toast';
 
+// Abas que ficam dentro de uma tela do menu: entram na busca para achar direto.
+const TELAS_EXTRAS: { label: string; hint: string; path: string; permission?: string }[] = [
+  { label: 'Kits e Combos', hint: 'aba de Produtos', path: '/admin/products?aba=kits', permission: 'products' },
+  { label: 'Fornecedores', hint: 'aba de Estoque', path: '/admin/materials?aba=fornecedores', permission: 'products' },
+  { label: 'Contabilidade, DRE e Plano de Contas', hint: 'aba de Caixa', path: '/admin/cash?aba=contabilidade', permission: 'accounting' },
+  { label: 'Notas e Documentos (NFe)', hint: 'aba de Caixa', path: '/admin/cash?aba=notas', permission: 'documents' },
+  { label: 'Vendas e lucro', hint: 'aba de Relatórios', path: '/admin/reports?aba=vendas', permission: 'orders' },
+  { label: 'Vendedores e Usuários', hint: 'aba de Equipe', path: '/admin/hr?aba=acessos', permission: 'users' },
+  { label: 'Calcular Impressos', hint: 'aba de Calculadoras', path: '/admin/calculators?aba=impressos', permission: 'users' },
+  { label: 'Posts do Instagram', hint: 'aba de Mídias', path: '/admin/mockups?aba=instagram', permission: 'products' },
+  { label: 'Sugestões e Feedback', hint: 'aba de Ajuda', path: '/admin/help?aba=sugestoes' },
+];
+
 export function AdminApp() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
@@ -743,6 +756,10 @@ export function AdminApp() {
             onOpenCalculator={() => setIsCalculatorOpen(true)}
             onOpenExpense={() => setIsExpenseModalOpen(true)}
             permissions={userPermissions}
+            screens={[
+              ...visiblePillars.flatMap(p => (p.items as any[]).map((i: any) => ({ label: i.label, hint: i.hint, path: i.path }))),
+              ...TELAS_EXTRAS.filter(t => !t.permission || userPermissions?.[t.permission]).map(t => ({ label: t.label, hint: t.hint, path: t.path })),
+            ]}
           />
 
           <CalculationWizardModal
