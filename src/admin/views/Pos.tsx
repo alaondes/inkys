@@ -31,11 +31,9 @@ export function Pos() {
   }, []);
   const { settings } = useSettings();
   const [search, setSearch] = useState('');
-  const [filterType, setFilterType] = useState<'todos' | 'online' | 'avulsos'>('todos');
+  const [filterType, setFilterType] = useState<'todos' | 'online' | 'avulsos' | 'calculadora'>('todos');
   const [avulsos, setAvulsos] = useState<any[]>([]);
   const [cart, setCart] = useState<any[]>([]);
-  // Calcular Impressos (lona, vinil, papel): o resultado entra direto no carrinho deste pedido.
-  const [showCalc, setShowCalc] = useState(false);
   const [customerInfo, setCustomerInfo] = useState({ name: '', email: '', phone: '', doc: '' });
   const [notes, setNotes] = useState<string>((settings as any).quoteDefaultMessage || '');
   useEffect(() => { const m = (settings as any).quoteDefaultMessage; if (m) setNotes(n => n || m); }, [(settings as any).quoteDefaultMessage]);
@@ -128,7 +126,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
   // Atalhos (busca Ctrl+K) pedem para abrir a calculadora já nesta tela.
   React.useEffect(() => {
     if (!location.state?.abrirCalculadora) return;
-    setShowCalc(true);
+    setFilterType('calculadora');
     window.history.replaceState({}, document.title);
   }, [location.state]);
 
@@ -584,13 +582,6 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
                 />
               </div>
               <button
-                onClick={() => setShowCalc(true)}
-                className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2.5 rounded-xl font-bold text-sm hover:brightness-110 transition-colors shadow-sm"
-              >
-                <Calculator size={16} />
-                Calcular impressos
-              </button>
-              <button
                 onClick={() => setShowCustomModal(true)}
                 className="flex items-center gap-2 bg-[var(--color-primary)] text-white px-4 py-2.5 rounded-xl font-bold text-sm hover:brightness-110 transition-colors shadow-sm"
               >
@@ -618,10 +609,24 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
               >
                 {settings.posCustomItemLabel || 'Personalizáveis'}
               </button>
+              <button
+                onClick={() => setFilterType('calculadora')}
+                className={`whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 ${filterType === 'calculadora' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
+              >
+                <Calculator size={14} /> Calcular impressos
+              </button>
             </div>
           </div>
           </div>
 
+          {filterType === 'calculadora' ? (
+            <CalculationWizardModal
+              inline
+              isOpen
+              onClose={() => setFilterType('todos')}
+              onAddToCart={(item) => setCart(prev => [...prev, item])}
+            />
+          ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
             {filteredProducts.map(product => (
               <div key={product.id} className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md cursor-pointer transition-shadow" onClick={() => addToCart(product)}>
@@ -661,6 +666,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
               </div>
             )}
           </div>
+          )}
         </div>
 
         {/* Right Side: Cart / Order Details */}
@@ -1253,12 +1259,6 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
       </div>
 
       {/* Modal Novo Item Avulso */}
-      <CalculationWizardModal
-        isOpen={showCalc}
-        onClose={() => setShowCalc(false)}
-        onAddToCart={(item) => setCart(prev => [...prev, item])}
-      />
-
       {showCustomModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-md rounded-2xl p-6 relative border border-gray-200 shadow-2xl animate-in fade-in zoom-in-95 duration-200">

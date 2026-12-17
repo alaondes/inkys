@@ -14,11 +14,13 @@ interface CalculationWizardModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAddToCart?: (item: any) => void;
+  /** Dentro da tela (sem janela por cima): usado na aba "Calcular impressos" do Novo Pedido. */
+  inline?: boolean;
 }
 
 const EMPTY_MEDIA: MediaOption = { id: '', name: 'Nenhum material cadastrado', category: '', pricePerM2: 0, image: '', description: '' };
 
-export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: CalculationWizardModalProps) {
+export function CalculationWizardModal({ isOpen, onClose, onAddToCart, inline = false }: CalculationWizardModalProps) {
   const { media: MEDIA_OPTIONS, finishes: FINISHES, minTotal } = useCalculatorItems();
   const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -49,7 +51,7 @@ export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: Calcula
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('todas');
 
-  if (!isOpen) return null;
+  if (!isOpen && !inline) return null;
 
   const noMedia = MEDIA_OPTIONS.length === 0;
   const isUnitItem = selectedMedia.unit === 'unidade';
@@ -208,10 +210,11 @@ export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: Calcula
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
-      <div className="bg-white w-full max-w-4xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+    <div className={inline ? '' : 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200'}>
+      <div className={inline ? 'bg-white w-full rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col' : 'bg-white w-full max-w-4xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]'}>
         
         {/* Header */}
+        {!inline && (
         <div className="bg-slate-900 text-white p-5 sm:p-6 flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-blue-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400">
@@ -235,6 +238,8 @@ export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: Calcula
             </button>
           </div>
         </div>
+
+        )}
 
         {/* Step Progress Indicator Bar */}
         <div className="bg-slate-50 border-b border-slate-200 px-6 py-3 shrink-0 flex items-center justify-between">
@@ -293,7 +298,7 @@ export function CalculationWizardModal({ isOpen, onClose, onAddToCart }: Calcula
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-8 space-y-6 bg-slate-50/50">
+        <div className={inline ? 'p-4 sm:p-6 space-y-6 bg-slate-50/50' : 'flex-1 overflow-y-auto p-5 sm:p-8 space-y-6 bg-slate-50/50'}>
 
           {/* STEP 1: SELECT MEDIA */}
           {step === 1 && (
