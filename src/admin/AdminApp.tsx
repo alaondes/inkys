@@ -6,7 +6,7 @@ import {
   Users, History, Ticket, FileText, X, Sparkles, Calculator, Layers, Shield, DollarSign, 
   UserCheck, BookOpen, Search, Command, Plus, ChevronDown, ChevronRight, TrendingUp,
   Store, Truck, ArrowUpRight, CalendarDays, Building2, Boxes, HelpCircle, Lightbulb
-, LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid, ChevronsLeft, ChevronsRight, Receipt, Camera } from 'lucide-react';
+, LayoutTemplate, Image as ImageIcon, Type, LayoutPanelTop, Home, Printer, LayoutGrid, ChevronsLeft, ChevronsRight, Receipt, Camera, ShoppingCart, ClipboardList, Coffee, UsersRound, UserCircle, Wallet, BadgeDollarSign } from 'lucide-react';
 import { collection, onSnapshot, query, where, doc, setDoc } from '../lib/db';
 import { db } from '../lib/banco';
 
@@ -42,6 +42,7 @@ const Mockups = lazy(() => import('./views/Mockups').then(m => ({ default: m.Moc
 const InstagramPosts = lazy(() => import('./views/InstagramPosts').then(m => ({ default: m.InstagramPosts })));
 import { Login } from './components/Login';
 import { TabbedPage } from './components/TabbedPage';
+import { MENU_CATALOG, defaultName, hintOf } from './menuCatalog';
 import { useSettings } from '../context/SettingsContext';
 import { useProducts } from '../context/ProductContext';
 import { auth } from '../lib/banco';
@@ -262,83 +263,85 @@ export function AdminApp() {
   const getLabel = (key: string, defaultName: string) => {
     return settings?.customMenuLabels?.[key] || defaultName;
   };
+  const nm = (path: string) => getLabel(path, defaultName(path));
+  const defaultTitle = (id: string) => MENU_CATALOG.find(g => g.id === id)?.title || id;
 
   // Define the 4 Main Pillars Structure
   const PILLARS = [
     {
       id: 'vendas',
-      title: getLabel('vendas', 'Vendas & Balcão'),
+      title: getLabel('vendas', defaultTitle('vendas')),
       icon: ShoppingBag,
       color: 'text-blue-600 bg-blue-50 border-blue-200',
       activeBorder: 'border-blue-600',
       items: [
-        { path: '/admin/pos', icon: Calculator, label: getLabel('/admin/pos', 'Novo Pedido / PDV'), permission: 'pos', badge: 'Rápido' },
-        { path: '/admin/agenda', icon: CalendarDays, label: getLabel('/admin/agenda', 'Agenda'), permission: 'agenda' },
-        { path: '/admin/quotes', icon: FileText, label: getLabel('/admin/quotes', 'Orçamentos & Cotações'), permission: 'quotes' },
-        { path: '/admin/orders', icon: ShoppingBag, label: getLabel('/admin/orders', 'Pedidos & Produção'), permission: 'orders', badgeCount: pendingCount },
-        { path: '/admin/coupons', icon: Ticket, label: getLabel('/admin/coupons', 'Cupons de Desconto'), permission: 'coupons' },
+        { path: '/admin/pos', icon: ShoppingCart, label: nm('/admin/pos'), hint: hintOf('/admin/pos'), permission: 'pos', badge: 'Rápido' },
+        { path: '/admin/quotes', icon: FileText, label: nm('/admin/quotes'), hint: hintOf('/admin/quotes'), permission: 'quotes' },
+        { path: '/admin/orders', icon: ClipboardList, label: nm('/admin/orders'), hint: hintOf('/admin/orders'), permission: 'orders', badgeCount: pendingCount },
+        { path: '/admin/production', icon: Layers, label: nm('/admin/production'), hint: hintOf('/admin/production'), permission: 'production', hideIfHas: 'orders' },
+        { path: '/admin/agenda', icon: CalendarDays, label: nm('/admin/agenda'), hint: hintOf('/admin/agenda'), permission: 'agenda' },
+        { path: '/admin/coupons', icon: Ticket, label: nm('/admin/coupons'), hint: hintOf('/admin/coupons'), permission: 'coupons' },
       ]
     },
     {
       id: 'producao',
-      title: getLabel('producao', 'Produção & Mídias'),
+      title: getLabel('producao', defaultTitle('producao')),
       icon: Package,
       color: 'text-amber-600 bg-amber-50 border-amber-200',
       activeBorder: 'border-amber-600',
       items: [
-        { path: '/admin/production', icon: Layers, label: getLabel('/admin/production', 'Fila de Produção'), permission: 'production', hideIfHas: 'orders' },
-        { path: '/admin/products', icon: Package, label: getLabel('/admin/products', 'Produtos, Kits & Itens do PDV'), permission: 'products', orPermission: 'avulsos' },
-        { path: '/admin/mockups', icon: ImageIcon, label: getLabel('/admin/mockups', 'Mídias (Mockups e Instagram)'), permission: 'products' },
-        { path: '/admin/materials', icon: Package, label: getLabel('/admin/materials', 'Estoque (Materiais e Fornecedores)'), permission: 'products' },
-        { path: '/admin/custom-products', icon: Sparkles, label: getLabel('/admin/custom-products', 'Personalizados & Brindes'), permission: 'customProducts' },
+        { path: '/admin/products', icon: Coffee, label: nm('/admin/products'), hint: hintOf('/admin/products'), permission: 'products', orPermission: 'avulsos' },
+        { path: '/admin/custom-products', icon: Sparkles, label: nm('/admin/custom-products'), hint: hintOf('/admin/custom-products'), permission: 'customProducts' },
+        { path: '/admin/mockups', icon: ImageIcon, label: nm('/admin/mockups'), hint: hintOf('/admin/mockups'), permission: 'products' },
+        { path: '/admin/materials', icon: Boxes, label: nm('/admin/materials'), hint: hintOf('/admin/materials'), permission: 'products' },
       ]
     },
     {
       id: 'gestao',
-      title: getLabel('gestao', 'Gestão & Pessoal'),
+      title: getLabel('gestao', defaultTitle('gestao')),
       icon: Users,
       color: 'text-purple-600 bg-purple-50 border-purple-200',
       activeBorder: 'border-purple-600',
       items: [
-        { path: '/admin/my-area', icon: UserCheck, label: getLabel('/admin/my-area', 'Minha Área (Vendas e Comissão)'), permission: 'general' },
-        { path: '/admin/customers', icon: Users, label: getLabel('/admin/customers', 'Cadastro de Clientes'), permission: 'customers' },
-        { path: '/admin/hr', icon: UserCheck, label: getLabel('/admin/hr', 'Equipe (RH, Comissões e Vendedores)'), permission: 'hr', orPermission: ['users'] },
-        { path: '/admin/audit', icon: History, label: getLabel('/admin/audit', 'Histórico e Backup'), permission: 'users' },
+        { path: '/admin/customers', icon: Users, label: nm('/admin/customers'), hint: hintOf('/admin/customers'), permission: 'customers' },
+        { path: '/admin/hr', icon: UsersRound, label: nm('/admin/hr'), hint: hintOf('/admin/hr'), permission: 'hr', orPermission: ['users'] },
+        { path: '/admin/my-area', icon: UserCircle, label: nm('/admin/my-area'), hint: hintOf('/admin/my-area'), permission: 'general' },
+        { path: '/admin/audit', icon: History, label: nm('/admin/audit'), hint: hintOf('/admin/audit'), permission: 'users' },
       ]
     },
     {
       id: 'financeiro',
-      title: getLabel('financeiro', 'Cérebro Financeiro'),
+      title: getLabel('financeiro', defaultTitle('financeiro')),
       icon: TrendingUp,
       color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
       activeBorder: 'border-emerald-600',
       items: [
-        { path: '/admin/calculators', icon: Calculator, label: getLabel('/admin/calculators', 'Calculadoras'), permission: 'products', orPermission: 'users' },
-        { path: '/admin/reports', icon: LayoutDashboard, label: getLabel('/admin/reports', 'Relatórios & Vendas (Lucro)'), permission: 'overview', orPermission: ['orders'] },
-        { path: '/admin/cash', icon: DollarSign, label: getLabel('/admin/cash', 'Caixa, Contabilidade & Notas'), permission: 'financial', orPermission: ['accounting', 'documents'] },
-        { path: '/admin/financial', icon: DollarSign, label: getLabel('/admin/financial', 'Precificação, Pagamentos e Frete'), permission: 'financial' },
+        { path: '/admin/cash', icon: Wallet, label: nm('/admin/cash'), hint: hintOf('/admin/cash'), permission: 'financial', orPermission: ['accounting', 'documents'] },
+        { path: '/admin/reports', icon: LayoutDashboard, label: nm('/admin/reports'), hint: hintOf('/admin/reports'), permission: 'overview', orPermission: ['orders'] },
+        { path: '/admin/calculators', icon: Calculator, label: nm('/admin/calculators'), hint: hintOf('/admin/calculators'), permission: 'products', orPermission: 'users' },
+        { path: '/admin/financial', icon: BadgeDollarSign, label: nm('/admin/financial'), hint: hintOf('/admin/financial'), permission: 'financial' },
       ]
     },
     {
       id: 'ajuda',
-      title: getLabel('ajuda', 'Ajuda'),
+      title: getLabel('ajuda', defaultTitle('ajuda')),
       icon: HelpCircle,
       color: 'text-slate-600 bg-slate-50 border-slate-200',
       activeBorder: 'border-slate-600',
       items: [
-        { path: '/admin/help', icon: HelpCircle, label: getLabel('/admin/help', 'Ajuda & Sugestões'), permission: 'general' },
+        { path: '/admin/help', icon: HelpCircle, label: nm('/admin/help'), hint: hintOf('/admin/help'), permission: 'general' },
       ]
     },
     {
       id: 'configuracoes',
-      title: getLabel('configuracoes', 'Configurações'),
+      title: getLabel('configuracoes', defaultTitle('configuracoes')),
       icon: Settings,
       color: 'text-slate-600 bg-slate-50 border-slate-200',
       activeBorder: 'border-slate-600',
       items: [
-        { path: '/admin/settings?tab=loja', icon: Store, label: getLabel('/admin/settings?tab=loja', 'Loja & Site (marca, aparência, banners)'), permission: 'settings' },
-        { path: '/admin/settings?tab=empresa', icon: Building2, label: getLabel('/admin/settings?tab=empresa', 'Empresa & Orçamento'), permission: 'settings' },
-        { path: '/admin/settings?tab=seguranca', icon: Shield, label: getLabel('/admin/settings?tab=seguranca', 'Segurança & Menus'), permission: 'settings' },
+        { path: '/admin/settings?tab=loja', icon: Store, label: nm('/admin/settings?tab=loja'), hint: hintOf('/admin/settings?tab=loja'), permission: 'settings' },
+        { path: '/admin/settings?tab=empresa', icon: Building2, label: nm('/admin/settings?tab=empresa'), hint: hintOf('/admin/settings?tab=empresa'), permission: 'settings' },
+        { path: '/admin/settings?tab=seguranca', icon: Shield, label: nm('/admin/settings?tab=seguranca'), hint: hintOf('/admin/settings?tab=seguranca'), permission: 'settings' },
       ]
     }
   ];
@@ -430,7 +433,7 @@ export function AdminApp() {
   const userInitial = (auth.currentUser?.email || '?').charAt(0).toUpperCase();
 
   // Grupos da barra compacta: um ícone por área; Ajuda e Configurações ficam juntas em "Mais".
-  const SHORT_LABEL: Record<string, string> = { vendas: 'Vendas', producao: 'Produção', gestao: 'Gestão', financeiro: 'Finanças' };
+  const SHORT_LABEL: Record<string, string> = { vendas: 'Vendas', producao: 'Catálogo', gestao: 'Gestão', financeiro: 'Finanças' };
   const railGroups: { id: string; label: string; icon: any; sections: { title: string; items: any[] }[] }[] = [
     ...visiblePillars.filter(p => !['ajuda', 'configuracoes'].includes(p.id)).map(p => ({ id: p.id, label: SHORT_LABEL[p.id] || p.title, icon: p.icon, sections: [{ title: p.title, items: p.items as any[] }] })),
     ...(visiblePillars.some(p => ['ajuda', 'configuracoes'].includes(p.id))
@@ -524,7 +527,7 @@ export function AdminApp() {
                       <Link key={item.path} to={item.path} role="menuitem" onClick={() => setFlyout(null)}
                         className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${active ? '' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
                         style={active ? { backgroundColor: brandBg, color: brandText } : undefined}>
-                        <span className="flex items-center gap-3 min-w-0"><ItemIcon size={17} className="shrink-0" /><span className="truncate">{item.label}</span></span>
+                        <span className="flex items-center gap-3 min-w-0"><ItemIcon size={17} className="shrink-0" /><span className="min-w-0"><span className="block truncate">{item.label}</span>{item.hint && <span className="block truncate text-[10.5px] font-medium opacity-60 leading-tight">{item.hint}</span>}</span></span>
                         {item.badgeCount > 0 ? <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">{item.badgeCount}</span> : null}
                       </Link>
                     );
@@ -568,7 +571,7 @@ export function AdminApp() {
                     >
                       <span className="flex items-center gap-3 min-w-0">
                         <ItemIcon size={17} className="shrink-0" />
-                        <span className="truncate">{item.label}</span>
+                        <span className="min-w-0"><span className="block truncate">{item.label}</span>{item.hint && <span className="block truncate text-[10.5px] font-medium opacity-60 leading-tight">{item.hint}</span>}</span>
                       </span>
                       {item.badgeCount && item.badgeCount > 0 ? (
                         <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">{item.badgeCount}</span>
@@ -596,8 +599,8 @@ export function AdminApp() {
             <Suspense fallback={<div className="p-10 text-center text-sm font-semibold text-slate-400">Carregando...</div>}>
             <Routes>
               <Route path="/" element={userPermissions?.overview ? <HomeView permissions={userPermissions} onOpenExpense={() => setIsExpenseModalOpen(true)} /> : <Navigate to={getFirstAvailablePath()} replace />} />
-              <Route path="/reports" element={(userPermissions?.overview || userPermissions?.orders) ? <TabbedPage tabs={[{ id: 'geral', label: 'Visão geral', show: !!userPermissions?.overview, render: () => <Overview /> }, { id: 'vendas', label: 'Vendas e lucro', show: !!userPermissions?.orders, render: () => <Sales /> }]} /> : <AccessDenied />} />
-              <Route path="/products" element={(userPermissions?.products || userPermissions?.avulsos) ? <TabbedPage tabs={[{ id: 'catalogo', label: 'Catálogo', show: !!userPermissions?.products, render: () => <Products /> }, { id: 'kits', label: 'Kits e Combos', show: !!userPermissions?.products, render: () => <Kits /> }, { id: 'avulsos', label: `${settings?.posCustomItemLabel || 'Personalizáveis'} (PDV)`, show: !!userPermissions?.avulsos, render: () => <Avulsos /> }]} /> : <AccessDenied />} />
+              <Route path="/reports" element={(userPermissions?.overview || userPermissions?.orders) ? <TabbedPage tabs={[{ id: 'geral', label: 'Visão geral', show: !!userPermissions?.overview, render: () => <Overview /> }, { id: 'vendas', label: nm('/admin/sales'), show: !!userPermissions?.orders, render: () => <Sales /> }]} /> : <AccessDenied />} />
+              <Route path="/products" element={(userPermissions?.products || userPermissions?.avulsos) ? <TabbedPage tabs={[{ id: 'catalogo', label: 'Catálogo', show: !!userPermissions?.products, render: () => <Products /> }, { id: 'kits', label: nm('/admin/kits'), show: !!userPermissions?.products, render: () => <Kits /> }, { id: 'avulsos', label: `${settings?.posCustomItemLabel || 'Personalizáveis'} (PDV)`, show: !!userPermissions?.avulsos, render: () => <Avulsos /> }]} /> : <AccessDenied />} />
               <Route path="/custom-products" element={userPermissions?.customProducts ? <CustomProductsAdmin /> : <AccessDenied />} />
               <Route path="/my-area" element={<MyArea />} />
               <Route path="/calculator-items" element={<Navigate to="/admin/calculators?aba=impressos" replace />} />
@@ -611,17 +614,17 @@ export function AdminApp() {
               <Route path="/coupons" element={userPermissions?.coupons ? <Coupons /> : <AccessDenied />} />
               <Route path="/financial" element={userPermissions?.financial ? <Financial /> : <AccessDenied />} />
               <Route path="/agenda" element={userPermissions?.agenda ? <Agenda permissions={userPermissions} /> : <AccessDenied />} />
-              <Route path="/mockups" element={userPermissions?.products ? <TabbedPage tabs={[{ id: 'mockups', label: 'Mockups', render: () => <Mockups /> }, { id: 'instagram', label: 'Posts do Instagram', render: () => <InstagramPosts /> }]} /> : <AccessDenied />} />
+              <Route path="/mockups" element={userPermissions?.products ? <TabbedPage tabs={[{ id: 'mockups', label: 'Mockups', render: () => <Mockups /> }, { id: 'instagram', label: nm('/admin/instagram'), render: () => <InstagramPosts /> }]} /> : <AccessDenied />} />
               <Route path="/instagram" element={<Navigate to="/admin/mockups?aba=instagram" replace />} />
               <Route path="/kits" element={<Navigate to="/admin/products?aba=kits" replace />} />
-              <Route path="/materials" element={userPermissions?.products ? <TabbedPage tabs={[{ id: 'materiais', label: 'Materiais & Estoque', render: () => <Materials /> }, { id: 'fornecedores', label: 'Fornecedores', render: () => <Suppliers /> }]} /> : <AccessDenied />} />
+              <Route path="/materials" element={userPermissions?.products ? <TabbedPage tabs={[{ id: 'materiais', label: 'Materiais & Estoque', render: () => <Materials /> }, { id: 'fornecedores', label: nm('/admin/suppliers'), render: () => <Suppliers /> }]} /> : <AccessDenied />} />
               <Route path="/stock" element={<Navigate to="/admin/materials" replace />} />
               <Route path="/suppliers" element={<Navigate to="/admin/materials?aba=fornecedores" replace />} />
-              <Route path="/calculators" element={(userPermissions?.products || userPermissions?.users) ? <TabbedPage tabs={[{ id: 'custos', label: 'Custos e preço', show: !!userPermissions?.products, render: () => <Calculators /> }, { id: 'impressos', label: 'Calcular Impressos', show: !!userPermissions?.users, render: () => <CalculatorItems /> }]} /> : <AccessDenied />} />
+              <Route path="/calculators" element={(userPermissions?.products || userPermissions?.users) ? <TabbedPage tabs={[{ id: 'custos', label: 'Custos e preço', show: !!userPermissions?.products, render: () => <Calculators /> }, { id: 'impressos', label: nm('/admin/calculator-items'), show: !!userPermissions?.users, render: () => <CalculatorItems /> }]} /> : <AccessDenied />} />
               <Route path="/help" element={<TabbedPage tabs={[{ id: 'ajuda', label: 'Ajuda', render: () => <HelpView /> }, { id: 'sugestoes', label: 'Sugestões e Feedback', render: () => <Feedback /> }]} />} />
               <Route path="/feedback" element={<Navigate to="/admin/help?aba=sugestoes" replace />} />
-              <Route path="/cash" element={(userPermissions?.financial || userPermissions?.accounting || userPermissions?.documents) ? <TabbedPage tabs={[{ id: 'caixa', label: 'Caixa (Receber e Pagar)', show: !!userPermissions?.financial, render: () => <Cash /> }, { id: 'contabilidade', label: 'Contabilidade & DRE', show: !!userPermissions?.accounting, render: () => <AccountingView /> }, { id: 'notas', label: 'Notas & Documentos (NFe)', show: !!userPermissions?.documents, render: () => <Documents /> }]} /> : <AccessDenied />} />
-              <Route path="/hr" element={(userPermissions?.hr || userPermissions?.users) ? <TabbedPage tabs={[{ id: 'rh', label: 'RH, Equipe & Comissões', show: !!userPermissions?.hr, render: () => <HRView /> }, { id: 'acessos', label: 'Vendedores & Usuários', show: !!userPermissions?.users, render: () => <UsersView /> }]} /> : <AccessDenied />} />
+              <Route path="/cash" element={(userPermissions?.financial || userPermissions?.accounting || userPermissions?.documents) ? <TabbedPage tabs={[{ id: 'caixa', label: 'Caixa (Receber e Pagar)', show: !!userPermissions?.financial, render: () => <Cash /> }, { id: 'contabilidade', label: nm('/admin/accounting'), show: !!userPermissions?.accounting, render: () => <AccountingView /> }, { id: 'notas', label: nm('/admin/documents'), show: !!userPermissions?.documents, render: () => <Documents /> }]} /> : <AccessDenied />} />
+              <Route path="/hr" element={(userPermissions?.hr || userPermissions?.users) ? <TabbedPage tabs={[{ id: 'rh', label: 'RH, Equipe & Comissões', show: !!userPermissions?.hr, render: () => <HRView /> }, { id: 'acessos', label: nm('/admin/users'), show: !!userPermissions?.users, render: () => <UsersView /> }]} /> : <AccessDenied />} />
               <Route path="/accounting" element={<Navigate to="/admin/cash?aba=contabilidade" replace />} />
               <Route path="/documents" element={<Navigate to="/admin/cash?aba=notas" replace />} />
               <Route path="/users" element={<Navigate to="/admin/hr?aba=acessos" replace />} />
@@ -634,10 +637,10 @@ export function AdminApp() {
 
           {!location.pathname.startsWith('/admin/feedback') && !location.pathname.startsWith('/admin/help') && (
             <Link
-              to="/admin/feedback"
+              to="/admin/help"
               aria-label="Ajuda e sugestões"
               title="Ajuda e sugestões"
-              className="fixed bottom-40 lg:bottom-24 right-4 lg:right-6 z-30 w-12 h-12 rounded-full bg-white border border-slate-200 shadow-lg flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition"
+              className="hidden lg:flex fixed lg:bottom-24 right-4 lg:right-6 z-30 w-12 h-12 rounded-full bg-white border border-slate-200 shadow-lg flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition"
             >
               <HelpCircle size={22} />
             </Link>

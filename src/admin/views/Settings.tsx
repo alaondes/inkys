@@ -1,4 +1,12 @@
 import { useSearchParams } from 'react-router-dom';
+import { MENU_CATALOG, TAB_NAMES } from '../menuCatalog';
+
+const GRUPO_ESTILO: Record<string, { accentBg: string; badgeColor: string }> = {
+  vendas: { accentBg: 'bg-blue-50/60 border-blue-200 text-blue-900', badgeColor: 'bg-blue-600 text-white' },
+  producao: { accentBg: 'bg-amber-50/60 border-amber-200 text-amber-900', badgeColor: 'bg-amber-600 text-white' },
+  gestao: { accentBg: 'bg-purple-50/60 border-purple-200 text-purple-900', badgeColor: 'bg-purple-600 text-white' },
+  financeiro: { accentBg: 'bg-emerald-50/60 border-emerald-200 text-emerald-900', badgeColor: 'bg-emerald-600 text-white' },
+};
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { CreditCard, Smartphone, Banknote, Save, MessageCircle, Plus, Trash2, Upload, Layout, Palette, Store, Truck, Shield, ShoppingCart, Image, Settings as SettingsIcon, Link, Sparkles, Type, Calculator, Percent, DollarSign, HelpCircle, CheckCircle2, TrendingUp, Package, Receipt, Building2, Zap, Home, Users, PieChart, Megaphone, Laptop , ArrowUp, ArrowDown } from 'lucide-react';
@@ -288,14 +296,7 @@ export function AdminSettings() {
   
   const handleMoveMenu = (groupId: string, itemPath: string, direction: 'up' | 'down') => {
     setMenuOrder(prev => {
-      const order = prev[groupId] || (
-        [
-          { id: 'vendas', items: ['/admin/pos', '/admin/quotes', '/admin/orders', '/admin/coupons'] },
-          { id: 'producao', items: ['/admin/production', '/admin/products', '/admin/avulsos', '/admin/custom-products'] },
-          { id: 'gestao', items: ['/admin/customers', '/admin/hr', '/admin/users'] },
-          { id: 'financeiro', items: ['/admin', '/admin/financial', '/admin/accounting', '/admin/documents', '/admin/settings'] }
-        ].find(g => g.id === groupId)?.items || []
-      );
+      const order = prev[groupId] || MENU_CATALOG.find(g => g.id === groupId)?.items.map(i => i.path) || [];
       
       const newOrder = [...order];
       const index = newOrder.indexOf(itemPath);
@@ -1197,58 +1198,22 @@ setFooterSettings({ ...footerSettings, footerLogoUrl: resized });
             </div>
             <div className="space-y-6">
               {[
+                ...MENU_CATALOG.map((g, n) => ({
+                  id: g.id,
+                  defaultTitle: g.title,
+                  badge: `Grupo ${n + 1} - ${g.title}`,
+                  accentBg: GRUPO_ESTILO[g.id]?.accentBg || 'bg-slate-50/60 border-slate-200 text-slate-900',
+                  badgeColor: GRUPO_ESTILO[g.id]?.badgeColor || 'bg-slate-600 text-white',
+                  items: g.items.map(i => ({ key: i.path, defaultLabel: i.label, path: i.path })),
+                })),
                 {
-                  id: 'vendas',
-                  defaultTitle: 'Vendas & Balcão',
-                  badge: 'Pilar 1 - Vendas',
-                  accentBg: 'bg-blue-50/60 border-blue-200 text-blue-900',
-                  badgeColor: 'bg-blue-600 text-white',
-                  items: [
-                    { key: '/admin/pos', defaultLabel: 'Novo Pedido / PDV', path: '/admin/pos' },
-                    { key: '/admin/quotes', defaultLabel: 'Orçamentos & Cotações', path: '/admin/quotes' },
-                    { key: '/admin/orders', defaultLabel: 'Pedidos Ativos', path: '/admin/orders' },
-                    { key: '/admin/coupons', defaultLabel: 'Cupons de Desconto', path: '/admin/coupons' },
-                  ]
+                  id: 'abas',
+                  defaultTitle: 'Abas dentro das telas',
+                  badge: 'Abas (dentro das telas)',
+                  accentBg: 'bg-slate-50/60 border-slate-200 text-slate-900',
+                  badgeColor: 'bg-slate-600 text-white',
+                  items: TAB_NAMES.map(i => ({ key: i.path, defaultLabel: i.label, path: i.path })),
                 },
-                {
-                  id: 'producao',
-                  defaultTitle: 'Produção & Mídias',
-                  badge: 'Pilar 2 - Produção',
-                  accentBg: 'bg-amber-50/60 border-amber-200 text-amber-900',
-                  badgeColor: 'bg-amber-600 text-white',
-                  items: [
-                    { key: '/admin/production', defaultLabel: 'Fila de Produção', path: '/admin/production' },
-                    { key: '/admin/products', defaultLabel: 'Produtos & Catálogo', path: '/admin/products' },
-                                        { key: '/admin/avulsos', defaultLabel: `Atendimento & ${settings?.posCustomItemLabel || 'Personalizáveis'}`, path: '/admin/avulsos' },
-                    { key: '/admin/custom-products', defaultLabel: 'Personalizados & Brindes', path: '/admin/custom-products' },
-                  ]
-                },
-                {
-                  id: 'gestao',
-                  defaultTitle: 'Gestão & Pessoal',
-                  badge: 'Pilar 3 - Gestão',
-                  accentBg: 'bg-purple-50/60 border-purple-200 text-purple-900',
-                  badgeColor: 'bg-purple-600 text-white',
-                  items: [
-                    { key: '/admin/customers', defaultLabel: 'Cadastro de Clientes', path: '/admin/customers' },
-                    { key: '/admin/hr', defaultLabel: 'RH, Equipe & Comissões', path: '/admin/hr' },
-                    { key: '/admin/users', defaultLabel: 'Vendedores & Usuários', path: '/admin/users' },
-                  ]
-                },
-                {
-                  id: 'financeiro',
-                  defaultTitle: 'Cérebro Financeiro',
-                  badge: 'Pilar 4 - Financeiro',
-                  accentBg: 'bg-emerald-50/60 border-emerald-200 text-emerald-900',
-                  badgeColor: 'bg-emerald-600 text-white',
-                  items: [
-                    { key: '/admin', defaultLabel: 'Painel & Resumo', path: '/admin' },
-                    { key: '/admin/financial', defaultLabel: 'Precificação, Pagamentos e Frete', path: '/admin/financial' },
-                    { key: '/admin/accounting', defaultLabel: 'Contabilidade & DRE', path: '/admin/accounting' },
-                    { key: '/admin/documents', defaultLabel: 'Notas & Documentos (NFe)', path: '/admin/documents' },
-                    { key: '/admin/settings', defaultLabel: 'Configurações', path: '/admin/settings' },
-                  ]
-                }
               ].map((group) => (
                 <div key={group.id} className="border border-slate-200 rounded-2xl overflow-hidden shadow-sm bg-white">
                   {/* Group Header */}
@@ -1257,9 +1222,9 @@ setFooterSettings({ ...footerSettings, footerLogoUrl: resized });
                       <span className={`text-[10px] font-black tracking-wider uppercase px-2.5 py-1 rounded-full ${group.badgeColor}`}>
                         {group.badge}
                       </span>
-                      <span className="text-xs text-slate-500 font-bold uppercase">Título do Grupo</span>
+                      <span className="text-xs text-slate-500 font-bold uppercase">{group.id === 'abas' ? 'Nomes das abas que ficam dentro das telas' : 'Título do Grupo'}</span>
                     </div>
-                    <div className="flex-1 max-w-sm">
+                    <div className={`flex-1 max-w-sm ${group.id === 'abas' ? 'hidden' : ''}`}>
                       <input
                         type="text"
                         value={customMenuLabels[group.id] ?? ''}
