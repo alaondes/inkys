@@ -292,6 +292,7 @@ export function AdminApp() {
         { path: '/admin/pos', icon: ShoppingCart, label: nm('/admin/pos'), hint: hintOf('/admin/pos'), permission: 'pos', badge: 'Rápido' },
         { path: '/admin/quotes', icon: FileText, label: nm('/admin/quotes'), hint: hintOf('/admin/quotes'), permission: 'quotes' },
         { path: '/admin/orders', icon: ClipboardList, label: nm('/admin/orders'), hint: hintOf('/admin/orders'), permission: 'orders', badgeCount: pendingCount },
+        { path: '/admin/customers', icon: Users, label: nm('/admin/customers'), hint: hintOf('/admin/customers'), permission: 'customers' },
         { path: '/admin/production', icon: Layers, label: nm('/admin/production'), hint: hintOf('/admin/production'), permission: 'production', hideIfHas: 'orders' },
         { path: '/admin/agenda', icon: CalendarDays, label: nm('/admin/agenda'), hint: hintOf('/admin/agenda'), permission: 'agenda' },
         { path: '/admin/coupons', icon: Ticket, label: nm('/admin/coupons'), hint: hintOf('/admin/coupons'), permission: 'coupons' },
@@ -317,10 +318,8 @@ export function AdminApp() {
       color: 'text-purple-600 bg-purple-50 border-purple-200',
       activeBorder: 'border-purple-600',
       items: [
-        { path: '/admin/customers', icon: Users, label: nm('/admin/customers'), hint: hintOf('/admin/customers'), permission: 'customers' },
         { path: '/admin/hr', icon: UsersRound, label: nm('/admin/hr'), hint: hintOf('/admin/hr'), permission: 'hr', orPermission: ['users'] },
         { path: '/admin/my-area', icon: UserCircle, label: nm('/admin/my-area'), hint: hintOf('/admin/my-area'), permission: 'general' },
-        { path: '/admin/audit', icon: History, label: nm('/admin/audit'), hint: hintOf('/admin/audit'), permission: 'users' },
       ]
     },
     {
@@ -333,7 +332,6 @@ export function AdminApp() {
         { path: '/admin/cash', icon: Wallet, label: nm('/admin/cash'), hint: hintOf('/admin/cash'), permission: 'financial', orPermission: ['accounting', 'documents'] },
         { path: '/admin/reports', icon: LayoutDashboard, label: nm('/admin/reports'), hint: hintOf('/admin/reports'), permission: 'overview', orPermission: ['orders'] },
         { path: '/admin/calculators', icon: Calculator, label: nm('/admin/calculators'), hint: hintOf('/admin/calculators'), permission: 'products', orPermission: 'users' },
-        { path: '/admin/financial', icon: BadgeDollarSign, label: nm('/admin/financial'), hint: hintOf('/admin/financial'), permission: 'financial' },
       ]
     },
     {
@@ -355,7 +353,9 @@ export function AdminApp() {
       items: [
         { path: '/admin/settings?tab=loja', icon: Store, label: nm('/admin/settings?tab=loja'), hint: hintOf('/admin/settings?tab=loja'), permission: 'settings' },
         { path: '/admin/settings?tab=empresa', icon: Building2, label: nm('/admin/settings?tab=empresa'), hint: hintOf('/admin/settings?tab=empresa'), permission: 'settings' },
+        { path: '/admin/financial', icon: BadgeDollarSign, label: nm('/admin/financial'), hint: hintOf('/admin/financial'), permission: 'financial' },
         { path: '/admin/settings?tab=seguranca', icon: Shield, label: nm('/admin/settings?tab=seguranca'), hint: hintOf('/admin/settings?tab=seguranca'), permission: 'settings' },
+        { path: '/admin/audit', icon: History, label: nm('/admin/audit'), hint: hintOf('/admin/audit'), permission: 'users' },
       ]
     }
   ];
@@ -488,6 +488,9 @@ export function AdminApp() {
           </button>
           <button onClick={() => setIsCommandPaletteOpen(true)} className="lg:hidden p-2 rounded-xl hover:bg-black/10" aria-label="Buscar">
             <Search size={20} />
+          </button>
+          <button onClick={() => window.dispatchEvent(new CustomEvent('open-screen-help'))} className="lg:hidden p-2 rounded-xl hover:bg-black/10" aria-label="Ajuda desta tela">
+            <HelpCircle size={20} />
           </button>
           <PushSetup />
           <AlertsBell />

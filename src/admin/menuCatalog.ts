@@ -13,6 +13,7 @@ export const MENU_CATALOG: MenuGroup[] = [
       { path: '/admin/pos', label: 'Novo Pedido', hint: 'vender no balcão ou por WhatsApp' },
       { path: '/admin/quotes', label: 'Orçamentos', hint: 'enviar preço e virar pedido' },
       { path: '/admin/orders', label: 'Pedidos & Produção', hint: 'lista e quadro de produção' },
+      { path: '/admin/customers', label: 'Clientes', hint: 'quem compra de você' },
       { path: '/admin/agenda', label: 'Agenda', hint: 'entregas, contas e tarefas' },
       { path: '/admin/coupons', label: 'Cupons de Desconto' },
     ],
@@ -31,9 +32,7 @@ export const MENU_CATALOG: MenuGroup[] = [
     id: 'gestao', title: 'Gestão & Pessoal',
     items: [
       { path: '/admin/my-area', label: 'Minha Área', hint: 'suas vendas e comissão' },
-      { path: '/admin/customers', label: 'Clientes' },
       { path: '/admin/hr', label: 'Equipe', hint: 'RH, comissões e vendedores' },
-      { path: '/admin/audit', label: 'Histórico e Backup' },
     ],
   },
   {
@@ -42,7 +41,6 @@ export const MENU_CATALOG: MenuGroup[] = [
       { path: '/admin/calculators', label: 'Calculadoras', hint: 'valor da hora, tinta e impressos' },
       { path: '/admin/reports', label: 'Relatórios', hint: 'visão geral e vendas com lucro' },
       { path: '/admin/cash', label: 'Caixa & Contabilidade', hint: 'caixa, DRE e notas fiscais' },
-      { path: '/admin/financial', label: 'Preços, Pagamentos e Frete' },
     ],
   },
   {
@@ -54,7 +52,9 @@ export const MENU_CATALOG: MenuGroup[] = [
     items: [
       { path: '/admin/settings?tab=loja', label: 'Loja & Site', hint: 'marca, aparência e banners' },
       { path: '/admin/settings?tab=empresa', label: 'Empresa & Orçamento' },
+      { path: '/admin/financial', label: 'Preços, Pagamentos e Frete', hint: 'margem, PIX, cartão e frete' },
       { path: '/admin/settings?tab=seguranca', label: 'Segurança & Menus', hint: 'acessos e nomes do menu' },
+      { path: '/admin/audit', label: 'Histórico e Backup', hint: 'quem mexeu em quê e cópia de segurança' },
     ],
   },
 ];

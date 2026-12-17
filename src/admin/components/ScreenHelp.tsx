@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { HelpCircle, X } from 'lucide-react';
 import { ajudaDaTela } from '../helpCatalog';
@@ -9,15 +9,23 @@ export function ScreenHelp() {
   const [aberto, setAberto] = useState(false);
   const tela = ajudaDaTela(pathname);
 
+  // No celular, o botão "?" fica no topo da tela e avisa por este evento.
+  useEffect(() => {
+    const abrir = () => setAberto(true);
+    window.addEventListener('open-screen-help', abrir);
+    return () => window.removeEventListener('open-screen-help', abrir);
+  }, []);
+  useEffect(() => { setAberto(false); }, [pathname]);
+
   // Na própria tela de Ajuda o botão não faz sentido.
   if (pathname.startsWith('/admin/help') || pathname.startsWith('/admin/feedback')) return null;
 
   return (
-    <div className="hidden lg:block">
+    <div>
       {aberto && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setAberto(false)} />
-          <div className="fixed bottom-40 right-6 z-40 w-80 max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-3xl shadow-2xl p-5 animate-in fade-in zoom-in-95 duration-150">
+          <div className="fixed bottom-0 inset-x-0 lg:inset-x-auto lg:bottom-40 lg:right-6 z-40 lg:w-80 max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-t-3xl lg:rounded-3xl shadow-2xl p-5 pb-8 lg:pb-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-start justify-between gap-3 mb-2">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Ajuda desta tela</p>
@@ -44,7 +52,7 @@ export function ScreenHelp() {
         onClick={() => setAberto(v => !v)}
         aria-label="Ajuda desta tela"
         title="Ajuda desta tela"
-        className="fixed bottom-24 right-6 z-30 w-12 h-12 rounded-full bg-white border border-slate-200 shadow-lg flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition"
+        className="hidden lg:flex fixed bottom-24 right-6 z-30 w-12 h-12 rounded-full bg-white border border-slate-200 shadow-lg flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition"
       >
         <HelpCircle size={22} />
       </button>
