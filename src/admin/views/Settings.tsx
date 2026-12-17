@@ -458,7 +458,33 @@ export function AdminSettings() {
 
       {/* Main Content Area */}
       <div className="flex-1 space-y-8 bg-white border border-gray-100 p-6 md:p-8 rounded-3xl shadow-sm min-h-[600px]">
-        
+
+        {/* Abas do grupo: o menu lateral tem só 3 entradas de Configurações; o resto fica aqui em cima. */}
+        {(() => {
+          const grupo = ['loja', 'vitrine', 'banners', 'footer'].includes(activeTab)
+            ? [['loja', 'Loja & Marca'], ['vitrine', 'Aparência'], ['banners', 'Banners (Carrossel)'], ['footer', 'Rodapé']]
+            : ['seguranca', 'menu'].includes(activeTab)
+              ? [['seguranca', 'Segurança'], ['menu', 'Personalizar Menus']]
+              : [];
+          if (grupo.length === 0) return null;
+          return (
+            <div className="flex flex-wrap gap-2 -mt-2" role="tablist">
+              {grupo.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === id}
+                  onClick={() => setActiveTab(id)}
+                  className={`px-4 py-2 rounded-full text-sm font-bold border transition-colors ${activeTab === id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          );
+        })()}
+
         {activeTab === 'loja' && (
           <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-500">
             <div>
