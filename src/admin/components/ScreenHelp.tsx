@@ -24,8 +24,8 @@ export function ScreenHelp() {
     <div>
       {aberto && (
         <>
-          <div className="fixed inset-0 z-30" onClick={() => setAberto(false)} />
-          <div className="fixed bottom-0 inset-x-0 lg:inset-x-auto lg:bottom-40 lg:right-6 z-40 lg:w-80 max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-t-3xl lg:rounded-3xl shadow-2xl p-5 pb-8 lg:pb-5 animate-in fade-in zoom-in-95 duration-150">
+          <div className="fixed inset-0 z-[60]" onClick={() => setAberto(false)} />
+          <div className="fixed bottom-0 inset-x-0 lg:inset-x-auto lg:bottom-40 lg:right-6 z-[70] lg:w-80 max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-t-3xl lg:rounded-3xl shadow-2xl p-5 pb-8 lg:pb-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-start justify-between gap-3 mb-2">
               <div>
                 <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Ajuda desta tela</p>
