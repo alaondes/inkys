@@ -65,7 +65,7 @@ export function ProductsHeader({ productCount, bannerCount, showBanners, onToggl
 
         <button
           type="button"
-          onClick={() => navigate('/admin/kits')}
+          onClick={() => navigate('/admin/products?aba=kits')}
           className="px-3.5 py-2.5 rounded-2xl font-bold text-xs bg-slate-100/80 text-slate-700 border border-slate-200/80 hover:bg-slate-200/80 flex items-center gap-2 transition-all"
         >
           <Boxes size={15} /> Novo Kit

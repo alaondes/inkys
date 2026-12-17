@@ -276,7 +276,6 @@ export function AdminApp() {
         { path: '/admin/agenda', icon: CalendarDays, label: getLabel('/admin/agenda', 'Agenda'), permission: 'agenda' },
         { path: '/admin/quotes', icon: FileText, label: getLabel('/admin/quotes', 'Orçamentos & Cotações'), permission: 'quotes' },
         { path: '/admin/orders', icon: ShoppingBag, label: getLabel('/admin/orders', 'Pedidos & Produção'), permission: 'orders', badgeCount: pendingCount },
-        { path: '/admin/sales', icon: Receipt, label: getLabel('/admin/sales', 'Vendas Detalhadas (Lucro)'), permission: 'orders' },
         { path: '/admin/coupons', icon: Ticket, label: getLabel('/admin/coupons', 'Cupons de Desconto'), permission: 'coupons' },
       ]
     },
@@ -288,10 +287,8 @@ export function AdminApp() {
       activeBorder: 'border-amber-600',
       items: [
         { path: '/admin/production', icon: Layers, label: getLabel('/admin/production', 'Fila de Produção'), permission: 'production', hideIfHas: 'orders' },
-        { path: '/admin/products', icon: Package, label: getLabel('/admin/products', 'Produtos & Catálogo'), permission: 'products' },
+        { path: '/admin/products', icon: Package, label: getLabel('/admin/products', 'Produtos, Kits & Itens do PDV'), permission: 'products', orPermission: 'avulsos' },
         { path: '/admin/mockups', icon: ImageIcon, label: getLabel('/admin/mockups', 'Mídias (Mockups e Instagram)'), permission: 'products' },
-                { path: '/admin/avulsos', icon: Layers, label: getLabel('/admin/avulsos', `Atendimento & ${settings?.posCustomItemLabel || 'Personalizáveis'}`), permission: 'avulsos' },
-        { path: '/admin/kits', icon: Boxes, label: getLabel('/admin/kits', 'Kits e Combos'), permission: 'products' },
         { path: '/admin/materials', icon: Package, label: getLabel('/admin/materials', 'Estoque (Materiais e Fornecedores)'), permission: 'products' },
         { path: '/admin/custom-products', icon: Sparkles, label: getLabel('/admin/custom-products', 'Personalizados & Brindes'), permission: 'customProducts' },
       ]
@@ -305,8 +302,7 @@ export function AdminApp() {
       items: [
         { path: '/admin/my-area', icon: UserCheck, label: getLabel('/admin/my-area', 'Minha Área (Vendas e Comissão)'), permission: 'general' },
         { path: '/admin/customers', icon: Users, label: getLabel('/admin/customers', 'Cadastro de Clientes'), permission: 'customers' },
-        { path: '/admin/hr', icon: UserCheck, label: getLabel('/admin/hr', 'RH, Equipe & Comissões'), permission: 'hr' },
-        { path: '/admin/users', icon: Shield, label: getLabel('/admin/users', 'Vendedores & Usuários'), permission: 'users' },
+        { path: '/admin/hr', icon: UserCheck, label: getLabel('/admin/hr', 'Equipe (RH, Comissões e Vendedores)'), permission: 'hr', orPermission: ['users'] },
         { path: '/admin/audit', icon: History, label: getLabel('/admin/audit', 'Histórico e Backup'), permission: 'users' },
       ]
     },
@@ -318,11 +314,9 @@ export function AdminApp() {
       activeBorder: 'border-emerald-600',
       items: [
         { path: '/admin/calculators', icon: Calculator, label: getLabel('/admin/calculators', 'Calculadoras'), permission: 'products', orPermission: 'users' },
-        { path: '/admin/reports', icon: LayoutDashboard, label: getLabel('/admin/reports', 'Relatórios & Gráficos'), permission: 'overview' },
-        { path: '/admin/cash', icon: DollarSign, label: getLabel('/admin/cash', 'Caixa (Receber e Pagar)'), permission: 'financial' },
+        { path: '/admin/reports', icon: LayoutDashboard, label: getLabel('/admin/reports', 'Relatórios & Vendas (Lucro)'), permission: 'overview', orPermission: ['orders'] },
+        { path: '/admin/cash', icon: DollarSign, label: getLabel('/admin/cash', 'Caixa, Contabilidade & Notas'), permission: 'financial', orPermission: ['accounting', 'documents'] },
         { path: '/admin/financial', icon: DollarSign, label: getLabel('/admin/financial', 'Precificação, Pagamentos e Frete'), permission: 'financial' },
-        { path: '/admin/accounting', icon: BookOpen, label: getLabel('/admin/accounting', 'Contabilidade & DRE'), permission: 'accounting' },
-        { path: '/admin/documents', icon: FileText, label: getLabel('/admin/documents', 'Notas & Documentos (NFe)'), permission: 'documents' },
       ]
     },
     {
@@ -377,7 +371,7 @@ export function AdminApp() {
   const buttonColor = (settings as any)?.adminButtonColor || '';
 
   const visiblePillars = PILLARS.map(pillar => {
-    const items = (pillar.items as any[]).filter((item: any) => (userPermissions?.[item.permission] || (item.orPermission && userPermissions?.[item.orPermission])) && !(item.hideIfHas && userPermissions?.[item.hideIfHas]));
+    const items = (pillar.items as any[]).filter((item: any) => (userPermissions?.[item.permission] || ([] as string[]).concat(item.orPermission || []).some(k => userPermissions?.[k])) && !(item.hideIfHas && userPermissions?.[item.hideIfHas]));
     if (settings?.menuOrder && settings.menuOrder[pillar.id]) {
       const order = settings.menuOrder[pillar.id];
       items.sort((a, b) => {
@@ -602,35 +596,35 @@ export function AdminApp() {
             <Suspense fallback={<div className="p-10 text-center text-sm font-semibold text-slate-400">Carregando...</div>}>
             <Routes>
               <Route path="/" element={userPermissions?.overview ? <HomeView permissions={userPermissions} onOpenExpense={() => setIsExpenseModalOpen(true)} /> : <Navigate to={getFirstAvailablePath()} replace />} />
-              <Route path="/reports" element={userPermissions?.overview ? <Overview /> : <AccessDenied />} />
-              <Route path="/products" element={userPermissions?.products ? <Products /> : <AccessDenied />} />
+              <Route path="/reports" element={(userPermissions?.overview || userPermissions?.orders) ? <TabbedPage tabs={[{ id: 'geral', label: 'Visão geral', show: !!userPermissions?.overview, render: () => <Overview /> }, { id: 'vendas', label: 'Vendas e lucro', show: !!userPermissions?.orders, render: () => <Sales /> }]} /> : <AccessDenied />} />
+              <Route path="/products" element={(userPermissions?.products || userPermissions?.avulsos) ? <TabbedPage tabs={[{ id: 'catalogo', label: 'Catálogo', show: !!userPermissions?.products, render: () => <Products /> }, { id: 'kits', label: 'Kits e Combos', show: !!userPermissions?.products, render: () => <Kits /> }, { id: 'avulsos', label: `${settings?.posCustomItemLabel || 'Personalizáveis'} (PDV)`, show: !!userPermissions?.avulsos, render: () => <Avulsos /> }]} /> : <AccessDenied />} />
               <Route path="/custom-products" element={userPermissions?.customProducts ? <CustomProductsAdmin /> : <AccessDenied />} />
               <Route path="/my-area" element={<MyArea />} />
               <Route path="/calculator-items" element={<Navigate to="/admin/calculators?aba=impressos" replace />} />
-              <Route path="/sales" element={userPermissions?.orders ? <Sales /> : <AccessDenied />} />
+              <Route path="/sales" element={<Navigate to="/admin/reports?aba=vendas" replace />} />
               <Route path="/orders" element={userPermissions?.orders ? <Orders initialMode="table" /> : <AccessDenied />} />
               <Route path="/production" element={userPermissions?.production ? <Orders initialMode="kanban" /> : <AccessDenied />} />
               <Route path="/quotes" element={userPermissions?.quotes ? <Quotes /> : <AccessDenied />} />
               <Route path="/pos" element={userPermissions?.pos ? <Pos /> : <AccessDenied />} />
-              <Route path="/avulsos" element={userPermissions?.avulsos ? <Avulsos /> : <AccessDenied />} />
+              <Route path="/avulsos" element={<Navigate to="/admin/products?aba=avulsos" replace />} />
               <Route path="/customers" element={userPermissions?.customers ? <Customers /> : <AccessDenied />} />
               <Route path="/coupons" element={userPermissions?.coupons ? <Coupons /> : <AccessDenied />} />
               <Route path="/financial" element={userPermissions?.financial ? <Financial /> : <AccessDenied />} />
               <Route path="/agenda" element={userPermissions?.agenda ? <Agenda permissions={userPermissions} /> : <AccessDenied />} />
               <Route path="/mockups" element={userPermissions?.products ? <TabbedPage tabs={[{ id: 'mockups', label: 'Mockups', render: () => <Mockups /> }, { id: 'instagram', label: 'Posts do Instagram', render: () => <InstagramPosts /> }]} /> : <AccessDenied />} />
               <Route path="/instagram" element={<Navigate to="/admin/mockups?aba=instagram" replace />} />
-              <Route path="/kits" element={userPermissions?.products ? <Kits /> : <AccessDenied />} />
+              <Route path="/kits" element={<Navigate to="/admin/products?aba=kits" replace />} />
               <Route path="/materials" element={userPermissions?.products ? <TabbedPage tabs={[{ id: 'materiais', label: 'Materiais & Estoque', render: () => <Materials /> }, { id: 'fornecedores', label: 'Fornecedores', render: () => <Suppliers /> }]} /> : <AccessDenied />} />
               <Route path="/stock" element={<Navigate to="/admin/materials" replace />} />
               <Route path="/suppliers" element={<Navigate to="/admin/materials?aba=fornecedores" replace />} />
               <Route path="/calculators" element={(userPermissions?.products || userPermissions?.users) ? <TabbedPage tabs={[{ id: 'custos', label: 'Custos e preço', show: !!userPermissions?.products, render: () => <Calculators /> }, { id: 'impressos', label: 'Calcular Impressos', show: !!userPermissions?.users, render: () => <CalculatorItems /> }]} /> : <AccessDenied />} />
               <Route path="/help" element={<TabbedPage tabs={[{ id: 'ajuda', label: 'Ajuda', render: () => <HelpView /> }, { id: 'sugestoes', label: 'Sugestões e Feedback', render: () => <Feedback /> }]} />} />
               <Route path="/feedback" element={<Navigate to="/admin/help?aba=sugestoes" replace />} />
-              <Route path="/cash" element={userPermissions?.financial ? <Cash /> : <AccessDenied />} />
-              <Route path="/hr" element={userPermissions?.hr ? <HRView /> : <AccessDenied />} />
-              <Route path="/accounting" element={userPermissions?.accounting ? <AccountingView /> : <AccessDenied />} />
-              <Route path="/documents" element={userPermissions?.documents ? <Documents /> : <AccessDenied />} />
-              <Route path="/users" element={userPermissions?.users ? <UsersView /> : <AccessDenied />} />
+              <Route path="/cash" element={(userPermissions?.financial || userPermissions?.accounting || userPermissions?.documents) ? <TabbedPage tabs={[{ id: 'caixa', label: 'Caixa (Receber e Pagar)', show: !!userPermissions?.financial, render: () => <Cash /> }, { id: 'contabilidade', label: 'Contabilidade & DRE', show: !!userPermissions?.accounting, render: () => <AccountingView /> }, { id: 'notas', label: 'Notas & Documentos (NFe)', show: !!userPermissions?.documents, render: () => <Documents /> }]} /> : <AccessDenied />} />
+              <Route path="/hr" element={(userPermissions?.hr || userPermissions?.users) ? <TabbedPage tabs={[{ id: 'rh', label: 'RH, Equipe & Comissões', show: !!userPermissions?.hr, render: () => <HRView /> }, { id: 'acessos', label: 'Vendedores & Usuários', show: !!userPermissions?.users, render: () => <UsersView /> }]} /> : <AccessDenied />} />
+              <Route path="/accounting" element={<Navigate to="/admin/cash?aba=contabilidade" replace />} />
+              <Route path="/documents" element={<Navigate to="/admin/cash?aba=notas" replace />} />
+              <Route path="/users" element={<Navigate to="/admin/hr?aba=acessos" replace />} />
               <Route path="/audit" element={userPermissions?.users ? <Audit /> : <AccessDenied />} />
               <Route path="/settings" element={userPermissions?.settings ? <AdminSettings /> : <AccessDenied />} />
               <Route path="*" element={<Navigate to="/admin" replace />} />
