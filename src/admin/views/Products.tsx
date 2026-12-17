@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Product } from '../../data/products';
 import { SkuPatternManager } from '../components/SkuPatternManager';
@@ -10,6 +11,7 @@ import { CategoryFilterPills, SearchAndViewBar, UnsavedOrderAlert, ViewMode } fr
 import { ProductGrid, ProductListActions, ProductMobileList, ProductTable } from './products/ProductLists';
 import { ProductFormModal } from './products/form/ProductFormModal';
 import { CategoriesModal } from './products/CategoriesModal';
+import { QuickOrganizeModal } from './products/QuickOrganizeModal';
 import { ProfitBreakdownModal } from './products/ProfitBreakdownModal';
 import { computeRulesBasedPrice, formatBRL, withErrorDetails } from './products/utils';
 import { getProductType } from '../../utils/productType';
@@ -19,6 +21,8 @@ export function Products() {
   const { products, setProducts, updateProduct, deleteProduct } = useProducts();
   const { settings } = useSettings();
   const banners = useProductBanners();
+  const navigate = useNavigate();
+  const [organizeProduct, setOrganizeProduct] = useState<Product | null>(null);
 
   const [search, setSearch] = useState('');
   const [showBanners, setShowBanners] = useState(false);
@@ -216,6 +220,8 @@ export function Products() {
     onRecalculatePrice: handleRecalculateSingleProductPrice,
     onToggleHidden: handleToggleHidden,
     onDuplicate: handleDuplicate,
+    onOrganize: setOrganizeProduct,
+    onSell: (product) => navigate('/admin/pos', { state: { addProduct: product } }),
     selectedIds,
     onToggleSelect: toggleSelect,
     confirmDeleteId,
@@ -350,6 +356,8 @@ export function Products() {
       {profitModalProduct && (
         <ProfitBreakdownModal product={profitModalProduct} onClose={() => setProfitModalProduct(null)} />
       )}
+
+      {organizeProduct && <QuickOrganizeModal product={organizeProduct} onClose={() => setOrganizeProduct(null)} onSaved={(u) => setLocalProducts(prev => prev.map(p => p.id === u.id ? u : p))} />}
     </div>
   );
 }

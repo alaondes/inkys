@@ -1,9 +1,10 @@
-import { Edit2, Trash2, PieChart, RefreshCw, Eye, EyeOff, Copy } from 'lucide-react';
+import { Edit2, Trash2, PieChart, RefreshCw, Eye, EyeOff, Copy, Tags, ShoppingCart } from 'lucide-react';
 import { formatPrice, Product } from '../../../data/products';
 import { useSettings } from '../../../context/SettingsContext';
 import { calculateActualProductProfitability } from '../../../lib/pricingUtils';
 import { smallImageUrl } from '../../../lib/urlUtils';
 import { fallbackOnError, productThumb } from './utils';
+import { getProductType } from '../../../utils/productType';
 
 export interface ProductListActions {
   onEdit: (product: Product) => void;
@@ -11,6 +12,8 @@ export interface ProductListActions {
   onRecalculatePrice: (product: Product) => void;
   onToggleHidden: (product: Product) => void;
   onDuplicate: (product: Product) => void;
+  onOrganize: (product: Product) => void;
+  onSell: (product: Product) => void;
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
   confirmDeleteId: string | null;
@@ -93,7 +96,7 @@ export function ProductMobileList({ products, onEdit, onShowProfit, onToggleHidd
 }
 
 /** Desktop: clean cards grid. */
-export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice, onToggleHidden, onDuplicate, selectedIds, onToggleSelect, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
+export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice, onToggleHidden, onDuplicate, onOrganize, onSell, selectedIds, onToggleSelect, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
   const profitOf = useProfitability();
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -128,7 +131,8 @@ export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice
               </div>
 
               <div className="space-y-1">
-                {product.sku && <span className="text-[10px] text-slate-400 font-mono bg-slate-100 px-1.5 py-0.2 rounded">{product.sku}</span>}
+                <button type="button" onClick={() => onOrganize(product)} title="Editar código, categoria e tipo" className="text-[10px] text-slate-400 font-mono bg-slate-100 hover:bg-slate-200 px-1.5 py-0.2 rounded">{product.sku || 'Sem código'}</button>
+                <span className="ml-1.5 text-[10px] text-slate-500 font-bold">{getProductType(product)}</span>
                 <h4 className="font-extrabold text-slate-900 text-sm line-clamp-2 leading-snug">{product.name}</h4>
                 <div className="flex items-center justify-between pt-2">
                   <span className="text-base font-black text-slate-900">{formatPrice(product.price)}</span>
@@ -162,6 +166,22 @@ export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice
                 title="Duplicar produto"
               >
                 <Copy size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onSell(product)}
+                className="p-2 bg-slate-900 text-white hover:bg-slate-700 rounded-xl transition-all"
+                title="Vender: abre o PDV com este produto"
+              >
+                <ShoppingCart size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onOrganize(product)}
+                className="p-2 bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-xl transition-all"
+                title="Código, categoria e tipo"
+              >
+                <Tags size={15} />
               </button>
               <button
                 type="button"
@@ -201,7 +221,7 @@ export function ProductGrid({ products, onEdit, onShowProfit, onRecalculatePrice
 }
 
 /** Desktop: table view. */
-export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePrice, onToggleHidden, onDuplicate, selectedIds, onToggleSelect, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
+export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePrice, onToggleHidden, onDuplicate, onOrganize, onSell, selectedIds, onToggleSelect, confirmDeleteId, onAskDelete, onConfirmDelete }: ProductListProps) {
   const profitOf = useProfitability();
   return (
     <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xs overflow-hidden overflow-x-auto">
@@ -265,6 +285,12 @@ export function ProductTable({ products, onEdit, onShowProfit, onRecalculatePric
                     </button>
                     <button onClick={() => onDuplicate(product)} className="p-2 text-slate-500 hover:bg-slate-100 rounded-xl transition-colors" title="Duplicar produto">
                       <Copy size={15} />
+                    </button>
+                    <button onClick={() => onSell(product)} className="p-2 text-slate-900 hover:bg-slate-100 rounded-xl transition-colors" title="Vender: abre o PDV com este produto">
+                      <ShoppingCart size={15} />
+                    </button>
+                    <button onClick={() => onOrganize(product)} className="p-2 text-slate-500 hover:bg-slate-100 rounded-xl transition-colors" title="Código, categoria e tipo">
+                      <Tags size={15} />
                     </button>
                     <button onClick={() => onShowProfit(product)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors" title="Ver DRE">
                       <PieChart size={15} />

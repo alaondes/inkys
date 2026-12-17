@@ -190,6 +190,32 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
     return true;
   });
 
+  const novoItemDoCarrinho = (product: any) => ({
+    id: product.id,
+    name: product.name,
+    price: product.price,
+    costPrice: product.costPrice !== undefined ? product.costPrice : undefined,
+    image: product.image,
+    quantity: 1,
+    isCustom: false,
+    isAvulso: product.isAvulso,
+    isKit: product.isKit || undefined,
+    kitItems: product.kitItems || undefined,
+    colors: product.colors,
+    sizes: product.sizes,
+    selectedColor: product.colors?.[0]?.name,
+    selectedSize: product.sizes?.[0],
+  });
+
+  // Produto enviado pelo botão "Vender" do catálogo.
+  React.useEffect(() => {
+    const p = location.state?.addProduct;
+    if (!p) return;
+    setCart(prev => (prev.some(x => x.id === p.id) ? prev : [...prev, novoItemDoCarrinho(p)]));
+    if (p.stock !== undefined && p.stock !== null && p.stock <= 0) toast(`"${p.name}" está esgotado no estoque.`, { icon: '⚠️' });
+    window.history.replaceState({}, document.title);
+  }, [location.state]);
+
   const addToCart = (product: any) => {
     const existing = cart.find(item => item.id === product.id);
     if (product.stock !== undefined && product.stock !== null && product.stock <= (existing ? existing.quantity : 0)) {
@@ -198,22 +224,7 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
     if (existing) {
       setCart(cart.map(item => item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item));
     } else {
-      setCart([...cart, { 
-        id: product.id, 
-        name: product.name, 
-        price: product.price, 
-        costPrice: product.costPrice !== undefined ? product.costPrice : undefined,
-        image: product.image, 
-        quantity: 1, 
-        isCustom: false, 
-        isAvulso: product.isAvulso,
-        isKit: product.isKit || undefined,
-        kitItems: product.kitItems || undefined,
-        colors: product.colors,
-        sizes: product.sizes,
-        selectedColor: product.colors?.[0]?.name,
-        selectedSize: product.sizes?.[0],
-      }]);
+      setCart([...cart, novoItemDoCarrinho(product)]);
     }
   };
 
