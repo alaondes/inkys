@@ -28,6 +28,18 @@ export interface CartItem extends Product {
   customImage?: string;
 }
 
+/** Sorteado uma vez por visita: a faixa de destaque não "pula" de ordem a cada atualização de dados. */
+const SEMENTE_DA_VISITA = Math.floor(Math.random() * 2 ** 31);
+
+/** Embaralha sem mexer na lista original; a mesma semente dá sempre a mesma ordem (mesmo com produtos novos chegando). */
+function embaralhar<T>(lista: T[], semente: number): T[] {
+  let s = semente || 1;
+  const rnd = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const a = [...lista];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
 export function Storefront() {
   const { products } = useProducts();
   const { settings } = useSettings();
@@ -486,15 +498,22 @@ export function Storefront() {
   ])).filter(cat => getProductsByCategory(cat).length > 0);
 
   // Destaques variados: alterna entre os temas (em vez dos 8 primeiros, quase sempre do mesmo tema).
-  const featuredProducts: Product[] = (() => {
+  // Ordem fixa (alternando os temas): só serve para os blocos por tema saberem quais 8 esconder.
+  const featuredBase: Product[] = (() => {
     const lists = categories.map(c => getProductsByCategory(c));
     const out: Product[] = [];
-    const maior = Math.max(0, ...lists.map(l => l.length));
-    // Todos os produtos da loja, alternando os temas para a faixa não mostrar vários seguidos do mesmo.
-    for (let i = 0; i < maior; i++) {
-      for (const l of lists) { if (l[i]) out.push(l[i]); }
+    for (let i = 0; i < 8; i++) {
+      for (const l of lists) { if (l[i] && out.length < 8) out.push(l[i]); }
     }
     return out;
+  })();
+
+  // Faixa "Em destaque": TODOS os produtos visíveis (inclusive os que forem cadastrados depois), em ordem aleatória.
+  // A ordem muda a cada visita, mas fica estável enquanto a página está aberta.
+  const featuredProducts: Product[] = (() => {
+    const vistos = new Set<string>();
+    const todos = visibleProducts.filter(p => { const id = String(p.id); if (vistos.has(id)) return false; vistos.add(id); return true; });
+    return embaralhar(todos, SEMENTE_DA_VISITA);
   })();
 
   // Tipos de produto (Canecas, Camisetas…) presentes na loja, do mais numeroso para o menos.
@@ -1443,7 +1462,7 @@ export function Storefront() {
 
                   {(() => {
                     // Os blocos por tema continuam como antes: só escondem os 8 primeiros da faixa (a faixa agora tem todos).
-                    const featuredIds = new Set(featuredProducts.slice(0, 8).map(p => String(p.id)));
+                    const featuredIds = new Set(featuredBase.map(p => String(p.id)));
                     const typeList = [...productTypes.map(t => t.type), ...(themesOfType('Outros').length > 0 ? ['Outros'] : [])];
                     return typeList.flatMap(type => themesOfType(type).map(({ theme }) => ({ type, theme }))).map(({ type, theme }) => {
                       const shown = visibleProducts.filter(p => getProductType(p) === type && (p.category || 'Outros') === theme && !featuredIds.has(String(p.id)));
