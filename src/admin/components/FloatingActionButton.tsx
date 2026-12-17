@@ -1,15 +1,14 @@
 import React, { useState } from 'react';
-import { Plus, ShoppingCart, Calculator, FileText, ArrowDownRight, X } from 'lucide-react';
+import { Plus, ShoppingCart, FileText, ArrowDownRight, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 interface FloatingActionButtonProps {
-  onOpenCalculator: () => void;
   onOpenExpense: () => void;
   // The Início screen already has big shortcut buttons on the phone, so the "+" would only cover them.
   hideOnMobile?: boolean;
 }
 
-export function FloatingActionButton({ onOpenCalculator, onOpenExpense, hideOnMobile }: FloatingActionButtonProps) {
+export function FloatingActionButton({ onOpenExpense, hideOnMobile }: FloatingActionButtonProps) {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -33,22 +32,6 @@ export function FloatingActionButton({ onOpenCalculator, onOpenExpense, hideOnMo
             </span>
             <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md">
               <ShoppingCart size={16} />
-            </div>
-          </button>
-
-          {/* Action 2: Calcular Orçamento Wizard */}
-          <button
-            onClick={() => {
-              setIsOpen(false);
-              onOpenCalculator();
-            }}
-            className="flex items-center gap-3 bg-white hover:bg-emerald-50 text-slate-900 border border-slate-200 shadow-xl px-4 py-2.5 rounded-2xl font-black text-xs transition-all hover:scale-105 group"
-          >
-            <span className="font-extrabold uppercase tracking-wider text-[11px] text-slate-700 group-hover:text-emerald-700">
-              Calcular Impressos
-            </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md">
-              <Calculator size={16} />
             </div>
           </button>
 

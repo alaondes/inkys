@@ -50,7 +50,6 @@ import { auth } from '../lib/banco';
 import { onAuthStateChanged, signOut } from '../lib/auth';
 
 import { CommandPalette } from './components/CommandPalette';
-import { CalculationWizardModal } from './components/CalculationWizardModal';
 import { QuickExpenseModal } from './components/QuickExpenseModal';
 import { FloatingActionButton } from './components/FloatingActionButton';
 import { AlertsBell } from './components/AlertsBell';
@@ -84,7 +83,6 @@ export function AdminApp() {
 
   // Modals state
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
-  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
 
   // Barra lateral do computador: compacta (só ícones, com menu flutuante) ou expandida. Lembra a escolha.
@@ -655,7 +653,6 @@ export function AdminApp() {
           <ScreenHelp />
 
           <FloatingActionButton
-            onOpenCalculator={() => setIsCalculatorOpen(true)}
             onOpenExpense={() => setIsExpenseModalOpen(true)}
           />
 
@@ -756,18 +753,13 @@ export function AdminApp() {
           <CommandPalette
             isOpen={isCommandPaletteOpen}
             onClose={() => setIsCommandPaletteOpen(false)}
-            onOpenCalculator={() => setIsCalculatorOpen(true)}
+            onOpenCalculator={() => navigate('/admin/pos', { state: { abrirCalculadora: true } })}
             onOpenExpense={() => setIsExpenseModalOpen(true)}
             permissions={userPermissions}
             screens={[
               ...visiblePillars.flatMap(p => (p.items as any[]).map((i: any) => ({ label: i.label, hint: i.hint, path: i.path }))),
               ...TELAS_EXTRAS.filter(t => !t.permission || userPermissions?.[t.permission]).map(t => ({ label: t.label, hint: t.hint, path: t.path })),
             ]}
-          />
-
-          <CalculationWizardModal
-            isOpen={isCalculatorOpen}
-            onClose={() => setIsCalculatorOpen(false)}
           />
 
           <QuickExpenseModal

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useProducts } from '../../context/ProductContext';
 import { useSettings } from '../../context/SettingsContext';
-import { Search, Plus, Trash2, ShoppingCart, Save, User, FileText, XCircle, Printer, X, Image as ImageIcon, Truck, Store, Edit2, MessageCircle, Download, CreditCard } from 'lucide-react';
+import { Search, Plus, Trash2, ShoppingCart, Save, User, FileText, XCircle, Printer, X, Image as ImageIcon, Truck, Store, Edit2, MessageCircle, Download, CreditCard, Calculator } from 'lucide-react';
 import { formatPrice } from '../../data/products';
 import { db, auth } from '../../lib/banco';
 import { collection, addDoc, updateDoc, doc, serverTimestamp, onSnapshot, query, orderBy, setDoc, where, getDocs, increment } from '../../lib/db';
@@ -10,6 +10,7 @@ import { convertGoogleDriveUrl, smallImageUrl } from '../../lib/urlUtils';
 import { maskCEP } from '../../utils/validation';
 import { generateSequentialId } from '../../lib/firestoreUtils';
 import { useLocation } from 'react-router-dom';
+import { CalculationWizardModal } from '../components/CalculationWizardModal';
 import { useCollection } from '../hooks/useCollection';
 import { subscribeShared } from '../hooks/sharedSnapshot';
 import { moveOrderStock } from '../utils/materialStock';
@@ -33,6 +34,8 @@ export function Pos() {
   const [filterType, setFilterType] = useState<'todos' | 'online' | 'avulsos'>('todos');
   const [avulsos, setAvulsos] = useState<any[]>([]);
   const [cart, setCart] = useState<any[]>([]);
+  // Calcular Impressos (lona, vinil, papel): o resultado entra direto no carrinho deste pedido.
+  const [showCalc, setShowCalc] = useState(false);
   const [customerInfo, setCustomerInfo] = useState({ name: '', email: '', phone: '', doc: '' });
   const [notes, setNotes] = useState<string>((settings as any).quoteDefaultMessage || '');
   useEffect(() => { const m = (settings as any).quoteDefaultMessage; if (m) setNotes(n => n || m); }, [(settings as any).quoteDefaultMessage]);
@@ -120,6 +123,13 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
       // Clean up state
       window.history.replaceState({}, document.title);
     }
+  }, [location.state]);
+
+  // Atalhos (busca Ctrl+K) pedem para abrir a calculadora já nesta tela.
+  React.useEffect(() => {
+    if (!location.state?.abrirCalculadora) return;
+    setShowCalc(true);
+    window.history.replaceState({}, document.title);
   }, [location.state]);
 
   // Item calculado em "Calcular Impressos" e enviado para cá.
@@ -562,8 +572,8 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
         <div className="lg:col-span-2 space-y-4">
           <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-200">
             <div className="flex flex-col gap-4">
-              <div className="flex gap-4">
-              <div className="relative flex-1">
+              <div className="flex flex-wrap gap-3">
+              <div className="relative flex-1 min-w-[200px]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <input
                   type="text"
@@ -573,6 +583,13 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl py-2.5 pl-10 pr-4 text-sm focus:border-[var(--color-primary)] outline-none"
                 />
               </div>
+              <button
+                onClick={() => setShowCalc(true)}
+                className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2.5 rounded-xl font-bold text-sm hover:brightness-110 transition-colors shadow-sm"
+              >
+                <Calculator size={16} />
+                Calcular impressos
+              </button>
               <button
                 onClick={() => setShowCustomModal(true)}
                 className="flex items-center gap-2 bg-[var(--color-primary)] text-white px-4 py-2.5 rounded-xl font-bold text-sm hover:brightness-110 transition-colors shadow-sm"
@@ -1236,6 +1253,12 @@ Agradecemos pela compreensão, confiança e preferência. Estamos à disposiçã
       </div>
 
       {/* Modal Novo Item Avulso */}
+      <CalculationWizardModal
+        isOpen={showCalc}
+        onClose={() => setShowCalc(false)}
+        onAddToCart={(item) => setCart(prev => [...prev, item])}
+      />
+
       {showCustomModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-md rounded-2xl p-6 relative border border-gray-200 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
